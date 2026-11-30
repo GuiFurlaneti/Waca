@@ -42,6 +42,11 @@ public static class EndpointsDeAutenticacao
         grupo.MapPost("/confirmar", ConfirmarAsync).AllowAnonymous();
         grupo.MapGet("/eu", Eu).RequireAuthorization();
 
+        // O encerramento de sessão não pode ficar indisponível porque o limite por IP dos endpoints públicos se
+        // esgotou (por exemplo, por pedidos de código vindos do mesmo IP): exige sessão válida e token CSRF.
+        grupo.MapPost("/sair", SairAsync).RequireAuthorization().DisableRateLimiting();
+        grupo.MapPost("/sair-todos", SairDeTodosAsync).RequireAuthorization().DisableRateLimiting();
+
         return rotas;
     }
 
@@ -131,6 +136,50 @@ public static class EndpointsDeAutenticacao
         }
 
         return Results.NoContent();
+    }
+
+    /// <summary>
+    /// Encerra somente a sessão atual. A revogação é confirmada no banco antes de o cookie ser apagado; outros
+    /// dispositivos continuam autenticados e o security stamp não muda. Nada do corpo, da query string ou de
+    /// cabeçalhos é lido.
+    /// </summary>
+    internal static async Task<IResult> SairAsync(HttpContext contexto, EncerramentoDeSessoes encerramento)
+    {
+        if (contexto.Features.Get<ISessaoValidada>() is not { } sessao)
+        {
+            return Results.Unauthorized();
+        }
+
+        await encerramento.EncerrarAtualAsync(sessao);
+        await EncerrarNoNavegadorAsync(contexto);
+        return Results.NoContent();
+    }
+
+    /// <summary>
+    /// Encerra todas as sessões da conta, inclusive a atual, e troca o security stamp, em uma única transação.
+    /// O cookie só é apagado depois do commit.
+    /// </summary>
+    internal static async Task<IResult> SairDeTodosAsync(HttpContext contexto, EncerramentoDeSessoes encerramento)
+    {
+        if (contexto.Features.Get<ISessaoValidada>() is not { } sessao)
+        {
+            return Results.Unauthorized();
+        }
+
+        var revogadas = await encerramento.EncerrarTodasAsync(sessao);
+        await EncerrarNoNavegadorAsync(contexto);
+        return revogadas is null ? Results.Unauthorized() : Results.NoContent();
+    }
+
+    /// <summary>
+    /// Apaga o cookie de sessão pelo esquema do Identity e descarta o token CSRF legível da identidade encerrada.
+    /// Um novo token (anônimo) deve ser obtido em <c>GET /antiforgery</c>, em outra requisição: o
+    /// <c>IAntiforgery</c> guarda por requisição os tokens da identidade autenticada.
+    /// </summary>
+    private static async Task EncerrarNoNavegadorAsync(HttpContext contexto)
+    {
+        await contexto.SignOutAsync(IdentityConstants.ApplicationScheme);
+        ProtecaoContraCsrf.DescartarTokenDeRequisicao(contexto);
     }
 
     /// <summary>Dados mínimos da identidade validada; nada vem do cliente.</summary>
