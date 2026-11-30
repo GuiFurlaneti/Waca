@@ -22,6 +22,8 @@ Antes da exportação, o portfólio corrigiu **somente** resíduos da composiç�
 
 As correções foram verificadas pixel a pixel: nenhuma alteração fora das áreas do resíduo. Os PNGs originais do R03 continuam preservados, sem alteração, em `../R03/`.
 
+**Status da capa.** A matriz de [`../LEIA-ME.md`](../LEIA-ME.md#imagens-conceituais-matriz-de-status) marca o **PNG original** `waca-06-capa-portfolio.png` como não homologado para publicação, por causa dos artefatos. A `waca-capa.webp` desta pasta é a versão **corrigida** desses artefatos. Ela já foi integrada pelo proprietário no portfólio e é usada no README por instrução dele. A homologação formal da paleta e da capa continua listada como pendência de decisão.
+
 Exportação: WebP sem canal alfa, qualidade 86 nas imagens completas e 82 nas miniaturas.
 
 ## Arquivos

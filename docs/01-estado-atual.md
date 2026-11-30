@@ -34,7 +34,7 @@
 | Endpoints HTTP de vaquinhas (MVP-05) | **DECIDIDO MAS NÃO IMPLEMENTADO**: é a próxima etapa | — |
 | Convites (DEC-019), participações e pagamentos persistidos | **DECIDIDO MAS NÃO IMPLEMENTADO** (o domínio de participação existe só em memória) | — |
 | Frontend React | **PROTOTIPADO** (HTML R05.1-FINAL e imagens conceituais R03). **Nenhum código React existe** | `docs/ux/`, `docs/brand/` |
-| Marca vetorial (SVG) | Pacote R03 monocromático incorporado. Os mestres esperados pela missão de handoff **não foram encontrados** (ver `docs/brand/LEIA-ME.md`) | `docs/brand/` |
+| Marca vetorial (SVG) | Mestres **monocromáticos ativos** (preto e branco) do pacote R03, derivados da geometria R01 aprovada. Os antigos mestres R01 ficam registrados só como proveniência (não recuperados) | `docs/brand/` |
 | Encerramento de participação (DEC-017) | **PENDENTE DE DECISÃO** | — |
 | Despesas, saldo e recorrência | Fora do primeiro MVP (D-08) | — |
 | Deploy / hospedagem | **PENDENTE DE DECISÃO**; nada foi publicado | — |

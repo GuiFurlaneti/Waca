@@ -34,25 +34,25 @@ A integridade é conferível pelo `MANIFESTO-SHA256.txt` (32 de 32 arquivos). O 
 ## Marca vetorial (R03)
 
 Detalhes, hashes e instruções completas em [`docs/brand/LEIA-ME.md`](brand/LEIA-ME.md). Resumo:
-- Geometria R01 aprovada. A marca é **monocromática**: preto puro em fundos claros, branco puro em fundos escuros ou verde pastel.
-- Mestres disponíveis: `WACA-LOGO-MASTER-MONOCROMATICA-PRETA.svg` e `-BRANCA.svg`. Há também as versões horizontal, vertical, símbolo e wordmark em preto e branco, e ícones de app de 1024 px.
-- **Divergência pendente:** os mestres `WACA-LOGO-MASTER-APROVADA.svg` (`c718e9c5…`) e `WACA-SIMBOLO-MASTER-APROVADO.svg` (`c60db789…`) esperados pela missão de handoff **não existem** no pacote R03. O proprietário precisa fornecê-los ou confirmar os mestres monocromáticos.
+- A geometria R01 foi aprovada e a marca passou a ser **monocromática** (preto puro ou branco puro).
+- **Mestres ativos:** `WACA-LOGO-MASTER-MONOCROMATICA-PRETA.svg` e `WACA-LOGO-MASTER-MONOCROMATICA-BRANCA.svg`. Há também as versões horizontal, vertical, símbolo e wordmark em preto e branco, e ícones de app de 1024 px.
+- **Referências históricas ausentes:** `WACA-LOGO-MASTER-APROVADA.svg` (`c718e9c5…`) e `WACA-SIMBOLO-MASTER-APROVADO.svg` (`c60db789…`) **não foram recuperados**. Os hashes ficam registrados só como proveniência, e a ausência deles não impede o uso dos mestres ativos.
+- **Contraste vigente:** logo **preta** em fundo branco, muito claro **ou verde pastel** (13,8:1). Logo **branca** só em preto ou grafite escuro (a branca sobre o verde pastel dá ≈ 1,5:1). Isso substitui, por legibilidade, a recomendação contrária do guia R03.
 - A paleta da interface e as regras de aplicação continuam candidatas até a homologação.
 
 ## Imagens conceituais R03
 
-`docs/brand/R03/01-IMAGENS-DO-PRODUTO/` contém cinco composições estáticas: resumo, convite, pagamentos, minha contribuição e capa. Elas são **demonstrativas**, geradas e compostas digitalmente a partir do protótipo:
-- **não** são capturas de um frontend;
-- **não** provam que alguma funcionalidade existe;
-- usam dados fictícios e respeitam a DEC-018 (o participante vê só nomes de terceiros);
-- a sexta imagem do pacote foi excluída por conter um nome real (ver `docs/brand/LEIA-ME.md`).
+`docs/brand/R03/01-IMAGENS-DO-PRODUTO/` contém cinco composições estáticas, **demonstrativas**, geradas e compostas digitalmente a partir do protótipo. Elas **não** são capturas de um frontend e **não** provam que alguma funcionalidade existe. A matriz completa (finalidade, aprovação, problemas, uso autorizado) está em [`docs/brand/LEIA-ME.md`](brand/LEIA-ME.md#imagens-conceituais-matriz-de-status). Resumo:
+- `waca-02` a `waca-05`: referências conceituais sem ressalva conhecida, com dados fictícios e respeitando a DEC-018;
+- `waca-06-capa-portfolio.png`: **referência conceitual com ressalva visual, não homologada para publicação** (artefatos perto do letreiro);
+- `waca-01-minhas-vaquinhas.png`: **fora do repositório**, porque usa um nome real; será substituída por uma versão com dados fictícios.
 
 ## Status por tema
 
 | Tema | Status |
 |---|---|
 | Direção estética (vaca original, branco, cinza, verde pastel, baixa densidade) | Aprovada como referência; **PROTOTIPADO** |
-| Marca | Raster original preservado; **SVGs monocromáticos R03 disponíveis**; mestres esperados ausentes (divergência registrada) |
+| Marca | Raster original preservado; **mestres monocromáticos R03 ativos**; antigos mestres R01 registrados só como proveniência |
 | Tokens de cor, tipografia e medidas | **Candidatos**, não homologados |
 | Telas do organizador (12 páginas no protótipo) e do convidado/participante (13) | **PROTOTIPADO** |
 | DEC-018 e DEC-019 nas telas | **PROTOTIPADO**; no backend: **DECIDIDO MAS NÃO IMPLEMENTADO** |
@@ -125,8 +125,9 @@ Os 49 testes validaram **somente o protótipo HTML**. As futuras telas precisam 
 
 | Artefato | Situação | O que falta |
 |---|---|---|
-| Mestres `WACA-LOGO-MASTER-APROVADA.svg` e `WACA-SIMBOLO-MASTER-APROVADO.svg` | **Ausentes** no R03 e nos arquivos locais | O proprietário fornecer os arquivos ou confirmar os mestres monocromáticos |
-| `waca-01-minhas-vaquinhas.png` (R03) | Excluída: contém um nome real | Decisão do proprietário |
+| Antigos mestres `WACA-LOGO-MASTER-APROVADA.svg` e `WACA-SIMBOLO-MASTER-APROVADO.svg` | Não recuperados; hashes registrados só como proveniência | Nada bloqueante: os mestres monocromáticos são os ativos |
+| `waca-01-minhas-vaquinhas.png` (R03) | Fora do repositório (nome real) | Versão com dados fictícios, em missão própria |
+| `waca-06-capa-portfolio.png` (R03) | Ressalva visual; não homologada para publicação | Correção visual, em missão própria |
 | Tokens homologados (HEX, medidas, tipografia) | Só candidatos | Homologação de design |
 | Contratos frontend/API | Não definidos | Especificação técnica (F-14) |
 | Testes em dispositivos reais e com acessibilidade assistiva | Não executados | QA futuro (F-13) |

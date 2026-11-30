@@ -19,7 +19,7 @@
 <p align="center">
   <a href="docs/brand/apresentacao/waca-capa.webp"><img src="docs/brand/apresentacao/waca-capa.webp" alt="Conceito visual do Waca: três celulares com as telas de convite de participante, resumo da vaquinha e contribuição pessoal" width="760"></a>
   <br>
-  <sub>Conceito visual aprovado. Interface estática com dados fictícios; o frontend ainda não foi implementado.</sub>
+  <sub>Capa conceitual. Interface estática com dados fictícios; o frontend ainda não foi implementado.</sub>
 </p>
 
 ## Sobre o projeto
@@ -149,7 +149,7 @@ As setas indicam dependência. O domínio não depende de nada.
 | `Waca.Domain` | Regras de negócio puras, sem banco e sem HTTP: dinheiro, participações, pagamentos e vaquinhas |
 | `Waca.Application` | Casos de uso e as portas que eles precisam (repositório, ator atual, gerador de identificadores) |
 | `Waca.Infrastructure` | Implementação das portas: PostgreSQL com EF Core, Identity, códigos de acesso e sessões |
-| `Waca.Api` | Composição e pipeline HTTP. Hoje expõe **somente** autenticação e sessões |
+| `Waca.Api` | Composição e pipeline HTTP. Hoje expõe **somente** os 6 endpoints de autenticação e sessões, em `/api/autenticacao`: `GET /antiforgery`, `POST /codigo`, `POST /confirmar`, `GET /eu`, `POST /sair` e `POST /sair-todos` |
 
 Camadas, modelos e o ciclo completo de uma requisição autenticada estão em [`docs/03-arquitetura.md`](docs/03-arquitetura.md).
 
@@ -170,6 +170,8 @@ Camadas, modelos e o ciclo completo de uma requisição autenticada estão em [`
 4. **Declaração e confirmação de pagamentos** persistidas, com a privacidade da DEC-018 aplicada no servidor.
 5. **Histórico e correções**, que dependem de decisões ainda abertas (DEC-017, F-07, D-06).
 6. **Preparação para produção:** provedor de e-mail, hospedagem e demais requisitos. Até lá, a API **não inicia** fora do ambiente de desenvolvimento, de propósito.
+
+**Pendente de decisão:** encerramento de participação (DEC-017), contribuição do organizador (D-06), provedor de e-mail, hospedagem e homologação da paleta e da capa conceitual.
 
 Fora do primeiro MVP: despesas, saldo e recorrência (D-08). Não há meta financeira independente: o total combinado é a soma das cotas ativas (D-07). Cada vaquinha tem exatamente um organizador (D-14).
 
@@ -201,7 +203,7 @@ Para quem vai continuar o desenvolvimento, o ponto de partida é [`docs/10-CONTI
 | [07 — Frontend, UX e marca](docs/07-frontend-e-ux.md) | Protótipo, marca vetorial, 49 cenários, contrato para o frontend, artefatos ausentes |
 | [08 — Roadmap](docs/08-roadmap.md) | Marcos concluídos, MVP-05 e etapas seguintes com critérios de aceite |
 | [09 — Transferência e riscos](docs/09-transferencia-e-riscos.md) | Processo, fontes de verdade, riscos, lista de verificação |
-| [Marca](docs/brand/LEIA-ME.md) | SVGs R03, uso no frontend, divergências e exclusões |
+| [Marca](docs/brand/LEIA-ME.md) | Mestres monocromáticos ativos, contraste, uso no frontend, matriz das imagens conceituais |
 | [Imagens de apresentação](docs/brand/apresentacao/LEIA-ME.md) | Versões otimizadas usadas neste README: origem, correções e hashes |
 
 ## Regras de colaboração

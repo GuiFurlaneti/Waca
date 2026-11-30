@@ -74,8 +74,10 @@ Roteiro completo em [`06-ambiente-e-testes.md`](06-ambiente-e-testes.md#teste-ma
 Abra `docs/ux/WACA-UX-HANDOFF-FINAL/prototipo/Prototipo-Waca-R05.1-FINAL.html` num navegador. Ele é autocontido e usa dados fictícios. O painel QA é ferramenta de auditoria, não funcionalidade. Guia em [`07-frontend-e-ux.md`](07-frontend-e-ux.md).
 
 ## 10. Marca vetorial
-- [`docs/brand/LEIA-ME.md`](brand/LEIA-ME.md): SVGs monocromáticos R03 (preto em fundos claros, branco em fundos escuros ou verde) e ícones de app.
-- **Atenção:** os mestres `WACA-LOGO-MASTER-APROVADA.svg` e `WACA-SIMBOLO-MASTER-APROVADO.svg` esperados **não existem** no pacote. É preciso confirmar com o proprietário antes de usar a marca em produção.
+- [`docs/brand/LEIA-ME.md`](brand/LEIA-ME.md): os **mestres ativos** são `WACA-LOGO-MASTER-MONOCROMATICA-PRETA.svg` e `-BRANCA.svg`, além do símbolo, de variantes e de ícones de app.
+- **Contraste:** logo **preta** em fundo branco, claro ou verde pastel; **branca** só em preto ou grafite escuro.
+- Os antigos mestres R01 (`WACA-LOGO-MASTER-APROVADA.svg`, `WACA-SIMBOLO-MASTER-APROVADO.svg`) não foram recuperados e ficam registrados só como proveniência.
+- As imagens R03 são conceituais. A capa `waca-06` **não** está homologada para publicação, e a `waca-01` está fora do repositório.
 
 ## 11. O que não pode mudar sem autorização do proprietário
 - **DEC-018:** privacidade por participante.
@@ -92,7 +94,7 @@ Abra `docs/ux/WACA-UX-HANDOFF-FINAL/prototipo/Prototipo-Waca-R05.1-FINAL.html` n
   - F-01 a F-14 (UX);
   - texto de Q-01 a Q-08;
   - limite e renomeação do nome da vaquinha;
-  - confirmação dos mestres da marca e da imagem `waca-01` excluída.
+  - homologação da paleta e das regras da marca; correção da capa `waca-06`; versão fictícia da `waca-01`.
 - **Técnicas:**
   - contratos JSON e representação monetária;
   - idempotência;

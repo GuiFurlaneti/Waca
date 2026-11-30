@@ -113,7 +113,7 @@ O pacote UX (24/11/2026) lista **F-11** ("meta independente estará no MVP?") co
 | **F-01 a F-14** | Autenticação e recuperação do organizador; sessão do participante; parâmetros do código; convite expirado ou revogado e reemissão; concorrência e idempotência; anulação ou correção de confirmados; retenção; comprovantes; proteção real da DEC-018; SVG-mestre e homologação de design; testes em dispositivos; contratos frontend/API | `docs/ux/WACA-UX-HANDOFF-FINAL/documentos/08-PENDENCIAS-E-GATES.md` | **F-14 (contratos) e F-05 (idempotência) sim, para a parte de vaquinhas.** As demais, só nas etapas de convite, pagamento ou frontend |
 | Vaquinha | Limite e normalização do nome; renomeação; exclusão; paginação e ordenação; idempotência da criação | PRs #8 e #9 | **Sim** (contrato do MVP-05) |
 | Produção | Provedor de e-mail, hospedagem, proxy, certificado do Data Protection | `docs/05`, `docs/08` | Não (o MVP-05 roda em Development) |
-| Marca | Confirmar os arquivos mestres oficiais (divergência de hashes) e homologar paleta e regras de aplicação | `docs/brand/LEIA-ME.md` | Não (é necessária antes do MVP-06) |
+| Marca | Homologar a paleta da interface e as regras de aplicação; corrigir a capa conceitual (`waca-06`) e substituir a `waca-01` por dados fictícios. Os mestres monocromáticos ativos já estão definidos | `docs/brand/LEIA-ME.md` | Não (a homologação é necessária antes do MVP-06) |
 
 Parte dessas pendências já tem uma **implementação técnica provisória** no backend, o que não equivale a uma decisão de produto:
 - **F-03 (parâmetros do código):** 8 dígitos, validade de 10 min e 5 tentativas (`OpcoesDeDesafios`);
