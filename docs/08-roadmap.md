@@ -46,7 +46,7 @@
 - **Estado:** **PROTOTIPADO** (HTML R05.1-FINAL e imagens R03). Nenhum código.
 - **Dependências:**
   - o MVP-05;
-  - os gates do UX (`docs/ux/WACA-UX-HANDOFF-FINAL/documentos/08-PENDENCIAS-E-GATES.md`): homologar tokens e a marca (resolver a divergência dos mestres em `docs/brand/LEIA-ME.md`), decidir F-01/F-02 e definir os contratos (F-14);
+  - os gates do UX (`docs/ux/WACA-UX-HANDOFF-FINAL/documentos/08-PENDENCIAS-E-GATES.md`): homologar tokens e as regras de aplicação da marca (mestres monocromáticos ativos em `docs/brand/LEIA-ME.md`), decidir F-01/F-02 e definir os contratos (F-14);
   - hospedagem na **mesma origem** da API (cookies `SameSite=Strict`, sem CORS).
 - **Aceite:**
   - cenários aplicáveis dos 49 reexecutados contra a API real;

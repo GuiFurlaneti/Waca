@@ -33,7 +33,7 @@
 | Decisões só nas descrições dos PRs ou em documentos fora do repositório (D-06, D-07, D-08, D-14, Q-01 a Q-08) | Perda de contexto | Peça ao proprietário os textos originais e versione-os em `docs/` |
 | Relaxar `ValidarInicializacao` para conseguir rodar em produção | Exposição sem e-mail real, sem chaves protegidas e com hosts abertos | Resolver os requisitos da etapa 9 do roadmap |
 | Testes de banco não executados localmente | Defeitos só aparecem na CI (já aconteceu no MVP-04B e no MVP-04C1) | Usar Docker local ou esperar a CI; procurar contagens fixas nos testes antigos antes de publicar |
-| Pacote de marca com mestres divergentes do esperado | Uso de vetor não confirmado como oficial | `docs/brand/LEIA-ME.md`; confirmar com o proprietário antes do MVP-06 |
+| Uso da marca fora da orientação vigente (por exemplo, logo branca sobre o verde pastel, ou a capa `waca-06` publicada) | Baixa legibilidade; publicação de imagem não homologada | Seguir `docs/brand/LEIA-ME.md` (contraste e matriz de imagens) |
 | Imagens conceituais (R03) e protótipo tomados como telas reais | Expectativa falsa de frontend implementado | São composições estáticas; o React não existe |
 | Retrato datado | Documentos desatualizados depois de novos merges | Conferir o GitHub primeiro (`docs/10-CONTINUE-DAQUI.md`) |
 | Configuração sem segredos versionados | Ambiente local que não sobe sem orientação | Doc 06; não versionar chaves nem connection strings |
@@ -47,5 +47,5 @@
 2. Rode `dotnet build` e `dotnet test` (com Docker) e compare as contagens com o doc 01 e o doc 06.
 3. Leia os docs 02 (decisões) e 05 (segurança) antes de propor endpoints.
 4. Abra o protótipo HTML, leia `08-PENDENCIAS-E-GATES.md` do pacote UX e veja a marca em `docs/brand/`.
-5. Obtenha do proprietário: textos de Q-01 a Q-08 e de D-06, decisão sobre DEC-017, confirmação dos mestres da marca, provedor de e-mail e hospedagem.
+5. Obtenha do proprietário: textos de Q-01 a Q-08 e de D-06, decisão sobre DEC-017, homologação da paleta da marca, provedor de e-mail e hospedagem.
 6. Só então planeje o MVP-05, como uma missão com escopo fechado.

@@ -7,7 +7,9 @@ PWA *mobile-first* para gestão de fundos coletivos ("vaquinhas"). O organizador
 
 **Estado em 30/11/2026** (`main` em `7b76178`, CI 611/611):
 - O backend em .NET 10 tem domínio financeiro, persistência PostgreSQL e **autenticação HTTP sem senha completa**: código por e-mail, sessão por cookie, `/eu`, logout individual e logout de todos os dispositivos.
-- **Não há API de vaquinhas** nem frontend: a experiência existe só como protótipo HTML e imagens conceituais.
+- Endpoints HTTP existentes (6), todos em `/api/autenticacao`: `GET /antiforgery`, `POST /codigo`, `POST /confirmar`, `GET /eu`, `POST /sair` e `POST /sair-todos`.
+- **Não há API de vaquinhas** e **nenhum frontend React foi implementado**: a experiência existe só como protótipo HTML e imagens conceituais.
+- A marca está disponível em SVG monocromático (`docs/brand/`). As decisões DEC-018, DEC-019 e D-07 (sem meta independente) continuam vigentes.
 - A API **não inicia em produção**, porque nenhum provedor de e-mail foi aprovado.
 
 Detalhes em [`docs/01-estado-atual.md`](docs/01-estado-atual.md).
@@ -19,7 +21,7 @@ Detalhes em [`docs/01-estado-atual.md`](docs/01-estado-atual.md).
 | **Implementado e testado** (`main`) | `ValorMonetario`, `Participacao`/`Pagamento` (em memória), agregado `Vaquinha`, casos de uso de criar e listar vaquinhas, PostgreSQL para vaquinhas, identidade, códigos de acesso HMAC, login HTTP, sessões persistidas, logout e revogação, CSRF, limite por IP |
 | **Prototipado** | Telas do organizador e do participante (`docs/ux/`), imagens conceituais (`docs/brand/`) |
 | **Decidido, não implementado** | API de vaquinhas (MVP-05), convites (DEC-019), privacidade no servidor (DEC-018), participações e pagamentos persistidos |
-| **Pendente de decisão** | Encerramento (DEC-017), contribuição do organizador (D-06), provedor de e-mail, hospedagem, mestres oficiais da marca |
+| **Pendente de decisão** | Encerramento (DEC-017), contribuição do organizador (D-06), provedor de e-mail, hospedagem, homologação da paleta e da capa conceitual |
 
 ## Tecnologia
 
@@ -60,7 +62,7 @@ Sem Docker, rodam 399 testes, e os 212 que dependem de PostgreSQL **falham** com
 | [07 — Frontend, UX e marca](docs/07-frontend-e-ux.md) | Protótipo, marca vetorial, 49 cenários, contrato para o frontend, artefatos ausentes |
 | [08 — Roadmap](docs/08-roadmap.md) | Marcos concluídos, MVP-05 e etapas seguintes com critérios de aceite |
 | [09 — Transferência e riscos](docs/09-transferencia-e-riscos.md) | Processo, fontes de verdade, riscos, lista de verificação |
-| [Marca](docs/brand/LEIA-ME.md) | SVGs R03, uso no frontend, divergências e exclusões |
+| [Marca](docs/brand/LEIA-ME.md) | Mestres monocromáticos ativos, contraste, uso no frontend, matriz das imagens conceituais |
 
 ## Regras de colaboração
 
