@@ -1,0 +1,44 @@
+digraph Waca {
+ graph [rankdir=LR, bgcolor="#FFFFFF", pad="0.26", nodesep="0.32", ranksep="0.54", fontname="DejaVu Sans", label="WACA — Navegação do MVP (referência UX; não define rotas React)", labelloc="t", fontsize=18, fontcolor="#292D2C"];
+ node [shape=box, style="rounded,filled", fontname="DejaVu Sans", fontsize=10, color="#D9E4DE", fontcolor="#292D2C", fillcolor="#FAFBFB", margin="0.16,0.11"];
+ edge [color="#6B7571", arrowsize=0.7, fontname="DejaVu Sans", fontsize=9, fontcolor="#535E58"];
+ subgraph cluster_org {label="ORGANIZADOR — autenticação futura pendente"; color="#D6E9DD"; style="rounded"; fontcolor="#245F43";
+ welcome [label="Entrada visual\n(simulação)", fillcolor="#E6F4EA"];
+ funds [label="Minhas vaquinhas\n(vazio / lista)"];
+ create [label="Criar vaquinha"];
+ summary [label="Resumo\narrecadado + combinado", fillcolor="#E6F4EA"];
+ invitation [label="Convite individual\nnome + e-mail + cota > 0"];
+ people [label="Ativos ≠ convites\nnão ativos"];
+ quota [label="Editar cota\nmínimo e no-op"];
+ queue [label="Fila de pagamentos"];
+ review [label="Confirmar / recusar\nmotivo na recusa"];
+ history [label="Histórico administrativo"];
+ correction [label="Correção/anulação\nconceitual", fillcolor="#FFF4DE"];
+ welcome->funds->create->summary;
+ summary->invitation->people;
+ people->quota;
+ summary->queue->review->history;
+ history->correction [style=dashed];
+ }
+ subgraph cluster_part {label="CONVIDADO / PARTICIPANTE — DEC-018 e DEC-019"; color="#D6E9DD"; style="rounded"; fontcolor="#245F43";
+ link [label="Link individual\nprévia segura"];
+ verify [label="Verificar código\ntemporário"];
+ accept [label="Aceitar cota predefinida"];
+ active [label="Ativação confirmada\ncontabiliza combinado", fillcolor="#E6F4EA"];
+ home [label="Resumo agregado\nsem dados alheios", fillcolor="#E6F4EA"];
+ members [label="Integrantes ativos\nsó nomes"];
+ mine [label="Minha contribuição\ncota/confirm./análise/disponível"];
+ pay [label="Declarar pagamento\ncomprovante opcional"];
+ sent [label="Em análise\nsem arrecadado novo"];
+ personal [label="Meu histórico\npróprios registros"];
+ blocked [label="Sessão expirada\nconteúdo oculto", fillcolor="#FFF0E7"];
+ link->verify->accept->active->home;
+ home->members;
+ home->mine->pay->sent->personal;
+ home->personal;
+ home->blocked [style=dashed,label="sessão expirada"];
+ }
+ invitation->link [ltail=cluster_org,lhead=cluster_part,style=dashed,label="convite emitido\nnão soma combinado",constraint=false];
+ edge [color="#A04435", style=dashed];
+ accept->link [label="revogado / expirado\nsem ativação", constraint=false];
+}
