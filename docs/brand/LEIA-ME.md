@@ -99,6 +99,11 @@ Nenhuma imagem é captura de frontend implementado: o React não existe. Todas s
 
 As imagens 02 a 05 usam dados fictícios (Ana, Bruno, Carla, Davi e `davi@exemplo.com`). Também incluída: `R03/04-APLICACOES/prancha-de-apresentacao-monocromatica.png` (prancha da marca, conceitual).
 
+**Versões de apresentação.** O `README.md` usa versões otimizadas em WebP da capa e das imagens 02 a 05, que ficam em [`apresentacao/`](apresentacao/LEIA-ME.md).
+- Elas removem **só** os resíduos da composição do logo, inclusive os artefatos citados na linha da `waca-06`, sem mudar dados, textos, layout ou marca.
+- Essas versões foram integradas pelo proprietário no portfólio (`da3599d`) e são usadas aqui por instrução dele (missão WACA-REPO-PRESENTACAO-01).
+- A ressalva da matriz continua valendo para o **PNG original** da `waca-06`, que segue sem alteração em `R03/`.
+
 ## Arquivos do pacote não incluídos
 
 Todos continuam no zip original (hash acima) e estão listados no manifesto.
