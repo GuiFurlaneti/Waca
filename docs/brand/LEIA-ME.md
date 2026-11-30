@@ -82,6 +82,8 @@ Regras:
 
 Todas usam dados fictícios (Ana, Bruno, Carla, Davi e `davi@exemplo.com`).
 
+Versões otimizadas em WebP, com esses artefatos de composição corrigidos, estão em [`apresentacao/`](apresentacao/LEIA-ME.md) e são as usadas no `README.md`. Os PNGs desta pasta continuam como recebidos.
+
 ## Arquivos do pacote não incluídos
 
 Todos continuam no zip original (hash acima) e estão listados no manifesto.
