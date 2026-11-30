@@ -1,19 +1,25 @@
 # Waca
 
-PWA *mobile-first* para gestão de fundos coletivos ("vaquinhas"): um organizador convida participantes com cotas, analisa declarações de pagamento e acompanha o arrecadado. Cada participante vê os dados agregados do grupo e apenas os próprios dados financeiros.
+PWA *mobile-first* para gestão de fundos coletivos ("vaquinhas"). O organizador convida participantes com cotas, analisa as declarações de pagamento e acompanha o arrecadado. Cada participante vê os dados agregados do grupo e só os próprios dados financeiros.
 
-> **Estado em 30/11/2026:** backend em .NET 10 com domínio financeiro, persistência PostgreSQL e **login HTTP sem senha** (código por e-mail) integrados à `main`. O **logout** está no [PR #15](https://github.com/GuiFurlaneti/Waca/pull/15), ainda não integrado. **Não há frontend implementado**: a experiência existe só como protótipo HTML. A API **não inicia em produção** porque nenhum provedor de e-mail foi aprovado.
-> Detalhes e evidências em [`docs/01-estado-atual.md`](docs/01-estado-atual.md).
+> ## 👉 Comece por [`docs/10-CONTINUE-DAQUI.md`](docs/10-CONTINUE-DAQUI.md)
+> Lá estão o commit de referência, a última CI, o que existe, o que falta, como executar, o que não pode mudar e a próxima missão (MVP-05).
+
+**Estado em 30/11/2026** (`main` em `7b76178`, CI 611/611):
+- O backend em .NET 10 tem domínio financeiro, persistência PostgreSQL e **autenticação HTTP sem senha completa**: código por e-mail, sessão por cookie, `/eu`, logout individual e logout de todos os dispositivos.
+- **Não há API de vaquinhas** nem frontend: a experiência existe só como protótipo HTML e imagens conceituais.
+- A API **não inicia em produção**, porque nenhum provedor de e-mail foi aprovado.
+
+Detalhes em [`docs/01-estado-atual.md`](docs/01-estado-atual.md).
 
 ## O que existe
 
 | Situação | Itens |
 |---|---|
-| **Implementado e testado** (`main`) | `ValorMonetario`, `Participacao`/`Pagamento` (em memória), agregado `Vaquinha`, casos de uso criar/listar vaquinhas, PostgreSQL para vaquinhas, identidade, códigos de acesso HMAC, login HTTP, sessões persistidas, CSRF, limite por IP |
-| **Implementado, aguardando validação** | Logout da sessão atual e de todas as sessões (PR #15, CI 611/611) |
-| **Prototipado** | Todas as telas do organizador e do participante (`docs/ux/`) |
-| **Decidido, não implementado** | API de vaquinhas, convites (DEC-019), privacidade no servidor (DEC-018), participações e pagamentos persistidos |
-| **Pendente de decisão** | Encerramento (DEC-017), contribuição do organizador (D-06), meta (F-11), provedor de e-mail, hospedagem |
+| **Implementado e testado** (`main`) | `ValorMonetario`, `Participacao`/`Pagamento` (em memória), agregado `Vaquinha`, casos de uso de criar e listar vaquinhas, PostgreSQL para vaquinhas, identidade, códigos de acesso HMAC, login HTTP, sessões persistidas, logout e revogação, CSRF, limite por IP |
+| **Prototipado** | Telas do organizador e do participante (`docs/ux/`), imagens conceituais (`docs/brand/`) |
+| **Decidido, não implementado** | API de vaquinhas (MVP-05), convites (DEC-019), privacidade no servidor (DEC-018), participações e pagamentos persistidos |
+| **Pendente de decisão** | Encerramento (DEC-017), contribuição do organizador (D-06), provedor de e-mail, hospedagem, mestres oficiais da marca |
 
 ## Tecnologia
 
@@ -25,8 +31,9 @@ Waca.Application     casos de uso e portas
 Waca.Infrastructure  PostgreSQL (2 DbContexts), Identity, desafios, sessões
 Waca.Api             composição e endpoints de autenticação
 *.Tests              xUnit; banco real via Testcontainers
-docs/                documentação de handoff
-docs/ux/             pacote UX final (protótipo, marca, 49 cenários)
+docs/                documentação de transferência
+docs/ux/             pacote UX histórico (protótipo R05.1-FINAL, 49 cenários)
+docs/brand/          marca vetorial R03 (SVG) e imagens conceituais
 ```
 
 ## Começo rápido
@@ -37,25 +44,27 @@ dotnet build Waca.slnx --configuration Release --no-restore
 dotnet test Waca.slnx --configuration Release --no-build   # testes de banco exigem Docker local
 ```
 
-Sem Docker, os testes de PostgreSQL **falham** com `DockerUnavailableException`. Isso indica ambiente indisponível, não aprovação. A suíte completa roda na CI. Para executar a API localmente (Development, banco local, código em arquivo `.eml`), veja [`docs/06-ambiente-e-testes.md`](docs/06-ambiente-e-testes.md).
+Sem Docker, rodam 399 testes, e os 212 que dependem de PostgreSQL **falham** com `DockerUnavailableException`. Isso significa ambiente indisponível, não aprovação. A suíte completa (611) roda na CI. Para executar a API localmente (Development, banco local, código entregue em arquivo `.eml`), veja [`docs/06-ambiente-e-testes.md`](docs/06-ambiente-e-testes.md).
 
 ## Documentação
 
 | Documento | Conteúdo |
 |---|---|
-| [01 — Estado atual](docs/01-estado-atual.md) | O que está na `main`, o que está em PR, commits, CI, limitações, documentos históricos |
-| [02 — Produto e decisões](docs/02-produto-e-decisoes.md) | Objetivo, papéis, jornada, regras financeiras e de privacidade, DEC-018, DEC-019, D-07, D-08, D-14 e pendências |
+| [10 — Continue daqui](docs/10-CONTINUE-DAQUI.md) | **Ponto de partida operacional** |
+| [01 — Estado atual](docs/01-estado-atual.md) | O que está na `main`, histórico de PRs, CI, limitações, documentos históricos |
+| [02 — Produto e decisões](docs/02-produto-e-decisoes.md) | Objetivo, papéis, jornada, regras financeiras e de privacidade, decisões aprovadas e pendentes |
 | [03 — Arquitetura](docs/03-arquitetura.md) | Camadas, dependências, modelos (inclusive o legado), casos de uso, ciclo da requisição |
 | [04 — Banco de dados](docs/04-banco-de-dados.md) | Dois DbContexts, schemas, tabelas, restrições, migrations, ambiente local |
-| [05 — Autenticação e segurança](docs/05-autenticacao-e-seguranca.md) | Endpoints, código por e-mail, HMAC, cotas, sessão, CSRF, limite por IP, Development x produção, riscos |
-| [06 — Ambiente e testes](docs/06-ambiente-e-testes.md) | Pré-requisitos, comandos, configuração sem segredos, teste manual com `.eml`, falhas comuns, CI |
-| [07 — Frontend e UX](docs/07-frontend-e-ux.md) | Pacote UX final, protótipo R05.1-FINAL, telas, 49 cenários, contrato para o frontend, artefatos ausentes |
-| [08 — Roadmap](docs/08-roadmap.md) | Ponto de continuação e etapas, com dependências, critérios de aceite e riscos |
-| [09 — Transferência e riscos](docs/09-transferencia-e-riscos.md) | Processo de trabalho, fontes de verdade, riscos de transferência, lista de verificação |
+| [05 — Autenticação e segurança](docs/05-autenticacao-e-seguranca.md) | Endpoints, código por e-mail, HMAC, cotas, sessão, logout, CSRF, limite por IP, riscos |
+| [06 — Ambiente e testes](docs/06-ambiente-e-testes.md) | Pré-requisitos, comandos, configuração sem segredos, teste manual com `.eml`, CI |
+| [07 — Frontend, UX e marca](docs/07-frontend-e-ux.md) | Protótipo, marca vetorial, 49 cenários, contrato para o frontend, artefatos ausentes |
+| [08 — Roadmap](docs/08-roadmap.md) | Marcos concluídos, MVP-05 e etapas seguintes com critérios de aceite |
+| [09 — Transferência e riscos](docs/09-transferencia-e-riscos.md) | Processo, fontes de verdade, riscos, lista de verificação |
+| [Marca](docs/brand/LEIA-ME.md) | SVGs R03, uso no frontend, divergências e exclusões |
 
 ## Regras de colaboração
 
-- Toda mudança entra por PR para `main`, com o check **Build and test** aprovado (ruleset `protecao-main`).
-- Merge por *merge commit*; sem *force push*, sem apagar branches, sem auto-merge.
+- Toda mudança entra por PR para a `main`, com o check **Build and test** aprovado (ruleset `protecao-main`).
+- Merge por *merge commit*. Sem *force push*, sem apagar branches e sem auto-merge.
 - Nenhum segredo no repositório. Nenhuma migration aplicada automaticamente.
-- Não reabra DEC-018 nem DEC-019 e não resolva pendências de produto sem decisão formal do proprietário.
+- Não reabra DEC-018, DEC-019, D-07, D-08 nem D-14, e não resolva pendências de produto sem decisão formal do proprietário.

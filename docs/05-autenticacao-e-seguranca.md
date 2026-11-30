@@ -1,20 +1,20 @@
 # 05 — Autenticação, sessões e segurança
 
-> Conferido no código da `main` (`5ad09e5`) e do PR #15 (`0b64df6`). Itens que só existem no PR #15 estão marcados.
+> Conferido no código da `main` em `7b76178` (30/11/2026), que inclui o logout (MVP-04C2, PR #15).
 > Não há senha em lugar nenhum: o acesso é por **código de uso único enviado por e-mail**.
 
 ## Endpoints
 
 Prefixo: `/api/autenticacao`. Todo POST exige o cabeçalho `X-XSRF-TOKEN` (ver CSRF). As respostas JSON usam *camelCase*.
 
-| Método e rota | Acesso | Corpo | Respostas | Onde |
+| Método e rota | Acesso | Corpo | Respostas | Desde |
 |---|---|---|---|---|
-| `GET /antiforgery` | anônimo | — | `204` + cookies `XSRF-TOKEN` e `__Host-waca-antiforgery`; `429` | `main` |
-| `POST /codigo` | anônimo | `{ "email": "..." }` | `202 { "referencia": "<guid v7>" }` **sempre**, exista ou não conta e mesmo com a cota esgotada; `400 { "erro": "email_invalido" }`; `400 { "erro": "requisicao_invalida" }` (CSRF); `429` | `main` |
-| `POST /confirmar` | anônimo | `{ "referencia", "email", "codigo" }` | `204` + cookie de sessão + novo `XSRF-TOKEN`; `400 { "erro": "codigo_invalido_ou_expirado" }` (**qualquer** recusa); `400` (CSRF); `429`; `500` (falha de banco, com tudo desfeito) | `main` |
-| `GET /eu` | autenticado | — | `200 { "pessoaId", "email" }`; `401`; `429` | `main` |
-| `POST /sair` | autenticado | ignorado | `204` (cookie apagado e `XSRF-TOKEN` descartado); `401`; `400` (CSRF); `500` (nada revogado) | **somente PR #15** |
-| `POST /sair-todos` | autenticado | ignorado | `204`; `401`; `400` (CSRF); `500` (nada revogado) | **somente PR #15** |
+| `GET /antiforgery` | anônimo | — | `204` + cookies `XSRF-TOKEN` e `__Host-waca-antiforgery`; `429` | PR #14 |
+| `POST /codigo` | anônimo | `{ "email": "..." }` | `202 { "referencia": "<guid v7>" }` **sempre**, exista ou não conta e mesmo com a cota esgotada; `400 { "erro": "email_invalido" }`; `400 { "erro": "requisicao_invalida" }` (CSRF); `429` | PR #14 |
+| `POST /confirmar` | anônimo | `{ "referencia", "email", "codigo" }` | `204` + cookie de sessão + novo `XSRF-TOKEN`; `400 { "erro": "codigo_invalido_ou_expirado" }` (**qualquer** recusa); `400` (CSRF); `429`; `500` (falha de banco, com tudo desfeito) | PR #14 |
+| `GET /eu` | autenticado | — | `200 { "pessoaId", "email" }`; `401`; `429` | PR #14 |
+| `POST /sair` | autenticado | ignorado | `204` (cookie apagado e `XSRF-TOKEN` descartado); `401`; `400` (CSRF); `500` (nada revogado) | PR #15 |
+| `POST /sair-todos` | autenticado | ignorado | `204`; `401`; `400` (CSRF); `500` (nada revogado) | PR #15 |
 
 Qualquer outra rota exige autenticação (`FallbackPolicy`) e responde `401` a anônimos. Não há endpoints de vaquinhas.
 
@@ -104,7 +104,7 @@ Qualquer falha desfaz tudo, inclusive o consumo do código. Um conflito em `Emai
 
 Não há cache: a revogação vale em todas as instâncias e depois de reinícios, a partir da **primeira requisição seguinte** ao commit. Uma falha de banco vira erro, nunca acesso anônimo bem-sucedido.
 
-### Logout e revogação (**somente PR #15**)
+### Logout e revogação (MVP-04C2)
 - **`/sair`** (só a sessão atual): `UPDATE identidade.sessoes SET revogada_em = ... WHERE id = sid AND pessoa_id = pessoa AND revogada_em IS NULL`. É confirmado antes do `SignOutAsync`. Não muda o stamp nem as outras sessões. Chamadas simultâneas não reabrem a sessão.
 - **`/sair-todos`** (todas as sessões da conta), numa única transação:
   1. `SELECT ... FOR NO KEY UPDATE` da conta;
@@ -126,7 +126,7 @@ Não há cache: a revogação vale em todas as instâncias e depois de reinício
 ## Limite por IP e proxy
 
 - A política `autenticacao` usa janela fixa de **10 requisições por minuto por IP** (`Waca:LimitePorIp:PermissoesPorJanela` e `Janela`), em memória, por instância. Excedido → `429`.
-- Aplica-se ao grupo `/api/autenticacao`: `/antiforgery`, `/codigo`, `/confirmar` e `/eu`. No PR #15, `/sair` e `/sair-todos` têm `DisableRateLimiting()`, para que um limite esgotado não impeça encerrar sessões.
+- Aplica-se ao grupo `/api/autenticacao`: `/antiforgery`, `/codigo`, `/confirmar` e `/eu`. `/sair` e `/sair-todos` têm `DisableRateLimiting()`, para que um limite esgotado não impeça encerrar sessões.
 - O IP vem de `RemoteIpAddress`. `X-Forwarded-For` e `X-Forwarded-Proto` só são aceitos de proxies configurados em `Waca:Proxy:ProxiesConfiaveis` ou `RedesConfiaveis` (`ForwardLimit = 1`). Sem essa configuração, os cabeçalhos são ignorados.
 - **Não** use `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` na hospedagem: essa variável confiaria em qualquer proxy.
 
@@ -142,7 +142,7 @@ Não há cache: a revogação vale em todas as instâncias e depois de reinício
 
 ## Logs
 
-Os testes garantem que os logs não expõem código, e-mail, cookies ou tokens (`ProtecoesHttpTests`) nem security stamps (PR #15). Os `ToString()` de pedidos e resultados também não expõem esses dados.
+Os testes garantem que os logs não expõem código, e-mail, cookies ou tokens (`ProtecoesHttpTests`) nem security stamps (`ProtecoesDaSaidaHttpTests`). Os `ToString()` de pedidos e resultados também não expõem esses dados.
 
 ## Riscos residuais
 
@@ -151,7 +151,7 @@ Os testes garantem que os logs não expõem código, e-mail, cookies ou tokens (
 3. O *lockout* temporário bloqueia apenas novas sessões; sessões existentes continuam válidas.
 4. O contrato do `/confirmar` inclui o e-mail junto com a referência.
 5. As chaves do Data Protection não são criptografadas em Development.
-6. As instâncias precisam de relógio sincronizado (NTP); a data de revogação tolera relógio atrasado (PR #15).
+6. As instâncias precisam de relógio sincronizado (NTP); a data de revogação tolera relógio atrasado.
 7. Não há provedor de e-mail, recuperação de acesso nem troca de e-mail (a finalidade `TrocaDeEmail` existe só no banco).
-8. **PR #15:** o logout não tem limite próprio (exige sessão e CSRF e só afeta a própria conta); um login concorrente com `/sair-todos` deixa uma linha sem `revogada_em`, que não autentica.
+8. **Logout:** não tem limite próprio (exige sessão e CSRF e só afeta a própria conta); um login concorrente com `/sair-todos` deixa uma linha sem `revogada_em`, que não autentica.
 9. A limpeza de desafios (`LimpezaDeDesafios`) não está agendada.

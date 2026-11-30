@@ -22,15 +22,19 @@ São os mesmos passos da CI (`.github/workflows/dotnet-ci.yml`).
 
 ## Testes
 
-| Projeto | Testes na `main` | No PR #15 | Precisam de Docker (`main` / PR #15) |
-|---|---:|---:|---:|
-| `Waca.Domain.Tests` | 156 | 156 | 0 / 0 |
-| `Waca.Application.Tests` | 48 | 48 | 0 / 0 |
-| `Waca.Infrastructure.Tests` | 338 | 343 | 158 / 162 |
-| `Waca.Api.Tests` | 41 | 64 | 31 / 50 |
-| **Total** | **583** | **611** | **189 / 212** |
+Contagem vigente (`main` em `7b76178`, CI [46436207510](https://github.com/GuiFurlaneti/Waca/actions/runs/46436207510), 30/11/2026):
 
-Os números da coluna "Precisam de Docker" foram observados numa máquina sem Docker. Os testes executáveis sem Docker somam 394 na `main` e 399 no PR #15.
+| Projeto | Testes | Executáveis sem Docker | Dependem de PostgreSQL (Docker) |
+|---|---:|---:|---:|
+| `Waca.Domain.Tests` | 156 | 156 | 0 |
+| `Waca.Application.Tests` | 48 | 48 | 0 |
+| `Waca.Infrastructure.Tests` | 343 | 181 | 162 |
+| `Waca.Api.Tests` | 64 | 14 | 50 |
+| **Total** | **611** | **399** | **212** |
+
+Os 212 testes de PostgreSQL foram aprovados **na CI**. Na máquina usada para esta documentação, que não tem Docker, eles não rodaram. As colunas "sem Docker" foram observadas nessa máquina.
+
+Histórico: antes do MVP-04C2 (`main` em `5ad09e5`), a suíte tinha 583 testes (Infrastructure 338, Api 41), dos quais 394 eram executáveis sem Docker.
 
 ### Docker e Testcontainers
 
@@ -47,7 +51,7 @@ Sem Docker, **todos** os testes que dependem de PostgreSQL falham com `DockerUna
 
 ### Concorrência nos testes
 
-Os testes de concorrência não dependem de tempo fixo. Eles seguram bloqueios reais do PostgreSQL e esperam até que as conexões estejam bloqueadas, observando `pg_stat_activity` com limite de 30 s (helper `BloqueiosDeTeste.cs` em `Waca.Api.Tests/Infraestrutura`, que existe **somente no PR #15**).
+Os testes de concorrência não dependem de tempo fixo. Eles seguram bloqueios reais do PostgreSQL e esperam até que as conexões estejam bloqueadas, observando `pg_stat_activity` com limite de 30 s (helper `Waca.Api.Tests/Infraestrutura/BloqueiosDeTeste.cs`).
 
 ## Configuração (sem segredos versionados)
 
@@ -96,7 +100,8 @@ Prefira variáveis de ambiente da sessão do terminal. **Não** grave connection
    3. abra o `.eml` mais recente em `%LOCALAPPDATA%/Waca/emails-desenvolvimento` (o nome do arquivo é a referência, sem hífens) e leia o código;
    4. `POST /api/autenticacao/confirmar` com `{ "referencia", "email", "codigo" }` e o mesmo cabeçalho;
    5. leia o **novo** `XSRF-TOKEN` (ele é renovado no login) e chame `GET /api/autenticacao/eu`.
-6. O `Waca.Api.http` documenta só os passos 1 e 2.
+6. Para sair: `POST /api/autenticacao/sair` (só esta sessão) ou `POST /api/autenticacao/sair-todos` (todas as sessões da conta), com o `X-XSRF-TOKEN` atual. A resposta é 204, o cookie de sessão é apagado e o `XSRF-TOKEN` é descartado. Um novo login começa de novo pelo passo 5.1.
+7. O `Waca.Api.http` documenta só os passos 1 e 2.
 
 O diretório de e-mails contém códigos válidos por 10 minutos: não compartilhe nem versione esse conteúdo.
 

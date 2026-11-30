@@ -9,7 +9,7 @@
   - sem *force push*, sem apagar branches e sem auto-merge;
   - merge **somente por "Create a merge commit"**;
   - mensagens no padrão `feat:`, `fix:`, `test:`, `ci:`, `chore:` e `docs:`.
-- **Validação:** a máquina de desenvolvimento usada até o PR #15 **não tinha Docker**. Por isso os testes de PostgreSQL foram comprovados **somente na CI**, e os relatórios sempre separaram:
+- **Validação:** a máquina de desenvolvimento usada até 30/11/2026 (PRs #10 a #16) **não tinha Docker**. Por isso os testes de PostgreSQL foram comprovados **somente na CI**, e os relatórios sempre separaram:
   - testes executados localmente;
   - falhas reais;
   - indisponibilidade de ambiente (`DockerUnavailableException`).
@@ -19,9 +19,10 @@
 
 1. **Código e testes da `main`.** Em caso de conflito, prevalecem sobre qualquer documento.
 2. **Descrições dos PRs** no GitHub (#1 a #15): regras, decisões aplicadas, testes e riscos de cada etapa.
-3. **Esta pasta `docs/`**: consolidação de 30/11/2026, verificada contra o código.
-4. **Pacote UX** em `docs/ux/WACA-UX-HANDOFF-FINAL/`: experiência, privacidade e critérios de aceite **do protótipo**.
-5. **LEIA-ME dentro dos projetos**: corretos na época em que foram escritos. Os trechos desatualizados estão listados no doc 01.
+3. **Esta pasta `docs/`**: consolidação de 30/11/2026, verificada contra o código (`main` em `7b76178`).
+4. **Pacote de marca** em `docs/brand/`: fonte atual dos vetores.
+5. **Pacote UX** em `docs/ux/WACA-UX-HANDOFF-FINAL/`: experiência, privacidade e critérios de aceite **do protótipo**.
+6. **LEIA-ME dentro dos projetos**: corretos na época em que foram escritos. Os trechos desatualizados estão listados no doc 01.
 
 ## Riscos de transferência
 
@@ -32,7 +33,9 @@
 | Decisões só nas descrições dos PRs ou em documentos fora do repositório (D-06, D-07, D-08, D-14, Q-01 a Q-08) | Perda de contexto | Peça ao proprietário os textos originais e versione-os em `docs/` |
 | Relaxar `ValidarInicializacao` para conseguir rodar em produção | Exposição sem e-mail real, sem chaves protegidas e com hosts abertos | Resolver os requisitos da etapa 9 do roadmap |
 | Testes de banco não executados localmente | Defeitos só aparecem na CI (já aconteceu no MVP-04B e no MVP-04C1) | Usar Docker local ou esperar a CI; procurar contagens fixas nos testes antigos antes de publicar |
-| PR #15 ainda aberto | A `main` não tem logout | Conferir o estado do #15 antes de qualquer etapa nova |
+| Pacote de marca com mestres divergentes do esperado | Uso de vetor não confirmado como oficial | `docs/brand/LEIA-ME.md`; confirmar com o proprietário antes do MVP-06 |
+| Imagens conceituais (R03) e protótipo tomados como telas reais | Expectativa falsa de frontend implementado | São composições estáticas; o React não existe |
+| Retrato datado | Documentos desatualizados depois de novos merges | Conferir o GitHub primeiro (`docs/10-CONTINUE-DAQUI.md`) |
 | Configuração sem segredos versionados | Ambiente local que não sobe sem orientação | Doc 06; não versionar chaves nem connection strings |
 | Fixtures do UX (Ana, Bruno, Carla, Davi) | Virar dados obrigatórios do domínio | São exemplos de critério de aceite, não dados de produção |
 | Tokens de design candidatos | Virarem padrão sem homologação | Homologação de design (gate 3 do UX) |
@@ -40,9 +43,9 @@
 
 ## Lista de verificação para quem assume
 
-1. Confira no GitHub o estado da `main`, do PR #15 e do ruleset `protecao-main`.
+1. Leia [`10-CONTINUE-DAQUI.md`](10-CONTINUE-DAQUI.md) e confira no GitHub o estado da `main`, dos PRs abertos e do ruleset `protecao-main`.
 2. Rode `dotnet build` e `dotnet test` (com Docker) e compare as contagens com o doc 01 e o doc 06.
 3. Leia os docs 02 (decisões) e 05 (segurança) antes de propor endpoints.
-4. Abra o protótipo HTML e leia `08-PENDENCIAS-E-GATES.md` do pacote UX.
-5. Obtenha do proprietário: textos de Q-01 a Q-08 e de D-06, decisão sobre DEC-017 e F-11, provedor de e-mail e hospedagem.
+4. Abra o protótipo HTML, leia `08-PENDENCIAS-E-GATES.md` do pacote UX e veja a marca em `docs/brand/`.
+5. Obtenha do proprietário: textos de Q-01 a Q-08 e de D-06, decisão sobre DEC-017, confirmação dos mestres da marca, provedor de e-mail e hospedagem.
 6. Só então planeje o MVP-05, como uma missão com escopo fechado.

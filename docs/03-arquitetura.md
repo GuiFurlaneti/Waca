@@ -1,6 +1,6 @@
 # 03 — Arquitetura
 
-> Tudo aqui foi conferido no código da `main` (`5ad09e5`). Itens que só existem no PR #15 estão marcados como tal.
+> Tudo aqui foi conferido no código da `main` em `7b76178` (30/11/2026), que já inclui o logout (PR #15).
 
 ## Projetos e dependências
 
@@ -83,7 +83,7 @@ Detalhes: ids Guid v7 (`GeradorDeIdentificadoresV7`) e relógio `TimeProvider`. 
 | `ProtecaoContraCsrf.cs` | Middleware antiforgery global para POST, PUT, PATCH e DELETE |
 | `ClaimsDaSessao.cs` | Claims `sid` e `amr` |
 | `EntregaEmArquivoParaDesenvolvimento.cs` | Grava o código em arquivo `.eml` (somente Development) |
-| `EncerramentoDeSessoes.cs` | **Somente no PR #15**: logout individual e global |
+| `EncerramentoDeSessoes.cs` | Logout individual (`/sair`) e global (`/sair-todos`), com revogação persistida (PR #15) |
 
 ### Ciclo de uma requisição autenticada
 

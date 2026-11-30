@@ -1,6 +1,6 @@
 # 04 — Banco de dados (PostgreSQL)
 
-> Conferido nas migrations da `main` (`5ad09e5`). O PR #15 **não** altera o banco.
+> Conferido nas migrations da `main` em `7b76178` (30/11/2026). O logout (PR #15) não criou migration: usa a coluna `revogada_em`, que já existia.
 > Versão usada nos testes e na CI: **PostgreSQL 16.13** (`postgres:16.13@sha256:5d143123fdf80462d1778cd4f24b9f7ca13c87174bca19141fb194c5a1ebca59`).
 
 ## Dois `DbContext`, um banco
@@ -101,7 +101,7 @@ erDiagram
 ### `identidade.sessoes`
 - `pk_sessoes`, `ck_sessoes_id`, `ck_sessoes_validade` (`expira_absoluta_em > criada_em`) e `ck_sessoes_revogacao` (`revogada_em IS NULL OR revogada_em >= criada_em`).
 - `fk_sessoes_pessoa` → `AspNetUsers("Id")` **ON DELETE CASCADE** e `ix_sessoes_pessoa_id`.
-- O logout (PR #15) é uma **exclusão lógica**: grava `revogada_em`, nunca apaga linhas, e a data gravada nunca é anterior a `criada_em`.
+- O logout é uma **exclusão lógica**: grava `revogada_em`, nunca apaga linhas, e a data gravada nunca é anterior a `criada_em`.
 
 ## Ambiente local
 
