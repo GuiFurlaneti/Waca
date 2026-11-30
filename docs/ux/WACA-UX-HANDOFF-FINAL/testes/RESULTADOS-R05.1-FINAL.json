@@ -1,0 +1,254 @@
+{
+  "total": 49,
+  "aprovados": 49,
+  "falhas": 0,
+  "ambiente": "Chromium headless + Playwright; set_content em memória (file:// e localhost bloqueados nesta sandbox)",
+  "testes": [
+    {
+      "cenario": "R05-01 Marca original e abertura",
+      "resultado": "APROVADO",
+      "evidencia": "01-entrada.png"
+    },
+    {
+      "cenario": "R05-02 Organizador vazio, validação, criação e carregamento",
+      "resultado": "APROVADO",
+      "evidencia": "02-criado.png"
+    },
+    {
+      "cenario": "R05-03 Convite DEC-019 e contabilização após ativação",
+      "resultado": "APROVADO",
+      "evidencia": ""
+    },
+    {
+      "cenario": "R05-04 DEC-018 nomes sem valores de terceiros",
+      "resultado": "APROVADO",
+      "evidencia": "03-privacidade-lista.png"
+    },
+    {
+      "cenario": "R05-05 Davi declara e organizador confirma",
+      "resultado": "APROVADO",
+      "evidencia": ""
+    },
+    {
+      "cenario": "R05-06 Cota 139 bloqueada e 140 aceita com histórico",
+      "resultado": "APROVADO",
+      "evidencia": ""
+    },
+    {
+      "cenario": "R05-07 Pagamento 41 bloqueado e 40 pendente",
+      "resultado": "APROVADO",
+      "evidencia": "04-pagamento-em-analise.png"
+    },
+    {
+      "cenario": "R05-08 Rejeição motivada libera limite e mantém histórico",
+      "resultado": "APROVADO",
+      "evidencia": ""
+    },
+    {
+      "cenario": "R05-09 Somente confirmação aumenta arrecadado",
+      "resultado": "APROVADO",
+      "evidencia": ""
+    },
+    {
+      "cenario": "R05-10 Sessão expirada oculta e revalidação retorna",
+      "resultado": "APROVADO",
+      "evidencia": ""
+    },
+    {
+      "cenario": "R05-11 Erro de rede mantém rascunho",
+      "resultado": "APROVADO",
+      "evidencia": ""
+    },
+    {
+      "cenario": "R05-12 Resultado incerto bloqueia reenvio",
+      "resultado": "APROVADO",
+      "evidencia": ""
+    },
+    {
+      "cenario": "R05-13 Concorrência mantém cota e rascunho",
+      "resultado": "APROVADO",
+      "evidencia": ""
+    },
+    {
+      "cenario": "R05-14 Convite inválido / expirado",
+      "resultado": "APROVADO",
+      "evidencia": ""
+    },
+    {
+      "cenario": "R05-15 Correção financeira conceitual não executa anulação",
+      "resultado": "APROVADO",
+      "evidencia": ""
+    },
+    {
+      "cenario": "R05-16 Responsividade sem scroll horizontal 360px",
+      "resultado": "APROVADO",
+      "evidencia": "360px: {'client': 360, 'scroll': 360}"
+    },
+    {
+      "cenario": "R05-17 Responsividade sem scroll horizontal 390px",
+      "resultado": "APROVADO",
+      "evidencia": "390px: {'client': 390, 'scroll': 390}"
+    },
+    {
+      "cenario": "R05-18 Responsividade sem scroll horizontal 430px",
+      "resultado": "APROVADO",
+      "evidencia": "430px: {'client': 430, 'scroll': 430}"
+    },
+    {
+      "cenario": "R05-19 Responsividade sem scroll horizontal 820px",
+      "resultado": "APROVADO",
+      "evidencia": "820px: {'client': 820, 'scroll': 820}"
+    },
+    {
+      "cenario": "R05-20 Responsividade sem scroll horizontal 1280px",
+      "resultado": "APROVADO",
+      "evidencia": "1280px: {'client': 1280, 'scroll': 1280}"
+    },
+    {
+      "cenario": "R05-21 Foco e CTA em viewport curto",
+      "resultado": "APROVADO",
+      "evidencia": ""
+    },
+    {
+      "cenario": "R05.1 precisão rejeita quota=0.001",
+      "resultado": "APROVADO",
+      "evidencia": ""
+    },
+    {
+      "cenario": "R05.1 precisão rejeita quota=140.005",
+      "resultado": "APROVADO",
+      "evidencia": ""
+    },
+    {
+      "cenario": "R05.1 precisão rejeita edit=140.005",
+      "resultado": "APROVADO",
+      "evidencia": "05-invalid-edit.png"
+    },
+    {
+      "cenario": "R05.1 precisão rejeita pay=0.001",
+      "resultado": "APROVADO",
+      "evidencia": ""
+    },
+    {
+      "cenario": "R05.1 precisão rejeita pay=10.501",
+      "resultado": "APROVADO",
+      "evidencia": ""
+    },
+    {
+      "cenario": "R05.1 precisão convite aceita 140.00",
+      "resultado": "APROVADO",
+      "evidencia": ""
+    },
+    {
+      "cenario": "R05.1 precisão convite aceita 0.01",
+      "resultado": "APROVADO",
+      "evidencia": ""
+    },
+    {
+      "cenario": "R05.1 precisão convite aceita 10.50",
+      "resultado": "APROVADO",
+      "evidencia": ""
+    },
+    {
+      "cenario": "R05.1 precisão convite aceita 10.500",
+      "resultado": "APROVADO",
+      "evidencia": ""
+    },
+    {
+      "cenario": "R05.1 edição permite zeros adicionais e centavos exatos",
+      "resultado": "APROVADO",
+      "evidencia": ""
+    },
+    {
+      "cenario": "R05.1 pagamento aceita 10.500 como 10.50",
+      "resultado": "APROVADO",
+      "evidencia": ""
+    },
+    {
+      "cenario": "R05.1 revogado após verificação não pode aceitar",
+      "resultado": "APROVADO",
+      "evidencia": "06-revogado-apos-verificacao.png"
+    },
+    {
+      "cenario": "R05.1 revogação durante aceite bloqueia conclusão tardia",
+      "resultado": "APROVADO",
+      "evidencia": ""
+    },
+    {
+      "cenario": "R05.1 não reabre aceite nem recusa convite ativo",
+      "resultado": "APROVADO",
+      "evidencia": "07-ativo-sem-retorno-para-aceite.png"
+    },
+    {
+      "cenario": "R05.1 Bruno rejeita e redeclara com dois lançamentos preservados",
+      "resultado": "APROVADO",
+      "evidencia": "08-dois-lancamentos-bruno.png"
+    },
+    {
+      "cenario": "R05.1 Davi conserva recusado após segunda declaração",
+      "resultado": "APROVADO",
+      "evidencia": "09-dois-lancamentos-davi.png"
+    },
+    {
+      "cenario": "R05.1 sessão expirada protege todos os acessos internos",
+      "resultado": "APROVADO",
+      "evidencia": "10-sessao-expirada-bloqueio.png"
+    },
+    {
+      "cenario": "R05.1 regressão DEC-018 no resumo e lista do Davi",
+      "resultado": "APROVADO",
+      "evidencia": ""
+    },
+    {
+      "cenario": "R05.1 regressão responsividade 360px",
+      "resultado": "APROVADO",
+      "evidencia": "{\"client\": 360, \"scroll\": 360}"
+    },
+    {
+      "cenario": "R05.1 regressão responsividade 390px",
+      "resultado": "APROVADO",
+      "evidencia": "11-responsivo-390.png"
+    },
+    {
+      "cenario": "R05.1 regressão responsividade 430px",
+      "resultado": "APROVADO",
+      "evidencia": "{\"client\": 430, \"scroll\": 430}"
+    },
+    {
+      "cenario": "R05.1 regressão responsividade 820px",
+      "resultado": "APROVADO",
+      "evidencia": "{\"client\": 820, \"scroll\": 820}"
+    },
+    {
+      "cenario": "R05.1 regressão responsividade 1280px",
+      "resultado": "APROVADO",
+      "evidencia": "11-responsivo-1280.png"
+    },
+    {
+      "cenario": "R05.1-FINAL cota 180 equivalente 180 sem histórico",
+      "resultado": "APROVADO",
+      "evidencia": ""
+    },
+    {
+      "cenario": "R05.1-FINAL cota 180 equivalente 180.00 sem histórico",
+      "resultado": "APROVADO",
+      "evidencia": ""
+    },
+    {
+      "cenario": "R05.1-FINAL cota 180 equivalente 180.000 sem histórico",
+      "resultado": "APROVADO",
+      "evidencia": "no-op-cota-180-equivalente.png"
+    },
+    {
+      "cenario": "R05.1-FINAL cota alterada depois equivalência sem novo histórico",
+      "resultado": "APROVADO",
+      "evidencia": ""
+    },
+    {
+      "cenario": "R05.1-FINAL no-op não desativa validação de fração de centavo",
+      "resultado": "APROVADO",
+      "evidencia": ""
+    }
+  ],
+  "erros_js": []
+}

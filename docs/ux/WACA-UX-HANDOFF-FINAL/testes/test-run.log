@@ -1,0 +1,50 @@
+OK R05-01 Marca original e abertura
+OK R05-02 Organizador vazio, validação, criação e carregamento
+OK R05-03 Convite DEC-019 e contabilização após ativação
+OK R05-04 DEC-018 nomes sem valores de terceiros
+OK R05-05 Davi declara e organizador confirma
+OK R05-06 Cota 139 bloqueada e 140 aceita com histórico
+OK R05-07 Pagamento 41 bloqueado e 40 pendente
+OK R05-08 Rejeição motivada libera limite e mantém histórico
+OK R05-09 Somente confirmação aumenta arrecadado
+OK R05-10 Sessão expirada oculta e revalidação retorna
+OK R05-11 Erro de rede mantém rascunho
+OK R05-12 Resultado incerto bloqueia reenvio
+OK R05-13 Concorrência mantém cota e rascunho
+OK R05-14 Convite inválido / expirado
+OK R05-15 Correção financeira conceitual não executa anulação
+OK R05-16 Responsividade sem scroll horizontal 360px
+OK R05-17 Responsividade sem scroll horizontal 390px
+OK R05-18 Responsividade sem scroll horizontal 430px
+OK R05-19 Responsividade sem scroll horizontal 820px
+OK R05-20 Responsividade sem scroll horizontal 1280px
+OK R05-21 Foco e CTA em viewport curto
+OK R05.1 precisão rejeita quota=0.001
+OK R05.1 precisão rejeita quota=140.005
+OK R05.1 precisão rejeita edit=140.005
+OK R05.1 precisão rejeita pay=0.001
+OK R05.1 precisão rejeita pay=10.501
+OK R05.1 precisão convite aceita 140.00
+OK R05.1 precisão convite aceita 0.01
+OK R05.1 precisão convite aceita 10.50
+OK R05.1 precisão convite aceita 10.500
+OK R05.1 edição permite zeros adicionais e centavos exatos
+OK R05.1 pagamento aceita 10.500 como 10.50
+OK R05.1 revogado após verificação não pode aceitar
+OK R05.1 revogação durante aceite bloqueia conclusão tardia
+OK R05.1 não reabre aceite nem recusa convite ativo
+OK R05.1 Bruno rejeita e redeclara com dois lançamentos preservados
+OK R05.1 Davi conserva recusado após segunda declaração
+OK R05.1 sessão expirada protege todos os acessos internos
+OK R05.1 regressão DEC-018 no resumo e lista do Davi
+OK R05.1 regressão responsividade 360px
+OK R05.1 regressão responsividade 390px
+OK R05.1 regressão responsividade 430px
+OK R05.1 regressão responsividade 820px
+OK R05.1 regressão responsividade 1280px
+OK R05.1-FINAL cota 180 equivalente 180 sem histórico
+OK R05.1-FINAL cota 180 equivalente 180.00 sem histórico
+OK R05.1-FINAL cota 180 equivalente 180.000 sem histórico
+OK R05.1-FINAL cota alterada depois equivalência sem novo histórico
+OK R05.1-FINAL no-op não desativa validação de fração de centavo
+TOTAL 49 / 49 FALHAS 0
