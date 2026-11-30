@@ -158,6 +158,7 @@ public static class ConfiguracaoDaAutenticacao
         servicos.AddScoped<EmissorDeDesafios>();
         servicos.AddScoped<VerificadorDeDesafios>();
         servicos.AddScoped<ConfirmacaoDeAcesso>();
+        servicos.AddScoped<EncerramentoDeSessoes>();
         servicos.AddScoped<ValidadorDeSessao>();
         servicos.AddScoped<IAtorAtual, AtorAtualHttp>();
         servicos.AddHttpContextAccessor();

@@ -76,4 +76,21 @@ public static class ProtecaoContraCsrf
                 IsEssential = true,
             });
     }
+
+    /// <summary>
+    /// Apaga o cookie legível <c>XSRF-TOKEN</c> (por exemplo, no logout). O token apagado continua ligado à identidade
+    /// anterior e é recusado em qualquer outra; o cookie <c>HttpOnly</c> do antiforgery não carrega identidade e é
+    /// mantido.
+    /// </summary>
+    public static void DescartarTokenDeRequisicao(HttpContext contexto) =>
+        contexto.Response.Cookies.Delete(
+            CookieDoTokenDeRequisicao,
+            new CookieOptions
+            {
+                HttpOnly = false,
+                Secure = true,
+                SameSite = SameSiteMode.Strict,
+                Path = "/",
+                IsEssential = true,
+            });
 }
