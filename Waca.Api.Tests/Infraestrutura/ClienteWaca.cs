@@ -106,5 +106,26 @@ public sealed class ClienteWaca(HttpClient http, CaixaDeTeste caixa) : IDisposab
             : null;
     }
 
+    /// <summary><c>POST /sair</c> com o token CSRF atual (ou o informado) e um corpo opcional, que a API deve ignorar.</summary>
+    public Task<HttpResponseMessage> SairAsync(object? corpo = null, bool comCsrf = true, string? tokenCsrf = null, string consulta = "") =>
+        PostJsonAsync("/api/autenticacao/sair" + consulta, corpo ?? new { }, comCsrf, tokenCsrf);
+
+    /// <summary><c>POST /sair-todos</c> com o token CSRF atual (ou o informado) e um corpo opcional, que a API deve ignorar.</summary>
+    public Task<HttpResponseMessage> SairDeTodosAsync(object? corpo = null, bool comCsrf = true, string? tokenCsrf = null, string consulta = "") =>
+        PostJsonAsync("/api/autenticacao/sair-todos" + consulta, corpo ?? new { }, comCsrf, tokenCsrf);
+
+    /// <summary>Copia os cookies de outro cliente (simula a cópia do cookie para outro navegador ou instância).</summary>
+    public ClienteWaca ComCookiesDe(ClienteWaca origem)
+    {
+        foreach (var (nome, valor) in origem.Cookies)
+        {
+            Cookies[nome] = valor;
+        }
+
+        return this;
+    }
+
+    public async Task<HttpStatusCode> StatusDoEuAsync() => (await GetAsync("/api/autenticacao/eu")).StatusCode;
+
     public void Dispose() => http.Dispose();
 }

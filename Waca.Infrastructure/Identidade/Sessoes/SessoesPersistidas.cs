@@ -115,4 +115,88 @@ public sealed class SessoesPersistidas
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.RevogadaEm, agora), cancellationToken);
         return afetadas == 1;
     }
+
+    /// <summary>
+    /// Revoga uma sessão somente se ela pertencer à pessoa informada e ainda estiver aberta, em um único
+    /// <c>UPDATE ... WHERE id = sid AND pessoa_id = pessoa AND revogada_em IS NULL</c>. Uma sessão revogada nunca é
+    /// reaberta. Devolve se a linha foi alterada por esta chamada.
+    /// </summary>
+    /// <remarks>
+    /// Sem transação aberta no contexto, o comando é confirmado ao retornar. A data gravada nunca é anterior à criação
+    /// da sessão (relógios de instâncias diferentes podem divergir; ver <c>ck_sessoes_revogacao</c>).
+    /// </remarks>
+    public async Task<bool> RevogarDaPessoaAsync(
+        WacaIdentidadeDbContext contexto,
+        Guid sessaoId,
+        Guid pessoaId,
+        DateTimeOffset agora,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(contexto);
+
+        var afetadas = await contexto.Sessoes
+            .Where(s => s.Id == sessaoId && s.PessoaId == pessoaId && s.RevogadaEm == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.RevogadaEm, x => (DateTimeOffset?)(x.CriadaEm > agora ? x.CriadaEm : agora)), cancellationToken);
+        return afetadas == 1;
+    }
+
+    /// <summary>
+    /// Bloqueia a linha da conta (<c>SELECT ... FOR NO KEY UPDATE</c>) e a devolve, rastreada pelo contexto, com os
+    /// valores confirmados mais recentes. Nulo se a conta não existir. Exige transação aberta pelo chamador.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Serializa as revogações globais da mesma conta. <c>FOR NO KEY UPDATE</c> não conflita com o
+    /// <c>FOR KEY SHARE</c> da chave estrangeira de <c>sessoes</c>: um login que só insere sua sessão não é bloqueado.
+    /// </para>
+    /// <para>
+    /// Ordem de bloqueios da revogação global: (1) linha da conta; (2) linhas de sessão da pessoa (UPDATE); (3) a
+    /// mesma linha da conta (UPDATE do security stamp). O logout individual só bloqueia a própria linha de sessão e
+    /// nunca pede a da conta; a confirmação de código bloqueia o desafio e, quando atualiza a conta, a linha da conta
+    /// antes de inserir a sessão. Nenhuma dessas ordens forma ciclo.
+    /// </para>
+    /// <para>
+    /// A instância devolvida é a que o <c>UserManager</c> deve atualizar (as validações do Identity voltam a buscá-la
+    /// no mesmo contexto). Se o contexto já rastreasse outra instância da conta, lida antes do bloqueio, o EF Core a
+    /// devolveria sem os valores atuais; por isso essa situação é recusada.
+    /// </para>
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">Sem transação aberta, ou a conta já rastreada no contexto.</exception>
+    public async Task<UsuarioWaca?> BloquearContaAsync(WacaIdentidadeDbContext contexto, Guid pessoaId, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(contexto);
+        ExigirTransacao(contexto);
+        if (contexto.ChangeTracker.Entries<UsuarioWaca>().Any(e => e.Entity.Id == pessoaId))
+        {
+            throw new InvalidOperationException("A conta já está rastreada no contexto: os valores lidos sob o bloqueio não seriam usados.");
+        }
+
+        var contas = await contexto.Users
+            .FromSql($"SELECT * FROM identidade.\"AspNetUsers\" WHERE \"Id\" = {pessoaId} FOR NO KEY UPDATE")
+            .ToListAsync(cancellationToken);
+        return contas.SingleOrDefault();
+    }
+
+    /// <summary>
+    /// Revoga, em um único <c>UPDATE</c>, todas as sessões ainda abertas da pessoa, na transação do chamador.
+    /// Devolve quantas foram revogadas. Sessões de outras pessoas não são tocadas.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">Sem transação aberta.</exception>
+    public async Task<int> RevogarTodasAsync(WacaIdentidadeDbContext contexto, Guid pessoaId, DateTimeOffset agora, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(contexto);
+        ExigirTransacao(contexto);
+
+        return await contexto.Sessoes
+            .Where(s => s.PessoaId == pessoaId && s.RevogadaEm == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(x => x.RevogadaEm, x => (DateTimeOffset?)(x.CriadaEm > agora ? x.CriadaEm : agora)), cancellationToken);
+    }
+
+    private static void ExigirTransacao(WacaIdentidadeDbContext contexto)
+    {
+        if (contexto.Database.CurrentTransaction is null)
+        {
+            throw new InvalidOperationException("A revogação global exige uma transação aberta pelo chamador.");
+        }
+    }
 }
