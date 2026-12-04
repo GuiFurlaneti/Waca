@@ -347,8 +347,10 @@ public sealed class RepositorioGrupos(WacaDbContext contexto) : IRepositorioGrup
     private const string Eventos = """
         WITH c AS (SELECT * FROM convites WHERE vaquinha_id = @grupo),
         p AS (
-            SELECT p.id, p.pessoa_id, p.ativada_em, c.nome, c.cota AS cota_inicial
-            FROM participacoes p JOIN c ON c.id = p.convite_id WHERE p.vaquinha_id = @grupo
+            SELECT p.id, p.pessoa_id, p.ativada_em, COALESCE(c.nome, f.nome, 'Organizador') AS nome,
+                COALESCE(c.cota, (SELECT a.valor_anterior FROM alteracoes_cota a WHERE a.participacao_id = p.id ORDER BY a.alterado_em, a.id LIMIT 1), p.cota) AS cota_inicial
+            FROM participacoes p LEFT JOIN c ON c.id = p.convite_id LEFT JOIN perfis f ON f.pessoa_id = p.pessoa_id
+            WHERE p.vaquinha_id = @grupo
         ),
         g AS (SELECT g.*, p.nome, p.pessoa_id FROM pagamentos g JOIN p ON p.id = g.participacao_id),
         eventos AS (

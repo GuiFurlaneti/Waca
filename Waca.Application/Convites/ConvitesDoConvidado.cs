@@ -221,7 +221,8 @@ public sealed record VisaoDoParticipante(
     decimal MinhaCota,
     DateTimeOffset AtivadaEm,
     decimal TotalCombinado,
-    IReadOnlyList<string> NomesDosParticipantes);
+    IReadOnlyList<string> NomesDosParticipantes,
+    decimal MeuPago = 0m);
 
 /// <summary>Caso de uso: o participante consulta a vaquinha da qual participa, com a visão restrita da DEC-018.</summary>
 public sealed class ConsultarParticipacao(IAtorAtual atorAtual, IRepositorioParticipacoes participacoes)
@@ -251,7 +252,8 @@ public sealed class ConsultarParticipacao(IAtorAtual atorAtual, IRepositorioPart
                 minha.Cota,
                 minha.AtivadaEm,
                 todos.Sum(p => p.Cota),
-                [.. todos.Select(p => p.Nome)]);
+                [.. todos.Select(p => p.Nome)],
+                minha.Pago);
         }
         catch (Exception excecao) when (excecao is not OperationCanceledException and not VaquinhaNaoEncontradaException)
         {

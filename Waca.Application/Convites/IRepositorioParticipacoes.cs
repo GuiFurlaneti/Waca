@@ -4,7 +4,7 @@ namespace Waca.Application.Convites;
 public sealed record ParticipanteResumo(Guid Id, string Nome, string Email, decimal Cota, DateTimeOffset AtivadoEm);
 
 /// <summary>Participação de uma pessoa, vista por ela mesma: só os próprios dados (DEC-018).</summary>
-public sealed record MinhaParticipacaoResumo(Guid VaquinhaId, string NomeDaVaquinha, decimal Cota, DateTimeOffset AtivadaEm);
+public sealed record MinhaParticipacaoResumo(Guid VaquinhaId, string NomeDaVaquinha, decimal Cota, DateTimeOffset AtivadaEm, decimal Pago = 0m, bool SouCriador = false);
 
 /// <summary>Porta de consulta das participações ativas (criadas pela aceitação de um convite).</summary>
 public interface IRepositorioParticipacoes

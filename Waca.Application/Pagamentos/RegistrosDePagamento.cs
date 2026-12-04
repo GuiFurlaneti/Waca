@@ -65,7 +65,15 @@ public interface IRepositorioDeRegistros
 
 public sealed class SemPermissaoException() : Exception("Sem permissão para esta operação.");
 
-public sealed record RegistroVisivel(RegistroDePagamento Registro, string RegistradoPorNome, bool PossoAlterar);
+/// <summary>Um lançamento que foi trocado por correção: os valores que tinha, quem o lançou e quando.</summary>
+public sealed record VersaoAnterior(decimal Valor, string Titulo, DateOnly Data, string Categoria, string RegistradoPorNome, DateTimeOffset RegistradoEm);
+
+/// <summary>
+/// <see cref="VersoesAnteriores"/> vem da mais antiga (o registro original) para a mais recente;
+/// <see cref="Substituido"/> indica um excluído que deu lugar a uma correção.
+/// </summary>
+public sealed record RegistroVisivel(RegistroDePagamento Registro, string RegistradoPorNome, bool PossoAlterar,
+    IReadOnlyList<VersaoAnterior> VersoesAnteriores, bool Substituido);
 
 public sealed record ParticipanteParaRegistro(Guid ParticipacaoId, string Nome, decimal Disponivel);
 
@@ -112,15 +120,36 @@ public sealed class RegistrosDePagamento(
     {
         var c = await ContextoAsync(vaquinhaId, ct);
         var pagina = await registros.PaginarRegistrosAsync(vaquinhaId, c.SouCriador ? null : c.Eu, busca, categoria, paginacao ?? Paginacao.De(null, null), ct);
+        // A auditoria das correções sai da própria cadeia de substituições, com o mesmo alcance da lista: quem vê o
+        // lançamento vê o que ele substituiu, e ninguém mais.
+        IReadOnlyList<RegistroDePagamento> todos = pagina.Itens.Any(r => r.SubstituiId is not null || r.ExcluidoEm is not null)
+            ? await registros.ListarRegistrosAsync(vaquinhaId, ct)
+            : [];
+        var porId = todos.ToDictionary(r => r.Id);
+        var substituidos = todos.Where(r => r.SubstituiId is not null).Select(r => r.SubstituiId!.Value).ToHashSet();
+
+        string Autor(RegistroDePagamento r) =>
+            r.RegistradoPor == c.Vaquinha.OrganizadorId
+                ? "Criador"
+                : r.RegistradoPor == r.ParticipanteId
+                    ? r.Participante
+                    : c.Todas.FirstOrDefault(p => p.Participacao.ParticipanteId == r.RegistradoPor)?.Nome ?? "Participante";
+
+        IReadOnlyList<VersaoAnterior> Anteriores(RegistroDePagamento r)
+        {
+            var versoes = new List<VersaoAnterior>();
+            while (r.SubstituiId is { } id && porId.TryGetValue(id, out var antes) && versoes.Count < porId.Count)
+            {
+                versoes.Add(new VersaoAnterior(antes.Valor, antes.Titulo, antes.Data, antes.Categoria, Autor(antes), antes.RegistradoEm));
+                r = antes;
+            }
+
+            versoes.Reverse();
+            return versoes;
+        }
+
         var itens = pagina.Itens
-            .Select(r => new RegistroVisivel(
-                r,
-                r.RegistradoPor == c.Vaquinha.OrganizadorId
-                    ? "Criador"
-                    : r.RegistradoPor == r.ParticipanteId
-                        ? r.Participante
-                        : c.Todas.FirstOrDefault(p => p.Participacao.ParticipanteId == r.RegistradoPor)?.Nome ?? "Participante",
-                c.PossoAlterar(r)))
+            .Select(r => new RegistroVisivel(r, Autor(r), c.PossoAlterar(r), Anteriores(r), substituidos.Contains(r.Id)))
             .ToArray();
         return new VisaoDosRegistros(
             c.SouCriador,

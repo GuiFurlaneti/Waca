@@ -109,11 +109,26 @@ export function Pagamentos({ vaquinhaId, aoMudar }: { vaquinhaId: string; aoMuda
                 {dados.souCriador ? ` · ${nomeProprio(r.participante)}` : ""}
               </span>
               <span className="apoio">
-                Registrado por {nomeProprio(r.registradoPor)} em {registro(r.registradoEm)}
-                {r.corrigido ? " · correção" : ""}
+                {r.corrigido ? "Corrigido" : "Registrado"} por {nomeProprio(r.registradoPor)} em {registro(r.registradoEm)}
                 {r.efetivadoPelaRegra ? " · efetivado pelo fim da aprovação" : ""}
               </span>
-              {r.excluidoEm && <span className="etiqueta revogado">Excluído em {registro(r.excluidoEm)}</span>}
+              {r.versoesAnteriores.length > 0 && (
+                <details className="apoio">
+                  <summary>Antes da correção</summary>
+                  <ul>
+                    {r.versoesAnteriores.map((v, i) => (
+                      <li key={v.registradoEm}>
+                        {i === 0 ? "Registro original" : "Correção"} por {nomeProprio(v.registradoPor)} em {registro(v.registradoEm)}: {v.titulo} · {moeda(v.valor)} · {dia(v.data)} · {categoria(v.categoria).nome}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+              {r.excluidoEm && (
+                <span className="etiqueta revogado">
+                  {r.substituido ? "Substituído por correção" : "Excluído"} em {registro(r.excluidoEm)}
+                </span>
+              )}
               {r.possoAlterar &&
                 (excluindo === r.id ? (
                   <div className="acoes">

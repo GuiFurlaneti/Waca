@@ -14,7 +14,7 @@ public static class TipoDeGrupo
 }
 
 /// <summary>Saldo da pessoa em um grupo. Positivo: a receber. Negativo: a pagar.</summary>
-public sealed record GrupoNoPainel(Guid Id, string Nome, string Tipo, decimal Saldo, decimal Gasto);
+public sealed record GrupoNoPainel(Guid Id, string Nome, string Tipo, decimal Saldo, decimal Gasto, bool SouCriador = false);
 
 /// <summary>Fato que alterou o saldo da pessoa. <see cref="Efeito"/> positivo melhora o saldo.</summary>
 public sealed record Movimento(DateTimeOffset Quando, Guid GrupoId, string Grupo, string Descricao, decimal Efeito);
@@ -162,7 +162,7 @@ public sealed class ConsultarPainel(
             .Select(x => new Movimento(x.DecididoEm!.Value, minha.VaquinhaId, nome, meus.FirstOrDefault(r => r.Id == x.Id)?.Titulo ?? "Pagamento", x.Valor.Valor)));
 
         return new Parte(
-            new GrupoNoPainel(minha.VaquinhaId, nome, TipoDeGrupo.Waquinha, -p.Restante.Valor, meus.Sum(r => r.Valor)),
+            new GrupoNoPainel(minha.VaquinhaId, nome, TipoDeGrupo.Waquinha, -p.Restante.Valor, meus.Sum(r => r.Valor), minha.SouCriador),
             p.Confirmado.Valor,
             movimentos,
             [.. meus.Select(r => new Gasto(r.Titulo, nome, r.Valor, r.Data, r.Categoria))]);

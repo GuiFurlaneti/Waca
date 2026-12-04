@@ -24,7 +24,11 @@ public sealed record RespostaDeRegistro(
     DateTimeOffset? ExcluidoEm,
     bool Corrigido,
     bool EfetivadoPelaRegra,
-    bool PossoAlterar);
+    bool PossoAlterar,
+    IReadOnlyList<RespostaDeVersaoAnterior> VersoesAnteriores,
+    bool Substituido);
+
+public sealed record RespostaDeVersaoAnterior(string Valor, string Titulo, DateOnly Data, string Categoria, string RegistradoPor, DateTimeOffset RegistradoEm);
 
 public sealed record RespostaDeDestino(Guid ParticipacaoId, string Nome, string Disponivel);
 
@@ -92,7 +96,9 @@ public static class EndpointsDePagamentos
                 [.. v.Itens.Select(i => new RespostaDeRegistro(
                     i.Registro.Id, i.Registro.ParticipacaoId, i.Registro.Participante, Dinheiro(i.Registro.Valor), i.Registro.Titulo,
                     i.Registro.Data, i.Registro.Categoria, i.RegistradoPorNome, i.Registro.RegistradoEm, i.Registro.ExcluidoEm,
-                    i.Registro.SubstituiId is not null, i.Registro.EfetivadoPelaRegra, i.PossoAlterar))],
+                    i.Registro.SubstituiId is not null, i.Registro.EfetivadoPelaRegra, i.PossoAlterar,
+                    [.. i.VersoesAnteriores.Select(a => new RespostaDeVersaoAnterior(Dinheiro(a.Valor), a.Titulo, a.Data, a.Categoria, a.RegistradoPorNome, a.RegistradoEm))],
+                    i.Substituido))],
                 v.Pagina, v.Tamanho, v.Total, v.TotalDePaginas));
         }));
         lancamentos.MapPost("", (Guid vaquinhaId, PedidoDeRegistro? p, HttpRequest http, RegistrosDePagamento casos, ILoggerFactory logs, CancellationToken ct) => Protegido(logs, async () =>

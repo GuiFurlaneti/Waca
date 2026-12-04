@@ -39,7 +39,7 @@ export function CamposDoPlano({ id, plano, aoMudar }: { id: string; plano: Plano
       <label htmlFor={`${id}-cota`}>Cota por participante (R$, opcional)</label>
       <input id={`${id}-cota`} inputMode="decimal" autoComplete="off" placeholder="Ex.: 120,00" value={plano.cota} onChange={(e) => mudar("cota", e.target.value)} />
       {planoInvalido(plano) && <p className="erro">Use valores positivos em reais, como 1.200,50.</p>}
-      <label htmlFor={`${id}-previstos`}>Participantes previstos (só para a prévia)</label>
+      <label htmlFor={`${id}-previstos`}>Participantes previstos, contando o criador (só para a prévia)</label>
       <input id={`${id}-previstos`} inputMode="numeric" autoComplete="off" value={plano.previstos} onChange={(e) => mudar("previstos", e.target.value.replace(/\D/g, "").slice(0, 4))} />
       {total && (
         <p className="apoio" role="status">

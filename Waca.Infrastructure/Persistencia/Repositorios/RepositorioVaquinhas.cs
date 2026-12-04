@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Npgsql;
 using Waca.Application.Vaquinhas;
 using Waca.Domain.Vaquinhas;
@@ -36,6 +37,7 @@ public sealed class RepositorioVaquinhas : IRepositorioVaquinhas
         ArgumentNullException.ThrowIfNull(vaquinha);
 
         var entrada = _contexto.Vaquinhas.Add(VaquinhaMapeamento.ParaRegistro(vaquinha));
+        var criador = AdicionarCriador(vaquinha);
         try
         {
             await _contexto.SaveChangesAsync(cancellationToken);
@@ -43,6 +45,7 @@ public sealed class RepositorioVaquinhas : IRepositorioVaquinhas
         catch
         {
             entrada.State = EntityState.Detached;
+            Descartar(criador);
             throw;
         }
     }
@@ -57,6 +60,7 @@ public sealed class RepositorioVaquinhas : IRepositorioVaquinhas
         ArgumentException.ThrowIfNullOrWhiteSpace(chave);
 
         var entradaVaquinha = _contexto.Vaquinhas.Add(VaquinhaMapeamento.ParaRegistro(vaquinha));
+        var criador = AdicionarCriador(vaquinha);
         var entradaChave = _contexto.Idempotencias.Add(new IdempotenciaVaquinhaRegistro
         {
             OrganizadorId = vaquinha.OrganizadorId,
@@ -78,6 +82,7 @@ public sealed class RepositorioVaquinhas : IRepositorioVaquinhas
         {
             entradaVaquinha.State = EntityState.Detached;
             entradaChave.State = EntityState.Detached;
+            Descartar(criador);
 
             var original = await _contexto.Vaquinhas
                 .AsNoTracking()
@@ -90,7 +95,30 @@ public sealed class RepositorioVaquinhas : IRepositorioVaquinhas
         {
             entradaVaquinha.State = EntityState.Detached;
             entradaChave.State = EntityState.Detached;
+            Descartar(criador);
             throw;
+        }
+    }
+
+    // A participação do organizador entra na mesma gravação da vaquinha: ou existem as duas, ou nenhuma. Não há
+    // convite de origem. A repetição do pedido é descartada junto, pela chave de idempotência.
+    private EntityEntry<ParticipacaoRegistro>? AdicionarCriador(Vaquinha vaquinha) =>
+        vaquinha.CotaDoCriador is { } cota
+            ? _contexto.Participacoes.Add(new ParticipacaoRegistro
+            {
+                Id = Guid.CreateVersion7(),
+                VaquinhaId = vaquinha.Id,
+                PessoaId = vaquinha.OrganizadorId,
+                Cota = cota,
+                AtivadaEm = vaquinha.CriadaEm,
+            })
+            : null;
+
+    private static void Descartar(EntityEntry? entrada)
+    {
+        if (entrada is not null)
+        {
+            entrada.State = EntityState.Detached;
         }
     }
 

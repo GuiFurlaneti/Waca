@@ -10,7 +10,7 @@ import { ConvitesDeRats, SaldoDoRats } from "../componentes/ListaDeRats";
 import { MarcaDoGrupo, SeletorDeGrupo } from "../componentes/SeletorDeGrupo";
 import { mensagemDe } from "../mensagens";
 
-const rota = (g: GrupoNoPainel) => (g.tipo === "rats" ? `#/rats/${g.id}` : `#/participo/${g.id}`);
+const rota = (g: GrupoNoPainel) => (g.tipo === "rats" ? `#/rats/${g.id}` : g.souCriador ? `#/vaquinhas/${g.id}` : `#/participo/${g.id}`);
 
 function situacao(saldo: number) {
   if (saldo > 0) return { classe: "receber", icone: "arrow-up-right", texto: "Meu saldo: crédito acumulado" };

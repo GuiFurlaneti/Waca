@@ -10,7 +10,7 @@ namespace Waca.Domain.Vaquinhas;
 /// arrecadado serão calculados a partir das participações e dos pagamentos, fora deste agregado.
 /// </para>
 /// <para>
-/// O organizador é o responsável pelo fundo e não se torna participante financeiro ao criá-lo.
+/// O organizador é o responsável pelo fundo e, quando informa a própria cota na criação, entra também como participante.
 /// Receber <see cref="OrganizadorId"/> não significa que a pessoa existe ou está autenticada;
 /// isso cabe às camadas externas.
 /// </para>
@@ -73,6 +73,12 @@ public sealed class Vaquinha
 
     /// <summary>Cota sugerida em convites novos. Cada participação guarda a própria cota.</summary>
     public decimal? CotaPorParticipante { get; init; }
+
+    /// <summary>
+    /// Cota do próprio organizador, usada só na criação para abrir a participação dele. Não é gravada na vaquinha nem
+    /// recuperada depois: a cota vigente é a da participação.
+    /// </summary>
+    public decimal? CotaDoCriador { get; init; }
 
     private static void ExigirId(Guid id, string parametro)
     {

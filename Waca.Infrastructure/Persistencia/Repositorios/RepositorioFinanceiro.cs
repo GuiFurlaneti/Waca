@@ -151,10 +151,13 @@ public sealed class RepositorioFinanceiro : IRepositorioFinanceiro, IRepositorio
         var linhas = await (
             from pagamento in _contexto.Pagamentos.AsNoTracking()
             join participacao in _contexto.Participacoes.AsNoTracking() on pagamento.ParticipacaoId equals participacao.Id
-            join convite in _contexto.Convites.AsNoTracking() on participacao.ConviteId equals convite.Id
+            join c in _contexto.Convites.AsNoTracking() on participacao.ConviteId equals (Guid?)c.Id into convites
+            from convite in convites.DefaultIfEmpty()
+            join f in _contexto.Perfis.AsNoTracking() on participacao.PessoaId equals f.PessoaId into perfis
+            from perfil in perfis.DefaultIfEmpty()
             where participacao.VaquinhaId == vaquinhaId && pagamento.Status == StatusPagamento.Confirmado
             orderby pagamento.DeclaradoEm descending, pagamento.Id descending
-            select new { Pagamento = pagamento, participacao.PessoaId, convite.Nome }).ToListAsync(cancellationToken);
+            select new { Pagamento = pagamento, participacao.PessoaId, Nome = convite.Nome ?? perfil.Nome ?? "Organizador" }).ToListAsync(cancellationToken);
 
         return [.. linhas.Select(l => Converter(l.Pagamento, l.PessoaId, l.Nome))];
     }
@@ -164,9 +167,12 @@ public sealed class RepositorioFinanceiro : IRepositorioFinanceiro, IRepositorio
         var consulta =
             from pagamento in _contexto.Pagamentos.AsNoTracking()
             join participacao in _contexto.Participacoes.AsNoTracking() on pagamento.ParticipacaoId equals participacao.Id
-            join convite in _contexto.Convites.AsNoTracking() on participacao.ConviteId equals convite.Id
+            join c in _contexto.Convites.AsNoTracking() on participacao.ConviteId equals (Guid?)c.Id into convites
+            from convite in convites.DefaultIfEmpty()
+            join f in _contexto.Perfis.AsNoTracking() on participacao.PessoaId equals f.PessoaId into perfis
+            from perfil in perfis.DefaultIfEmpty()
             where participacao.VaquinhaId == vaquinhaId && pagamento.Status == StatusPagamento.Confirmado
-            select new { Pagamento = pagamento, participacao.PessoaId, convite.Nome };
+            select new { Pagamento = pagamento, participacao.PessoaId, Nome = convite.Nome ?? perfil.Nome ?? "Organizador" };
         if (participanteId is { } pessoa)
         {
             consulta = consulta.Where(x => x.PessoaId == pessoa);
@@ -278,8 +284,11 @@ public sealed class RepositorioFinanceiro : IRepositorioFinanceiro, IRepositorio
 
     private IQueryable<LinhaDeParticipacao> ConsultaDeParticipacoes() =>
         from participacao in _contexto.Participacoes.AsNoTracking()
-        join convite in _contexto.Convites.AsNoTracking() on participacao.ConviteId equals convite.Id
-        select new LinhaDeParticipacao { Participacao = participacao, Cota = participacao.Cota, Nome = convite.Nome };
+        join c in _contexto.Convites.AsNoTracking() on participacao.ConviteId equals (Guid?)c.Id into convites
+        from convite in convites.DefaultIfEmpty()
+        join f in _contexto.Perfis.AsNoTracking() on participacao.PessoaId equals f.PessoaId into perfis
+        from perfil in perfis.DefaultIfEmpty()
+        select new LinhaDeParticipacao { Participacao = participacao, Cota = participacao.Cota, Nome = convite.Nome ?? perfil.Nome ?? "Organizador" };
 
     private async Task<ParticipacaoFinanceira> ReconstituirAsync(LinhaDeParticipacao linha, CancellationToken cancellationToken)
     {

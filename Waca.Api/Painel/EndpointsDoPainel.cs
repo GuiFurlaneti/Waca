@@ -5,7 +5,7 @@ using Waca.Application.Rats;
 
 namespace Waca.Api.Painel;
 
-public sealed record RespostaDeGrupoNoPainel(Guid Id, string Nome, string Tipo, string Saldo, string Gasto);
+public sealed record RespostaDeGrupoNoPainel(Guid Id, string Nome, string Tipo, string Saldo, string Gasto, bool SouCriador);
 
 public sealed record RespostaDeGasto(string Descricao, string Grupo, string Valor, DateOnly Data, string Categoria);
 
@@ -71,7 +71,7 @@ public static class EndpointsDoPainel
         return rotas;
     }
 
-    private static RespostaDeGrupoNoPainel Grupo(GrupoNoPainel g) => new(g.Id, g.Nome, g.Tipo, D(g.Saldo), D(g.Gasto));
+    private static RespostaDeGrupoNoPainel Grupo(GrupoNoPainel g) => new(g.Id, g.Nome, g.Tipo, D(g.Saldo), D(g.Gasto), g.SouCriador);
 
     private static string D(decimal v) => v.ToString("0.00", CultureInfo.InvariantCulture);
 }

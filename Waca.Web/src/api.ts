@@ -124,7 +124,7 @@ export async function criarVaquinha(
   nome: string,
   somenteCriadorRegistra: boolean,
   chave: string,
-  valores: { valorProspectado: string; cotaPorParticipante: string },
+  valores: { valorProspectado: string; cotaPorParticipante: string; minhaCota: string },
 ): Promise<Vaquinha> {
   const resposta = await enviar("/vaquinhas", { nome, somenteCriadorRegistra, ...valores }, { "Idempotency-Key": chave });
   return resposta.json();
@@ -231,6 +231,8 @@ export interface VisaoDoParticipante {
   ativadaEm: string;
   totalCombinado: string;
   participantes: string[];
+  /** Soma dos próprios pagamentos confirmados. */
+  meuPago: string;
 }
 
 /** null se a pessoa não participa dessa vaquinha (a API não distingue de inexistente). */
@@ -256,6 +258,10 @@ export interface RegistroDePagamento {
   corrigido: boolean;
   efetivadoPelaRegra: boolean;
   possoAlterar: boolean;
+  /** Valores que o lançamento teve antes das correções, do original ao mais recente. */
+  versoesAnteriores: { valor: string; titulo: string; data: string; categoria: string; registradoPor: string; registradoEm: string }[];
+  /** Excluído porque uma correção entrou no lugar. */
+  substituido: boolean;
 }
 
 export interface VisaoDosRegistros {
@@ -549,6 +555,7 @@ export interface GrupoNoPainel {
   tipo: "waquinha" | "rats";
   saldo: string;
   gasto: string;
+  souCriador: boolean;
 }
 
 /** Painel calculado pelo servidor. Valores em texto decimal; saldo positivo é a receber. */

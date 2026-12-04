@@ -37,14 +37,15 @@ public class WaquinhasHttpTests(ServidorPostgres servidor)
         await davi.PostJsonAsync($"/api/convites/{convite.Id}/aceitar", new { });
 
         var antes = await CabecalhoAsync(ana, id);
-        Assert.Equal(("Viagem para a praia", "1200.00", "100.50", "0.00", "80.00"),
+        // O total inclui a cota do criador, que entra com a cota por participante.
+        Assert.Equal(("Viagem para a praia", "1200.00", "100.50", "0.00", "180.50"),
             (antes.Nome, antes.ValorProspectado, antes.CotaPorParticipante, antes.Arrecadado, antes.Total));
         Assert.Null((await CabecalhoAsync(davi, id)).CotaPorParticipante);
 
         var edicao = new { nome = antes.Nome, valorProspectado = "1500.00", cotaPorParticipante = "" };
         Assert.Equal(HttpStatusCode.NoContent, (await ana.PostJsonAsync($"/api/grupos/waquinha/{id}/edicao", edicao)).StatusCode);
         var depois = await CabecalhoAsync(ana, id);
-        Assert.Equal(("1500.00", null, "80.00"), (depois.ValorProspectado, depois.CotaPorParticipante, depois.Total));
+        Assert.Equal(("1500.00", null, "180.50"), (depois.ValorProspectado, depois.CotaPorParticipante, depois.Total));
 
         // Sem os campos no pedido, os valores ficam como estão.
         Assert.Equal(HttpStatusCode.NoContent, (await ana.PostJsonAsync($"/api/grupos/waquinha/{id}/edicao", new { nome = "Outro nome" })).StatusCode);

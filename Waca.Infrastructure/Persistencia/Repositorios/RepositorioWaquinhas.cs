@@ -54,10 +54,12 @@ public sealed class RepositorioWaquinhas(WacaDbContext contexto) : IRepositorioW
 
         var participantes = await (
             from p in contexto.Participacoes.AsNoTracking()
-            join c in contexto.Convites.AsNoTracking() on p.ConviteId equals c.Id
-            where p.VaquinhaId == vaquinhaId && p.SaiuEm == null
+            join convite in contexto.Convites.AsNoTracking() on p.ConviteId equals (Guid?)convite.Id into convites
+            from c in convites.DefaultIfEmpty()
+            // O organizador entra na lista uma vez só, logo abaixo, mesmo quando também é participante.
+            where p.VaquinhaId == vaquinhaId && p.SaiuEm == null && p.PessoaId != organizador.Value
             orderby p.AtivadaEm, p.Id
-            select new { p.PessoaId, c.Nome })
+            select new { p.PessoaId, Nome = c.Nome ?? "Participante" })
             .ToListAsync(cancellationToken);
 
         return [new Membro(organizador.Value, null, true), .. participantes.Select(p => new Membro(p.PessoaId, p.Nome, false))];

@@ -108,7 +108,7 @@ public class VaquinhaTests
             .ToArray();
 
         // Meta e cota sugerida são planejamento opcional; nascem vazias e não criam participantes nem pagamentos.
-        Assert.Equal(["CotaPorParticipante", "CriadaEm", "Id", "Nome", "OrganizadorId", "SomenteCriadorRegistra", "ValorProspectado"], propriedades);
+        Assert.Equal(["CotaDoCriador", "CotaPorParticipante", "CriadaEm", "Id", "Nome", "OrganizadorId", "SomenteCriadorRegistra", "ValorProspectado"], propriedades);
         var nova = new Vaquinha(Id, "Viagem da galera", Organizador, Criacao);
         Assert.Null(nova.ValorProspectado);
         Assert.Null(nova.CotaPorParticipante);
@@ -184,7 +184,7 @@ public class VaquinhaTests
     {
         Assert.All(
             typeof(Vaquinha).GetProperties(BindingFlags.Public | BindingFlags.Instance)
-                .Where(p => p.Name is not (nameof(Vaquinha.ValorProspectado) or nameof(Vaquinha.CotaPorParticipante))),
+                .Where(p => p.Name is not (nameof(Vaquinha.ValorProspectado) or nameof(Vaquinha.CotaPorParticipante) or nameof(Vaquinha.CotaDoCriador))),
             propriedade => Assert.Null(propriedade.GetSetMethod(nonPublic: true)));
     }
 

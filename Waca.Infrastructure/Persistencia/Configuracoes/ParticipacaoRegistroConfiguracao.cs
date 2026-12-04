@@ -21,7 +21,7 @@ internal sealed class ParticipacaoRegistroConfiguracao : IEntityTypeConfiguratio
         builder.Property(p => p.Id).HasColumnName("id").HasColumnType("uuid").ValueGeneratedNever();
         builder.Property(p => p.VaquinhaId).HasColumnName("vaquinha_id").HasColumnType("uuid").IsRequired();
         builder.Property(p => p.PessoaId).HasColumnName("pessoa_id").HasColumnType("uuid").IsRequired();
-        builder.Property(p => p.ConviteId).HasColumnName("convite_id").HasColumnType("uuid").IsRequired();
+        builder.Property(p => p.ConviteId).HasColumnName("convite_id").HasColumnType("uuid");
         builder.Property(p => p.Cota).HasColumnName("cota").HasColumnType("numeric(18,2)").IsRequired();
         builder.Property(p => p.AtivadaEm).HasColumnName("ativada_em").HasColumnType("timestamp with time zone").IsRequired();
 

@@ -871,7 +871,7 @@ namespace Waca.Infrastructure.Persistencia.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("ativada_em");
 
-                    b.Property<Guid>("ConviteId")
+                    b.Property<Guid?>("ConviteId")
                         .HasColumnType("uuid")
                         .HasColumnName("convite_id");
 

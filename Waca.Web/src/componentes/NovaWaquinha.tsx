@@ -11,6 +11,9 @@ export function NovaWaquinha({ aberto, aoFechar }: { aberto: boolean; aoFechar: 
   const [imagem, setImagem] = useState<File | null>(null);
   const [recusa, setRecusa] = useState<string | null>(null);
   const [plano, setPlano] = useState(PLANO_VAZIO);
+  // null: acompanha a cota por participante enquanto a pessoa não digitar outra.
+  const [minha, setMinha] = useState<string | null>(null);
+  const minhaCota = minha ?? plano.cota;
   const chave = useRef<string>(crypto.randomUUID());
   /** Waquinha já criada cuja descrição ou imagem ainda falta enviar. */
   const criada = useRef<string | null>(null);
@@ -21,6 +24,7 @@ export function NovaWaquinha({ aberto, aoFechar }: { aberto: boolean; aoFechar: 
     setImagem(null);
     setRecusa(null);
     setPlano(PLANO_VAZIO);
+    setMinha(null);
   }
 
   async function criar(d: DadosDoGrupo) {
@@ -29,6 +33,7 @@ export function NovaWaquinha({ aberto, aoFechar }: { aberto: boolean; aoFechar: 
       await criarVaquinha(d.nome, d.somenteCriadorRegistra, chave.current, {
         valorProspectado: valorEmReais(plano.meta) ?? "",
         cotaPorParticipante: valorEmReais(plano.cota) ?? "",
+        minhaCota: valorEmReais(minhaCota) ?? "",
       })
     ).id;
     const id = criada.current;
@@ -48,7 +53,7 @@ export function NovaWaquinha({ aberto, aoFechar }: { aberto: boolean; aoFechar: 
       titulo="Nova Waquinha"
       exemplo="Ex.: Viagem da turma"
       confirmar="Criar Waquinha"
-      bloqueado={planoInvalido(plano) || faltaConfirmar(plano)}
+      bloqueado={planoInvalido(plano) || faltaConfirmar(plano) || !valorEmReais(minhaCota)}
       aoFechar={() => {
         if (criada.current) recomecar();
         aoFechar();
@@ -56,6 +61,10 @@ export function NovaWaquinha({ aberto, aoFechar }: { aberto: boolean; aoFechar: 
       aoCriar={criar}
     >
       <CamposDoPlano id="nova" plano={plano} aoMudar={setPlano} />
+      <label htmlFor="nova-minha-cota">Minha cota (R$)</label>
+      <input id="nova-minha-cota" inputMode="decimal" autoComplete="off" placeholder="Ex.: 120,00" value={minhaCota} onChange={(e) => setMinha(e.target.value)} />
+      <p className="apoio">Você entra como participante desta Waquinha com este valor.</p>
+      {valorEmReais(minhaCota) === null && <p className="erro">Use um valor positivo em reais, como 1.200,50.</p>}
       <span className="rotulo">Imagem (opcional)</span>
       <EnvioDeImagem
         rotulo={imagem ? imagem.name : "Escolher imagem"}

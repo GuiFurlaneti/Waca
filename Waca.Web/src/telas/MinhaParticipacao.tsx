@@ -1,14 +1,13 @@
 import { Icone } from "../componentes/Icone";
 import { useEffect, useState } from "react";
 import { obterMeuHistorico, obterParticipacao, type VisaoDoParticipante } from "../api";
-import { BotaoInfo } from "../componentes/BotaoInfo";
 import { Cabecalho } from "../componentes/Cabecalho";
-import { dataCurta, moeda } from "../componentes/Formato";
 import { MembrosDoGrupo } from "../componentes/Grupo";
 import { CabecalhoDoGrupo } from "../componentes/CabecalhoDoGrupo";
 import { Recolhivel } from "../componentes/Recolhivel";
 import { Historico } from "../componentes/Historico";
 import { BotaoRegistrarPagamento, Pagamentos } from "../componentes/Pagamentos";
+import { MinhaCota } from "../componentes/MinhaCota";
 import { mensagemDe } from "../mensagens";
 
 type Estado = { tipo: "carregando" } | { tipo: "ok"; visao: VisaoDoParticipante } | { tipo: "inexistente" } | { tipo: "erro"; texto: string };
@@ -76,16 +75,7 @@ export function MinhaParticipacao({ id }: { id: string }) {
             }} />
           </CabecalhoDoGrupo>
 
-          <section className="secao" aria-labelledby="minha-cota">
-            <div className="titulo-com-info">
-              <h2 id="minha-cota">Minha cota</h2>
-              <BotaoInfo rotulo="O que é a cota?" texto="Cota é o valor que você combinou de pagar nesta Waquinha. O que falta é a cota menos os pagamentos já confirmados. Só o organizador pode alterá-la." />
-            </div>
-            <div className="resumo">
-              <span className="valor grande">{moeda(estado.visao.minhaCota)}</span>
-              <span className="apoio">Só você e o organizador veem este valor. Você participa desde {dataCurta(estado.visao.ativadaEm)}.</span>
-            </div>
-          </section>
+          <MinhaCota vaquinhaId={id} versao={versao} />
 
           <MembrosDoGrupo id={id} aoMudar={() => void carregar()} />
 

@@ -10,6 +10,7 @@ import { MembrosDoGrupo } from "../componentes/Grupo";
 import { BotaoRegistrarPagamento, Pagamentos } from "../componentes/Pagamentos";
 import { Historico } from "../componentes/Historico";
 import { Participantes } from "../componentes/Participantes";
+import { MinhaCota } from "../componentes/MinhaCota";
 import { mensagemDe } from "../mensagens";
 
 const formatarData = (iso: string) =>
@@ -83,6 +84,8 @@ export function DetalheDaVaquinha({ id }: { id: string }) {
             }} />
           </CabecalhoDoGrupo>
           <p className="apoio">Criada em {formatarData(estado.vaquinha.criadaEm)}</p>
+
+          <MinhaCota vaquinhaId={id} versao={versao} />
 
           <Pendencias key={`pendencias-${grupo}`} tipo="waquinha" grupoId={id} aoMudar={recarregarGrupo} />
 

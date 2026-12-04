@@ -31,7 +31,7 @@ export function Participantes({ vaquinhaId }: { vaquinhaId: string }) {
         <li key={p.id} className="item">
           <strong>{nomeProprio(p.nome)}</strong>
           <span className="apoio">
-            {p.email} · desde {dataCurta(p.ativadoEm)}
+            {p.email || "Criador"} · desde {dataCurta(p.ativadoEm)}
           </span>
           <span className="valor">{moeda(p.cota)}</span>
         </li>

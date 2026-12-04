@@ -9,8 +9,8 @@ namespace Waca.Application.Vaquinhas;
 /// </summary>
 /// <remarks>
 /// <para>
-/// O organizador é sempre o ator atual; identificador e instante são gerados aqui. A criação não gera
-/// participação financeira para o organizador nem qualquer valor.
+/// O organizador é sempre o ator atual; identificador e instante são gerados aqui. Com cota informada
+/// (a própria ou a por participante), o organizador já entra como participante, na mesma gravação.
 /// </para>
 /// <para>
 /// O resultado só é devolvido depois que o repositório confirma a gravação.
@@ -65,6 +65,7 @@ public sealed class CriarVaquinha
             {
                 ValorProspectado = comando.ValorProspectado,
                 CotaPorParticipante = comando.CotaPorParticipante,
+                CotaDoCriador = comando.CotaDoCriador ?? comando.CotaPorParticipante,
             };
         }
         catch (ArgumentException excecao) when (excecao.ParamName == "nome")
