@@ -1,5 +1,6 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import pacote from "./package.json" with { type: "json" };
 
 // Em desenvolvimento o front e a API ficam na MESMA ORIGEM (http://localhost:5173) por meio de proxy:
 // os cookies da API são SameSite=Strict e não há CORS configurado.
@@ -10,6 +11,8 @@ const POLITICA =
   "connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'";
 
 export default defineConfig({
+  // A versão exibida no app vem só do package.json.
+  define: { __VERSAO__: JSON.stringify(pacote.version) },
   plugins: [
     react(),
     {

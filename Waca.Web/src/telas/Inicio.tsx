@@ -1,4 +1,4 @@
-import { Icone, IconeDoTipo } from "../componentes/Icone";
+import { Icone } from "../componentes/Icone";
 import { useEffect, useState } from "react";
 import { obterPainel, obterPerfil, urlDaFoto, type GrupoNoPainel, type Painel, type Perfil } from "../api";
 import { Cabecalho } from "../componentes/Cabecalho";
@@ -7,15 +7,15 @@ import { ConvitesRecebidos } from "../componentes/ConvitesRecebidos";
 import { dia, moeda, registro, nomeProprio, titulo } from "../componentes/Formato";
 import { EvolucaoDoSaldo } from "../componentes/Graficos";
 import { ConvitesDeRats, SaldoDoRats } from "../componentes/ListaDeRats";
-import { SeletorDeGrupo } from "../componentes/SeletorDeGrupo";
+import { MarcaDoGrupo, SeletorDeGrupo } from "../componentes/SeletorDeGrupo";
 import { mensagemDe } from "../mensagens";
 
 const rota = (g: GrupoNoPainel) => (g.tipo === "rats" ? `#/rats/${g.id}` : `#/participo/${g.id}`);
 
 function situacao(saldo: number) {
-  if (saldo > 0) return { classe: "receber", icone: "arrow-up-right", texto: "Você tem a receber" };
-  if (saldo < 0) return { classe: "deve", icone: "arrow-down-right", texto: "Você deve" };
-  return { classe: "zerado", icone: "check-lg", texto: "Tudo em dia" };
+  if (saldo > 0) return { classe: "receber", icone: "arrow-up-right", texto: "Meu saldo: crédito acumulado" };
+  if (saldo < 0) return { classe: "deve", icone: "arrow-down-right", texto: "Meu saldo: débito acumulado" };
+  return { classe: "zerado", icone: "check-lg", texto: "Meu saldo: equilibrado" };
 }
 
 /** Dashboard financeiro. Todos os números vêm calculados do servidor. */
@@ -72,6 +72,7 @@ export function Inicio({ email }: { email: string }) {
             <span className="saldo-icone"><Icone nome={s.icone} /></span> {s.texto}
           </p>
           <p className="saldo-valor">{moeda(String(Math.abs(saldo)))}</p>
+          <p className="saldo-detalhe">Resultado dos seus créditos e débitos. Um valor em crédito não é transferido automaticamente para a sua conta.</p>
         </section>
       )}
 
@@ -190,9 +191,7 @@ export function Inicio({ email }: { email: string }) {
                 <li key={g.id}>
                   <a className="cartao-grupo" href={rota(g)}>
                     <div className="cartao-topo">
-                      <span className="miniatura pequena vazio-avatar" aria-hidden="true">
-                        <IconeDoTipo tipo={g.tipo} />
-                      </span>
+                      <MarcaDoGrupo grupo={g} />
                       <div>
                         <strong>{titulo(g.nome)}</strong>
                         <SaldoDoRats saldo={g.saldo} />

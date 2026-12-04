@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { listarGrupos, urlDaImagemDoGrupo,type GrupoNaLista, type Ordenacao, type Pagina } from "../api";
 import { Cabecalho } from "../componentes/Cabecalho";
+import { BotaoInfo } from "../componentes/BotaoInfo";
 import { BotaoDeConvite } from "../componentes/ConviteDoGrupo";
 import { dataCurta, moeda, titulo } from "../componentes/Formato";
 import { Icone, IconeAcertos, IconeDoTipo } from "../componentes/Icone";
@@ -15,6 +16,12 @@ const ORDENACOES: { valor: Ordenacao; texto: string }[] = [
   { valor: "az", texto: "A–Z" },
   { valor: "za", texto: "Z–A" },
 ];
+
+const CRIACOES = [
+  { tipo: "waquinha", nome: "Waquinha", subtitulo: "Vaquinha", explicacao: "Crie uma arrecadação com meta financeira e cotas individuais para organizar contribuições de um grupo." },
+  { tipo: "rats", nome: "Rats", subtitulo: "Rateio", explicacao: "Compartilhe despesas entre participantes, registrando quem pagou e calculando automaticamente os créditos e débitos de cada pessoa." },
+  { tipo: "acertos", nome: "Acertos", subtitulo: "Acertos", explicacao: "Organize valores que você tem a pagar ou receber, incluindo compromissos parcelados e controle de baixas." },
+] as const;
 
 const enderecoDe = (g: GrupoNaLista) =>
   g.tipo === "rats" ? `#/rats/${g.id}` : g.souCriador ? `#/vaquinhas/${g.id}` : `#/participo/${g.id}`;
@@ -57,18 +64,16 @@ export function Waquinhas() {
         </p>
       )}
       <div className="criar tres">
-        <button type="button" onClick={() => setCriando("waquinha")}>
-          <IconeDoTipo tipo="waquinha" />
-          <span>Criar Waquinha</span>
-        </button>
-        <button type="button" onClick={() => setCriando("rats")}>
-          <IconeDoTipo tipo="rats" />
-          <span>Criar Rats</span>
-        </button>
-        <button type="button" onClick={() => (window.location.hash = "#/acertos")}>
-          <IconeAcertos />
-          <span>Criar Acerto</span>
-        </button>
+        {CRIACOES.map((c) => (
+          <div key={c.tipo} className="criar-item">
+            <button type="button" className="criar-card" onClick={() => (c.tipo === "acertos" ? (window.location.hash = "#/acertos") : setCriando(c.tipo))}>
+              {c.tipo === "acertos" ? <IconeAcertos /> : <IconeDoTipo tipo={c.tipo} />}
+              <strong>{c.nome}</strong>
+              <small>{c.subtitulo}</small>
+            </button>
+            <BotaoInfo rotulo={`O que é ${c.nome}`} texto={c.explicacao} />
+          </div>
+        ))}
       </div>
       <NovaWaquinha aberto={criando === "waquinha"} aoFechar={() => setCriando(null)} />
       <NovoRats aberto={criando === "rats"} aoFechar={() => setCriando(null)} />

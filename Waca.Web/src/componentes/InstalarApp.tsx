@@ -63,6 +63,7 @@ export function InstalarApp() {
   }
 
   return (
+    <>
     <aside className="instalar" aria-label="Instalar o aplicativo">
       <img src="/icones/icone-192.png" alt="" />
       <div>
@@ -75,6 +76,7 @@ export function InstalarApp() {
       <button type="button" className="instalar-fechar" onClick={dispensar} aria-label="Dispensar a sugestão">
         <Icone nome="x-lg" />
       </button>
+    </aside>
       {instrucoes && !nativo && (
         <Modal titulo="Adicionar à tela inicial" aoFechar={() => setInstrucoes(false)}>
           {ios() ? (
@@ -96,6 +98,6 @@ export function InstalarApp() {
           )}
         </Modal>
       )}
-    </aside>
+    </>
   );
 }

@@ -78,6 +78,7 @@ export function CabecalhoDoGrupo({
         {(tipo === "rats" || dados.souCriador) && <BotaoDeConvite tipo={tipo} id={id} nome={nome} />}
       </div>
       {dados.descricao && <p className="descricao">{dados.descricao}</p>}
+      <div className="resumo-com-acao">
       <dl className="resumo-grupo">
         <div>
           <dt>
@@ -108,8 +109,9 @@ export function CabecalhoDoGrupo({
           </>
         )}
       </dl>
+      {children}
+      </div>
       {dados.cotaPorParticipante && <p className="apoio">Cota por participante: {moeda(dados.cotaPorParticipante)}</p>}
-      <div className="identidade-acoes">{children}</div>
       {editando && (
         <Modal titulo={tipo === "rats" ? "Editar Rats" : "Editar Waquinha"} aoFechar={() => setEditando(false)}>
           <Edicao

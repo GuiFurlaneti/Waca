@@ -136,30 +136,34 @@ export function DetalheDoRats({ id }: { id: string }) {
       )}
       {rats && (
         <>
-          <CabecalhoDoGrupo tipo="rats" id={id} versao={versao} aoEditar={() => void carregar()} />
+          <CabecalhoDoGrupo tipo="rats" id={id} versao={versao} aoEditar={() => void carregar()}>
+            <button type="button" className="botao-despesa" disabled={!possoLancar} onClick={() => setDespesa({ id: null, inicial: despesaVazia(rats) })}>
+              + Nova despesa
+            </button>
+            {!possoLancar && <p className="apoio">Neste Rats, somente o criador registra movimentações.</p>}
+          </CabecalhoDoGrupo>
           <Pendencias key={`pendencias-${versao}`} tipo="rats" grupoId={id} aoMudar={() => void carregar()} />
 
-          <div className="criar uma">
-            <button type="button" disabled={!possoLancar} onClick={() => setDespesa({ id: null, inicial: despesaVazia(rats) })}>
-              <Icone nome="receipt" />
-              <span>Nova despesa</span>
-            </button>
-          </div>
-          {!possoLancar && <p className="apoio">Neste Rats, somente o criador registra movimentações.</p>}
           {aviso && (
             <p className="dica" role="status">
               {aviso}
             </p>
           )}
 
-          <section className={`cartao-saldo ${saldo > 0 ? "receber" : saldo < 0 ? "deve" : "zerado"}`} aria-label="Meu saldo">
+          <section className={`cartao-saldo ${saldo > 0 ? "receber" : saldo < 0 ? "deve" : "zerado"}`} aria-label="Meu saldo nos rateios">
             <p className="saldo-titulo">
               <span className="saldo-icone">
                 <Icone nome={saldo > 0 ? "arrow-up-right" : saldo < 0 ? "arrow-down-left" : "check-lg"} />
               </span>
-              {saldo > 0 ? "Você tem a receber" : saldo < 0 ? "Você deve" : "Você está em dia"}
+              Meu saldo nos rateios
             </p>
             <strong className="saldo-valor">{moeda(String(Math.abs(saldo)))}</strong>
+            <p className="saldo-detalhe">
+              <strong>{saldo > 0 ? "Crédito acumulado" : saldo < 0 ? "Débito acumulado" : "Situação equilibrada"}</strong>
+            </p>
+            <p className="saldo-detalhe">
+              Resultado dos créditos e débitos acumulados neste rateio. Um saldo positivo indica que você tem créditos; um saldo negativo indica que você está devendo. Não é um depósito automático na sua conta.
+            </p>
           </section>
 
           <section className="secao" aria-labelledby="participantes">

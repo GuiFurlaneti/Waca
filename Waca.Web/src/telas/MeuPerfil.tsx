@@ -310,6 +310,8 @@ export function MeuPerfil({ aoSair, administrador }: { aoSair: () => void; admin
           )}
         </div>
       </section>
+
+      <p className="versao">Versão do aplicativo: {__VERSAO__}</p>
     </main>
   );
 }

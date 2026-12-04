@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { Icone } from "./Icone";
 import { Modal } from "./Modal";
 import { editarRegistro, excluirRegistro, listarRegistros, registrarPagamento, type RegistroDePagamento, type VisaoDosRegistros } from "../api";
 import { mensagemDe } from "../mensagens";
@@ -240,14 +239,14 @@ export function BotaoRegistrarPagamento({ vaquinhaId, versao, aoRegistrar }: { v
     <>
       <button
         type="button"
-        className="botao-pagar"
+        className="botao-despesa"
         onClick={() => {
           setAviso(null);
           // Busca de novo para mostrar o que falta da cota neste momento.
           void carregar().then((d) => d && setAberto(true));
         }}
       >
-        <Icone nome="cash-coin" /> Registrar pagamento
+        + Nova despesa
       </button>
       {aviso && (
         <p className="dica" role="status">
