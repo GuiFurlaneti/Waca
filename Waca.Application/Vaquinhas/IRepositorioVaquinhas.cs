@@ -16,6 +16,16 @@ public interface IRepositorioVaquinhas
     /// </summary>
     Task AdicionarAsync(Vaquinha vaquinha, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Grava a vaquinha associada à chave de idempotência do organizador, de forma atômica. Se o organizador já usou
+    /// a chave, nada é gravado e a vaquinha original é devolvida; caso contrário, devolve a própria
+    /// <paramref name="vaquinha"/>.
+    /// </summary>
+    Task<Vaquinha> AdicionarComChaveAsync(Vaquinha vaquinha, string chave, CancellationToken cancellationToken);
+
+    /// <summary>A vaquinha com o identificador informado (de qualquer organizador), ou <see langword="null"/>.</summary>
+    Task<Vaquinha?> ObterPorIdAsync(Guid id, CancellationToken cancellationToken);
+
     /// <summary>Vaquinhas cujo organizador é <paramref name="organizadorId"/>.</summary>
     Task<IReadOnlyList<Vaquinha>> ListarPorOrganizadorAsync(Guid organizadorId, CancellationToken cancellationToken);
 }

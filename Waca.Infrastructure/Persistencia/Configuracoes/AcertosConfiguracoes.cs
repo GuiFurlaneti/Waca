@@ -1,0 +1,52 @@
+using Microsoft.EntityFrameworkCore;
+using Waca.Infrastructure.Persistencia.Entidades;
+
+namespace Waca.Infrastructure.Persistencia.Configuracoes;
+
+/// <summary>Mapeamento dos Acertos, independente das tabelas de Waquinhas e Rats.</summary>
+internal static class AcertosConfiguracoes
+{
+    private const string Instante = "timestamp with time zone";
+
+    public static void Aplicar(ModelBuilder modelo)
+    {
+        modelo.Entity<AcertoRegistro>(b =>
+        {
+            b.ToTable("acertos", t =>
+            {
+                t.HasCheckConstraint("ck_acertos_valor", "valor > 0");
+                t.HasCheckConstraint("ck_acertos_tipo", "tipo IN ('receber', 'pagar')");
+            });
+            b.HasKey(a => a.Id).HasName("pk_acertos");
+            b.Property(a => a.Id).HasColumnName("id").ValueGeneratedNever();
+            b.Property(a => a.DonoId).HasColumnName("dono_id");
+            b.Property(a => a.Tipo).HasColumnName("tipo").HasMaxLength(8).IsRequired();
+            b.Property(a => a.Nome).HasColumnName("nome").HasMaxLength(80).IsRequired();
+            b.Property(a => a.Descricao).HasColumnName("descricao").HasMaxLength(200).IsRequired();
+            b.Property(a => a.Data).HasColumnName("data");
+            b.Property(a => a.Categoria).HasColumnName("categoria").HasMaxLength(20).IsRequired();
+            b.Property(a => a.Valor).HasColumnName("valor").HasColumnType("numeric(18,2)");
+            b.Property(a => a.ChavePixCifrada).HasColumnName("chave_pix_cifrada");
+            b.Property(a => a.ChaveDeCriacao).HasColumnName("chave_de_criacao").HasMaxLength(100);
+            b.Property(a => a.CriadoEm).HasColumnName("criado_em").HasColumnType(Instante);
+            b.Property(a => a.AtualizadoEm).HasColumnName("atualizado_em").HasColumnType(Instante);
+            b.Property(a => a.BaixadoEm).HasColumnName("baixado_em").HasColumnType(Instante);
+            b.Property(a => a.ExcluidoEm).HasColumnName("excluido_em").HasColumnType(Instante);
+            b.HasIndex(a => a.DonoId).HasDatabaseName("ix_acertos_dono_id");
+            b.HasIndex(a => new { a.DonoId, a.ChaveDeCriacao }).HasDatabaseName("ux_acertos_chave_de_criacao").IsUnique().HasFilter("chave_de_criacao IS NOT NULL");
+        });
+
+        modelo.Entity<AlteracaoDeAcertoRegistro>(b =>
+        {
+            b.ToTable("acertos_alteracoes");
+            b.HasKey(a => a.Id).HasName("pk_acertos_alteracoes");
+            b.Property(a => a.Id).HasColumnName("id").UseIdentityByDefaultColumn();
+            b.Property(a => a.AcertoId).HasColumnName("acerto_id");
+            b.Property(a => a.Campo).HasColumnName("campo").HasMaxLength(20).IsRequired();
+            b.Property(a => a.Anterior).HasColumnName("anterior");
+            b.Property(a => a.Novo).HasColumnName("novo");
+            b.Property(a => a.AlteradoEm).HasColumnName("alterado_em").HasColumnType(Instante);
+            b.HasIndex(a => a.AcertoId).HasDatabaseName("ix_acertos_alteracoes_acerto_id");
+        });
+    }
+}

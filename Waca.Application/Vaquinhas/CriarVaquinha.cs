@@ -1,3 +1,4 @@
+using Waca.Domain.ObjetosDeValor;
 using Waca.Application.Comum;
 using Waca.Domain.Vaquinhas;
 
@@ -41,6 +42,7 @@ public sealed class CriarVaquinha
 
     /// <exception cref="AtorNaoIdentificadoException">Não há ator identificado.</exception>
     /// <exception cref="EntradaInvalidaException">O nome foi rejeitado pelo domínio.</exception>
+    /// <exception cref="ChaveDeIdempotenciaReutilizadaException">A chave já foi usada com outro nome.</exception>
     /// <exception cref="FalhaNoRepositorioException">A gravação não foi concluída.</exception>
     /// <exception cref="OperationCanceledException">A operação foi cancelada.</exception>
     public async Task<VaquinhaResumo> ExecutarAsync(CriarVaquinhaComando comando, CancellationToken cancellationToken)
@@ -56,24 +58,45 @@ public sealed class CriarVaquinha
         {
             vaquinha = new Vaquinha(
                 _geradorDeIdentificadores.NovoId(),
-                comando.Nome,
+                comando.Nome is null ? null! : Nomes.Capitalizar(comando.Nome.Trim()),
                 organizadorId,
-                _relogio.GetUtcNow());
+                _relogio.GetUtcNow(),
+                comando.SomenteCriadorRegistra);
         }
         catch (ArgumentException excecao) when (excecao.ParamName == "nome")
         {
             throw new EntradaInvalidaException(nameof(comando.Nome), excecao.Message, excecao);
         }
 
+        var chave = comando.ChaveDeIdempotencia;
+        var gravada = vaquinha;
         try
         {
-            await _repositorio.AdicionarAsync(vaquinha, cancellationToken);
+            if (chave is null)
+            {
+                await _repositorio.AdicionarAsync(vaquinha, cancellationToken);
+            }
+            else
+            {
+                gravada = await _repositorio.AdicionarComChaveAsync(vaquinha, chave, cancellationToken);
+            }
         }
         catch (Exception excecao) when (excecao is not OperationCanceledException)
         {
             throw new FalhaNoRepositorioException("Não foi possível gravar a vaquinha.", excecao);
         }
 
-        return new VaquinhaResumo(vaquinha.Id, vaquinha.Nome, vaquinha.CriadaEm);
+        if (gravada is null || gravada.OrganizadorId != organizadorId)
+        {
+            throw new FalhaNoRepositorioException("O repositório devolveu uma vaquinha inesperada.", null);
+        }
+
+        // Repetição da mesma chave: devolve a vaquinha original, desde que o pedido (o nome) seja o mesmo.
+        if (gravada.Id != vaquinha.Id && (gravada.Nome != vaquinha.Nome || gravada.SomenteCriadorRegistra != vaquinha.SomenteCriadorRegistra))
+        {
+            throw new ChaveDeIdempotenciaReutilizadaException();
+        }
+
+        return new VaquinhaResumo(gravada.Id, gravada.Nome, gravada.CriadaEm);
     }
 }

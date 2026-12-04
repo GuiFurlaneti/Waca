@@ -18,4 +18,10 @@ public interface IAtorAtual
 {
     /// <summary>Identificador da pessoa autenticada, ou <see langword="null"/> se não houver.</summary>
     Guid? PessoaId { get; }
+
+    /// <summary>
+    /// E-mail da sessão autenticada (já verificado por código), ou <see langword="null"/> se não houver ator ou a
+    /// implementação não o fornecer. Também nunca vem do corpo da requisição.
+    /// </summary>
+    string? Email => null;
 }

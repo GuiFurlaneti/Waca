@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
+using Waca.Application.Comum;
 using Waca.Infrastructure.Identidade;
 using Waca.Infrastructure.Identidade.Sessoes;
 
@@ -43,7 +44,7 @@ public sealed class ValidadorDeSessao(
         var stamp = principal.FindFirst(tiposDeClaim.SecurityStampClaimType)?.Value;
         if (!Guid.TryParse(principal.FindFirst(tiposDeClaim.UserIdClaimType)?.Value, out var pessoaId)
             || !Guid.TryParse(principal.FindFirst(ClaimsDaSessao.Sessao)?.Value, out var sessaoId)
-            || principal.FindFirst(ClaimsDaSessao.Metodo)?.Value != ClaimsDaSessao.CodigoPorEmail
+            || principal.FindFirst(ClaimsDaSessao.Metodo)?.Value is not (ClaimsDaSessao.CodigoPorEmail or ClaimsDaSessao.CpfESenha)
             || string.IsNullOrEmpty(stamp))
         {
             await RejeitarAsync(context);
@@ -59,7 +60,7 @@ public sealed class ValidadorDeSessao(
             return;
         }
 
-        context.HttpContext.Features.Set<ISessaoValidada>(new SessaoValidada(estado.PessoaId, estado.SessaoId, estado.Email ?? string.Empty));
+        context.HttpContext.Features.Set<ISessaoValidada>(new SessaoValidada(estado.PessoaId, estado.SessaoId, estado.Email ?? ContaSemEmail.Para(estado.PessoaId), estado.TrocarSenha));
     }
 
     /// <summary>API: sem redirecionamento para página de login.</summary>

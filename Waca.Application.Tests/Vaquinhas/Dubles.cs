@@ -4,7 +4,7 @@ using Waca.Domain.Vaquinhas;
 
 namespace Waca.Application.Tests.Vaquinhas;
 
-internal sealed class AtorFixo(Guid? pessoaId) : IAtorAtual
+internal sealed class AtorFixo(Guid? pessoaId, string? email = null) : IAtorAtual
 {
     public int Leituras { get; private set; }
 
@@ -16,6 +16,8 @@ internal sealed class AtorFixo(Guid? pessoaId) : IAtorAtual
             return pessoaId;
         }
     }
+
+    public string? Email => email;
 }
 
 internal sealed class RelogioFixo(DateTimeOffset agora) : TimeProvider
@@ -76,6 +78,37 @@ internal sealed class RepositorioFalso : IRepositorioVaquinhas
         }
 
         return GravarAsync(vaquinha);
+    }
+
+    public Task<Vaquinha?> ObterPorIdAsync(Guid id, CancellationToken cancellationToken)
+    {
+        UltimoToken = cancellationToken;
+        return Task.FromResult(Gravadas.FirstOrDefault(v => v.Id == id));
+    }
+
+    /// <summary>Chaves já usadas: (organizador, chave) → vaquinha original.</summary>
+    public Dictionary<(Guid Organizador, string Chave), Vaquinha> Chaves { get; } = [];
+
+    public int ChamadasAdicionarComChave { get; private set; }
+
+    public async Task<Vaquinha> AdicionarComChaveAsync(Vaquinha vaquinha, string chave, CancellationToken cancellationToken)
+    {
+        ChamadasAdicionarComChave++;
+        UltimoToken = cancellationToken;
+        await Task.Yield();
+        if (FalhaAoAdicionar is { } falha)
+        {
+            throw falha;
+        }
+
+        if (Chaves.TryGetValue((vaquinha.OrganizadorId, chave), out var original))
+        {
+            return original;
+        }
+
+        Chaves[(vaquinha.OrganizadorId, chave)] = vaquinha;
+        Gravadas.Add(vaquinha);
+        return vaquinha;
     }
 
     public async Task<IReadOnlyList<Vaquinha>> ListarPorOrganizadorAsync(Guid organizadorId, CancellationToken cancellationToken)

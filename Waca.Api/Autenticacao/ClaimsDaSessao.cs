@@ -14,6 +14,9 @@ public static class ClaimsDaSessao
     /// <summary>Único método aceito nesta fase: código de uso único enviado por e-mail.</summary>
     public const string CodigoPorEmail = "otp_email";
 
+    /// <summary>Valor de <see cref="Metodo"/> para a entrada por CPF e senha.</summary>
+    public const string CpfESenha = "pwd";
+
     internal static readonly string[] Preservadas = [Sessao, Metodo];
 
     /// <summary>

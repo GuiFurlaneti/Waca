@@ -112,6 +112,12 @@ public sealed class ChaveiroDeDesafios
     }
 
     /// <summary>HMAC do código com a chave da versão informada, ou <see langword="null"/> se a versão não existir.</summary>
+    /// <summary>
+    /// Chave derivada para outro uso, a partir da versão mais antiga configurada, que por isso não pode ser retirada.
+    /// </summary>
+    internal byte[] Derivar(string rotulo) =>
+        HMACSHA256.HashData(_chaves[_chaves.Keys.Min()], System.Text.Encoding.ASCII.GetBytes(rotulo));
+
     internal byte[]? CalcularSegredo(short versao, Guid desafioId, FinalidadeDesafio finalidade, string emailNormalizado, string codigo) =>
         _chaves.TryGetValue(versao, out var chave)
             ? ProtecaoDoCodigo.Calcular(chave, desafioId, finalidade, emailNormalizado, codigo)

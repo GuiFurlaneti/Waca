@@ -60,7 +60,7 @@ public class UnicidadeDeEmailTests(ServidorPostgres servidor)
     }
 
     [Fact]
-    public async Task UserManager_normaliza_pelo_mecanismo_oficial_e_a_validacao_de_aplicacao_recusa_duplicado()
+    public async Task UserManager_normaliza_pelo_mecanismo_oficial_e_o_banco_recusa_duplicado()
     {
         await using var banco = await servidor.CriarBancoComIdentidadeAsync();
         await using var servicos = banco.CriarServicosDeIdentidade();
@@ -69,10 +69,7 @@ public class UnicidadeDeEmailTests(ServidorPostgres servidor)
         Assert.True((await CriarPeloUserManagerAsync(servicos, primeiro)).Succeeded);
 
         var duplicado = new UsuarioWaca(Guid.CreateVersion7(), "carla@EXEMPLO.com", EstadoConta.Ativa);
-        var resultado = await CriarPeloUserManagerAsync(servicos, duplicado);
-
-        Assert.False(resultado.Succeeded);
-        Assert.Equal("DuplicateEmail", Assert.Single(resultado.Errors).Code);
+        await Assert.ThrowsAsync<Microsoft.EntityFrameworkCore.DbUpdateException>(() => CriarPeloUserManagerAsync(servicos, duplicado));
 
         var gravado = Assert.Single(await banco.ConsultarAsync("SELECT \"Id\", \"NormalizedEmail\" FROM identidade.\"AspNetUsers\""));
         Assert.Equal(primeiro.Id, gravado[0]);

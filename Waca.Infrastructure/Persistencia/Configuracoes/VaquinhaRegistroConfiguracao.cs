@@ -41,5 +41,7 @@ internal sealed class VaquinhaRegistroConfiguracao : IEntityTypeConfiguration<Va
             .IsRequired();
 
         builder.HasIndex(v => v.OrganizadorId).HasDatabaseName("ix_vaquinhas_organizador_id");
+
+        builder.Property(v => v.SomenteCriadorRegistra).HasColumnName("somente_criador_registra").HasDefaultValue(false);
     }
 }

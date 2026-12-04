@@ -103,9 +103,18 @@ public class UsuarioWacaPersistenciaTests(ServidorPostgres servidor)
         Assert.Equal(0, await banco.ContarAsync("SELECT count(*) FROM identidade.\"AspNetUsers\""));
     }
 
+    [Fact]
+    public async Task Contas_sem_email_sao_aceitas_inclusive_mais_de_uma()
+    {
+        await using var banco = await servidor.CriarBancoComIdentidadeAsync();
+
+        await banco.InserirContaPorSqlAsync(Guid.CreateVersion7(), null, null, "Ativa");
+        await banco.InserirContaPorSqlAsync(Guid.CreateVersion7(), null, null, "Ativa");
+
+        Assert.Equal(2, await banco.ContarAsync("SELECT count(*) FROM identidade.\"AspNetUsers\""));
+    }
+
     [Theory]
-    [InlineData(null, "PAULA@EXEMPLO.COM", "Ativa")]
-    [InlineData("paula@exemplo.com", null, "Ativa")]
     [InlineData("paula@exemplo.com", "PAULA@EXEMPLO.COM", null)]
     public async Task Dados_obrigatorios_nao_podem_ser_nulos(string? email, string? emailNormalizado, string? estado)
     {
@@ -152,8 +161,6 @@ public class UsuarioWacaPersistenciaTests(ServidorPostgres servidor)
 
         Assert.Equal(tabelasAntes, await TodasAsTabelasAsync(banco));
         Assert.Equal(0, await banco.ContarAsync("SELECT count(*) FROM public.vaquinhas"));
-        Assert.Equal(0, await banco.ContarAsync(
-            "SELECT count(*) FROM information_schema.tables WHERE table_name ILIKE '%particip%' OR table_name ILIKE '%membro%'"));
         Assert.Equal(0, await banco.ContarAsync(
             "SELECT count(*) FROM pg_constraint WHERE contype = 'f' AND (confrelid = 'public.vaquinhas'::regclass OR conrelid = 'public.vaquinhas'::regclass)"));
         Assert.Equal(2, await banco.ContarAsync("SELECT count(*) FROM identidade.\"AspNetUsers\""));

@@ -1,0 +1,274 @@
+import { useEffect, useRef, useState } from "react";
+import { Icone } from "./Icone";
+import { Modal } from "./Modal";
+import { editarRegistro, excluirRegistro, listarRegistros, registrarPagamento, type RegistroDePagamento, type VisaoDosRegistros } from "../api";
+import { mensagemDe } from "../mensagens";
+import { Calendario } from "./Calendario";
+import { CATEGORIAS, categoria, IconeDaCategoria, SeletorDeCategoria } from "./Categorias";
+import { Paginacao } from "./Paginacao";
+import { decimal, dia, hoje, moeda, nomeProprio, registro } from "./Formato";
+
+type Formulario = { id: string | null; participacaoId: string; titulo: string; valor: string; data: string; categoria: string };
+const novo = (participacaoId: string): Formulario => ({ id: null, participacaoId, titulo: "", valor: "", data: hoje(), categoria: "" });
+
+/** Pagamentos de uma Waquinha: lançamento direto (sem aprovação), correção e exclusão conforme a permissão. */
+export function Pagamentos({ vaquinhaId, aoMudar }: { vaquinhaId: string; aoMudar: () => void }) {
+  const [dados, setDados] = useState<VisaoDosRegistros | null>(null);
+  const [form, setForm] = useState<Formulario | null>(null);
+  const [excluindo, setExcluindo] = useState<string | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const [filtro, setFiltro] = useState({ busca: "", categoria: "", pagina: 1 });
+
+  const carregar = () =>
+    listarRegistros(vaquinhaId, filtro)
+      .then(setDados)
+      .catch((f) => setErro(mensagemDe(f)));
+
+  useEffect(() => {
+    void carregar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vaquinhaId, filtro]);
+
+  async function executar(acao: () => Promise<void>, sucesso: string) {
+    setErro(null);
+    setAviso(null);
+    setOcupado(true);
+    try {
+      await acao();
+      setExcluindo(null);
+      setAviso(sucesso);
+      await carregar();
+      aoMudar();
+    } catch (f) {
+      setErro(mensagemDe(f));
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  const editar = (r: RegistroDePagamento) =>
+    setForm({ id: r.id, participacaoId: r.participacaoId, titulo: r.titulo, valor: r.valor.replace(".", ","), data: r.data, categoria: r.categoria });
+
+  return (
+    <>
+      {aviso && (
+        <p className="dica" role="status">
+          {aviso}
+        </p>
+      )}
+      {dados && dados.podeRegistrarPara.length === 0 && (
+        <p className="apoio">
+          {dados.somenteCriadorRegistra ? "Só o criador registra pagamentos nesta Waquinha." : "Cada participante registra os próprios pagamentos."}
+        </p>
+      )}
+
+      {form && dados && (
+        <Modal titulo={form.id ? "Corrigir pagamento" : "Novo pagamento"} aoFechar={() => setForm(null)}>
+          <FormularioDePagamento
+            vaquinhaId={vaquinhaId}
+            dados={dados}
+            inicial={form}
+            aoCancelar={() => setForm(null)}
+            aoSalvar={async (mensagem) => {
+              setForm(null);
+              setAviso(mensagem);
+              await carregar();
+              aoMudar();
+            }}
+          />
+        </Modal>
+      )}
+      {!form && erro && (
+        <p className="erro" role="alert">
+          {erro}
+        </p>
+      )}
+
+      <div className="filtros">
+        <input type="search" aria-label="Buscar pagamento" placeholder="Buscar por título" maxLength={80} value={filtro.busca} onChange={(e) => setFiltro({ ...filtro, busca: e.target.value, pagina: 1 })} />
+        <select aria-label="Filtrar por categoria" value={filtro.categoria} onChange={(e) => setFiltro({ ...filtro, categoria: e.target.value, pagina: 1 })}>
+          <option value="">Todas as categorias</option>
+          {CATEGORIAS.map((c) => (
+            <option key={c.codigo} value={c.codigo}>
+              {c.nome}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {dados && dados.itens.length === 0 && <p className="vazio">{filtro.busca || filtro.categoria ? "Nenhum pagamento com esse filtro." : "Nenhum pagamento registrado."}</p>}
+      <ul className="lista">
+        {dados?.itens.map((r) => (
+          <li key={r.id} className={r.excluidoEm ? "item registro excluido" : "item registro"}>
+            <IconeDaCategoria codigo={r.categoria} />
+            <div className="registro-corpo">
+              <strong>{r.titulo}</strong>
+              <span className="apoio">
+                {categoria(r.categoria).nome} · {dia(r.data)}
+                {dados.souCriador ? ` · ${nomeProprio(r.participante)}` : ""}
+              </span>
+              <span className="apoio">
+                Registrado por {nomeProprio(r.registradoPor)} em {registro(r.registradoEm)}
+                {r.corrigido ? " · correção" : ""}
+                {r.efetivadoPelaRegra ? " · efetivado pelo fim da aprovação" : ""}
+              </span>
+              {r.excluidoEm && <span className="etiqueta revogado">Excluído em {registro(r.excluidoEm)}</span>}
+              {r.possoAlterar &&
+                (excluindo === r.id ? (
+                  <div className="acoes">
+                    <button className="perigo" disabled={ocupado} onClick={() => void executar(() => excluirRegistro(vaquinhaId, r.id), "Pagamento excluído. Ele continua no histórico.")}>
+                      Confirmar exclusão
+                    </button>
+                    <button className="secundario" onClick={() => setExcluindo(null)}>
+                      Voltar
+                    </button>
+                  </div>
+                ) : (
+                  <div className="acoes">
+                    <button className="secundario" onClick={() => editar(r)}>
+                      Editar
+                    </button>
+                    <button className="secundario" onClick={() => setExcluindo(r.id)}>
+                      Excluir
+                    </button>
+                  </div>
+                ))}
+            </div>
+            <strong className="valor-linha">{moeda(r.valor)}</strong>
+          </li>
+        ))}
+      </ul>
+      {dados && <Paginacao pagina={dados.pagina} total={dados.total} totalDePaginas={dados.totalDePaginas} aoMudar={(pagina) => setFiltro({ ...filtro, pagina })} />}
+    </>
+  );
+}
+
+function FormularioDePagamento({
+  vaquinhaId,
+  dados,
+  inicial,
+  aoSalvar,
+  aoCancelar,
+}: {
+  vaquinhaId: string;
+  dados: VisaoDosRegistros;
+  inicial: Formulario;
+  aoSalvar: (mensagem: string) => Promise<void>;
+  aoCancelar: () => void;
+}) {
+  const [form, setForm] = useState(inicial);
+  const [erro, setErro] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const chave = useRef<string>(crypto.randomUUID());
+  const destino = dados.podeRegistrarPara.find((p) => p.participacaoId === form.participacaoId);
+
+  async function enviar(e: React.FormEvent) {
+    e.preventDefault();
+    setErro(null);
+    setOcupado(true);
+    const pedido = { participacaoId: form.participacaoId, titulo: form.titulo.trim(), valor: decimal(form.valor), data: form.data, categoria: form.categoria };
+    try {
+      if (form.id) await editarRegistro(vaquinhaId, form.id, pedido);
+      else await registrarPagamento(vaquinhaId, pedido, chave.current);
+      await aoSalvar(form.id ? "Pagamento corrigido. O anterior continua no histórico." : "Pagamento registrado.");
+    } catch (f) {
+      setErro(mensagemDe(f));
+      setOcupado(false);
+    }
+  }
+
+  return (
+    <form noValidate onSubmit={enviar}>
+      {!form.id && dados.souCriador && (
+        <>
+          <label htmlFor="pg-quem">Quem pagou</label>
+          <select id="pg-quem" value={form.participacaoId} onChange={(e) => setForm({ ...form, participacaoId: e.target.value })}>
+            <option value="">Escolha…</option>
+            {dados.podeRegistrarPara.map((p) => (
+              <option key={p.participacaoId} value={p.participacaoId}>
+                {nomeProprio(p.nome)}
+              </option>
+            ))}
+          </select>
+        </>
+      )}
+      <label htmlFor="pg-titulo">Título</label>
+      <input id="pg-titulo" maxLength={80} placeholder="Ex.: Parcela do aluguel da casa" value={form.titulo} onChange={(e) => setForm({ ...form, titulo: e.target.value })} />
+      <label htmlFor="pg-valor">Valor (R$)</label>
+      <input id="pg-valor" inputMode="decimal" autoComplete="off" value={form.valor} onChange={(e) => setForm({ ...form, valor: e.target.value })} />
+      {destino && !form.id && <p className="apoio">Falta da cota: {moeda(destino.disponivel)}</p>}
+      <Calendario rotulo="Data do pagamento" valor={form.data} aoMudar={(data) => setForm({ ...form, data })} />
+      <SeletorDeCategoria valor={form.categoria} aoMudar={(c) => setForm({ ...form, categoria: c })} />
+      {erro && (
+        <p className="erro" role="alert">
+          {erro}
+        </p>
+      )}
+      <button className="principal" disabled={ocupado || !form.participacaoId || !form.titulo.trim() || !form.valor.trim() || !form.categoria}>
+        {ocupado ? "Salvando…" : form.id ? "Salvar correção" : "Registrar"}
+      </button>
+      <button type="button" className="secundario" onClick={aoCancelar}>
+        Cancelar
+      </button>
+    </form>
+  );
+}
+
+/** Botão do topo: só aparece para quem pode registrar nesta Waquinha e abre o mesmo formulário. */
+export function BotaoRegistrarPagamento({ vaquinhaId, versao, aoRegistrar }: { vaquinhaId: string; versao: number; aoRegistrar: () => void }) {
+  const [dados, setDados] = useState<VisaoDosRegistros | null>(null);
+  const [aberto, setAberto] = useState(false);
+  const [aviso, setAviso] = useState<string | null>(null);
+
+  const carregar = () =>
+    listarRegistros(vaquinhaId, { tamanho: 1 })
+      .then((d) => (setDados(d), d))
+      .catch((f) => (setAviso(mensagemDe(f)), null));
+
+  useEffect(() => {
+    void carregar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vaquinhaId, versao]);
+
+  if (dados?.souCriador && dados.podeRegistrarPara.length === 0)
+    return <p className="apoio sem-pagador">Para registrar pagamentos, convide ao menos um participante.</p>;
+  if (!dados || dados.podeRegistrarPara.length === 0) return aviso ? <p className="apoio">{aviso}</p> : null;
+
+  return (
+    <>
+      <button
+        type="button"
+        className="botao-pagar"
+        onClick={() => {
+          setAviso(null);
+          // Busca de novo para mostrar o que falta da cota neste momento.
+          void carregar().then((d) => d && setAberto(true));
+        }}
+      >
+        <Icone nome="cash-coin" /> Registrar pagamento
+      </button>
+      {aviso && (
+        <p className="dica" role="status">
+          {aviso}
+        </p>
+      )}
+      {aberto && (
+        <Modal titulo="Novo pagamento" aoFechar={() => setAberto(false)}>
+          <FormularioDePagamento
+            vaquinhaId={vaquinhaId}
+            dados={dados}
+            inicial={novo(dados.podeRegistrarPara.length === 1 ? dados.podeRegistrarPara[0]!.participacaoId : "")}
+            aoCancelar={() => setAberto(false)}
+            aoSalvar={async (mensagem) => {
+              setAberto(false);
+              setAviso(mensagem);
+              aoRegistrar();
+            }}
+          />
+        </Modal>
+      )}
+    </>
+  );
+}

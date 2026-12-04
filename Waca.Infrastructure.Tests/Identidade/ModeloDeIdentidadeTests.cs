@@ -77,7 +77,8 @@ public class ModeloDeIdentidadeTests
         var indiceDeNome = Assert.Single(usuario.GetIndexes(), i => i.GetDatabaseName() == "UserNameIndex");
         Assert.True(indiceDeNome.IsUnique);
         Assert.Equal([nameof(UsuarioWaca.NormalizedUserName)], indiceDeNome.Properties.Select(p => p.Name));
-        Assert.Equal(2, usuario.GetIndexes().Count());
+        Assert.True(Assert.Single(usuario.GetIndexes(), i => i.GetDatabaseName() == "IX_AspNetUsers_CpfIndice").IsUnique);
+        Assert.Equal(3, usuario.GetIndexes().Count());
     }
 
     [Fact]
@@ -89,7 +90,7 @@ public class ModeloDeIdentidadeTests
         foreach (var nome in new[] { nameof(UsuarioWaca.Email), nameof(UsuarioWaca.NormalizedEmail) })
         {
             var propriedade = usuario.FindProperty(nome)!;
-            Assert.False(propriedade.IsNullable);
+            Assert.True(propriedade.IsNullable);
             Assert.Equal(256, propriedade.GetMaxLength());
         }
 
@@ -106,7 +107,7 @@ public class ModeloDeIdentidadeTests
         Assert.Equal("Id", Assert.Single(usuario.FindPrimaryKey()!.Properties).Name);
 
         Assert.Equal(
-            ["CK_AspNetUsers_Email_NaoVazio", "CK_AspNetUsers_Estado", "CK_AspNetUsers_Id_NaoVazio"],
+            ["CK_AspNetUsers_Email_NaoVazio", "CK_AspNetUsers_Estado", "CK_AspNetUsers_Id_NaoVazio", "CK_AspNetUsers_Papel"],
             usuario.GetCheckConstraints().Select(c => c.Name!).Order(StringComparer.Ordinal));
     }
 
@@ -165,7 +166,7 @@ public class ModeloDeIdentidadeTests
         var gerenciador = escopo.ServiceProvider.GetRequiredService<UserManager<UsuarioWaca>>();
         var contexto = escopo.ServiceProvider.GetRequiredService<WacaIdentidadeDbContext>();
 
-        Assert.True(gerenciador.Options.User.RequireUniqueEmail);
+        Assert.False(gerenciador.Options.User.RequireUniqueEmail);
         Assert.True(gerenciador.SupportsUserEmail);
         Assert.True(gerenciador.SupportsUserSecurityStamp);
         Assert.False(contexto.Database.HasPendingModelChanges());

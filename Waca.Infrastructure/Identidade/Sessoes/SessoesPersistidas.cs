@@ -16,8 +16,11 @@ public sealed class EstadoDaSessao(
     EstadoConta estadoConta,
     string? securityStamp,
     DateTimeOffset expiraAbsolutaEm,
-    DateTimeOffset? revogadaEm)
+    DateTimeOffset? revogadaEm,
+    bool trocarSenha = false)
 {
+    public bool TrocarSenha { get; } = trocarSenha;
+
     public Guid SessaoId { get; } = sessaoId;
 
     public Guid PessoaId { get; } = pessoaId;
@@ -96,12 +99,13 @@ public sealed class SessoesPersistidas
                 select new EstadoDaSessao(
                     sessao.Id,
                     conta.Id,
-                    conta.Email,
-                    conta.EmailConfirmed,
+                    conta.EmailConfirmed ? conta.Email : null,
+                    conta.EmailConfirmed || conta.PasswordHash != null,
                     conta.Estado,
                     conta.SecurityStamp,
                     sessao.ExpiraAbsolutaEm,
-                    sessao.RevogadaEm))
+                    sessao.RevogadaEm,
+                    conta.TrocarSenha))
             .SingleOrDefaultAsync(cancellationToken);
     }
 

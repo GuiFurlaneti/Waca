@@ -1,6 +1,9 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Waca.Application.Vaquinhas;
 using Waca.Domain.Vaquinhas;
+using Waca.Infrastructure.Persistencia.Configuracoes;
+using Waca.Infrastructure.Persistencia.Entidades;
 using Waca.Infrastructure.Persistencia.Mapeamento;
 
 namespace Waca.Infrastructure.Persistencia.Repositorios;
@@ -45,6 +48,62 @@ public sealed class RepositorioVaquinhas : IRepositorioVaquinhas
     }
 
     /// <summary>
+    /// Insere a vaquinha e o registro da chave na mesma gravação (uma transação). Se a chave do organizador já existe
+    /// (inclusive por pedido simultâneo, decidido pela chave primária), nada é gravado e a vaquinha original é devolvida.
+    /// </summary>
+    public async Task<Vaquinha> AdicionarComChaveAsync(Vaquinha vaquinha, string chave, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(vaquinha);
+        ArgumentException.ThrowIfNullOrWhiteSpace(chave);
+
+        var entradaVaquinha = _contexto.Vaquinhas.Add(VaquinhaMapeamento.ParaRegistro(vaquinha));
+        var entradaChave = _contexto.Idempotencias.Add(new IdempotenciaVaquinhaRegistro
+        {
+            OrganizadorId = vaquinha.OrganizadorId,
+            Chave = chave,
+            VaquinhaId = vaquinha.Id,
+            CriadaEm = vaquinha.CriadaEm,
+        });
+
+        try
+        {
+            await _contexto.SaveChangesAsync(cancellationToken);
+            return vaquinha;
+        }
+        catch (DbUpdateException falha) when (falha.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation,
+            ConstraintName: IdempotenciaVaquinhaRegistroConfiguracao.NomeDaChavePrimaria,
+        })
+        {
+            entradaVaquinha.State = EntityState.Detached;
+            entradaChave.State = EntityState.Detached;
+
+            var original = await _contexto.Vaquinhas
+                .AsNoTracking()
+                .Where(v => _contexto.Idempotencias
+                    .Any(i => i.OrganizadorId == vaquinha.OrganizadorId && i.Chave == chave && i.VaquinhaId == v.Id))
+                .SingleAsync(cancellationToken);
+            return VaquinhaMapeamento.ParaDominio(original);
+        }
+        catch
+        {
+            entradaVaquinha.State = EntityState.Detached;
+            entradaChave.State = EntityState.Detached;
+            throw;
+        }
+    }
+
+    public async Task<Vaquinha?> ObterPorIdAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var registro = await _contexto.Vaquinhas
+            .AsNoTracking()
+            .SingleOrDefaultAsync(v => v.Id == id, cancellationToken);
+
+        return registro is null ? null : VaquinhaMapeamento.ParaDominio(registro);
+    }
+
+    /// <summary>
     /// Vaquinhas do organizador informado. O filtro é aplicado na consulta SQL.
     /// </summary>
     /// <exception cref="InvalidOperationException">Uma linha não representa uma vaquinha válida.</exception>
@@ -53,6 +112,8 @@ public sealed class RepositorioVaquinhas : IRepositorioVaquinhas
         var registros = await _contexto.Vaquinhas
             .AsNoTracking()
             .Where(v => v.OrganizadorId == organizadorId)
+            .OrderByDescending(v => v.CriadaEm)
+            .ThenByDescending(v => v.Id)
             .ToListAsync(cancellationToken);
 
         return registros.Select(VaquinhaMapeamento.ParaDominio).ToArray();

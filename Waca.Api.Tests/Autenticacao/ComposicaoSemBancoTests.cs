@@ -101,7 +101,7 @@ public class ComposicaoSemBancoTests
     [Fact]
     public void Producao_sem_configuracao_segura_e_recusada_com_todos_os_problemas()
     {
-        var configuracao = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["AllowedHosts"] = "*" }).Build();
+        var configuracao = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["AllowedHosts"] = "*", ["Waca:Acesso:CodigoPorEmail"] = "true" }).Build();
 
         var falha = Assert.Throws<InvalidOperationException>(() => ConfiguracaoDaAutenticacao.ValidarInicializacao(
             configuracao, new AmbienteDeTeste(Environments.Production), new OpcoesDeProtecaoDeChaves()));
@@ -124,7 +124,19 @@ public class ComposicaoSemBancoTests
             var caminho = Path.Combine(pasta.FullName, "protecao.pfx");
             File.WriteAllBytes(caminho, certificado.Export(X509ContentType.Pfx, senha));
 
-            var configuracao = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["AllowedHosts"] = "waca.exemplo" }).Build();
+            var configuracao = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["AllowedHosts"] = "waca.exemplo", ["Waca:Acesso:CodigoPorEmail"] = "true" }).Build();
+
+            // O mesmo certificado em Base64, para hospedagens que só aceitam variáveis.
+            Assert.NotNull(ConfiguracaoDaAutenticacao.ValidarInicializacao(
+                new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["AllowedHosts"] = "waca.exemplo" }).Build(),
+                new AmbienteDeTeste(Environments.Production),
+                new OpcoesDeProtecaoDeChaves { CertificadoBase64 = Convert.ToBase64String(File.ReadAllBytes(caminho)), SenhaDoCertificado = senha }));
+
+            // Com a entrada por código desligada, o provedor de e-mail deixa de ser exigido.
+            ConfiguracaoDaAutenticacao.ValidarInicializacao(
+                new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["AllowedHosts"] = "waca.exemplo" }).Build(),
+                new AmbienteDeTeste(Environments.Production),
+                new OpcoesDeProtecaoDeChaves { CaminhoDoCertificado = caminho, SenhaDoCertificado = senha });
 
             var falha = Assert.Throws<InvalidOperationException>(() => ConfiguracaoDaAutenticacao.ValidarInicializacao(
                 configuracao,

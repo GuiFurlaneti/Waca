@@ -142,12 +142,8 @@ public class MigrationDeDesafiosTests(ServidorPostgres servidor)
             await contexto.GetService<IMigrator>().MigrateAsync(MigrationInicial, Ct);
         }
 
-        var conta = NovaConta("existente@exemplo.com");
-        await using (var contexto = banco.CriarContextoDeIdentidade())
-        {
-            contexto.Users.Add(conta);
-            await contexto.SaveChangesAsync(Ct);
-        }
+        // Por SQL: o modelo atual tem colunas que ainda não existem nesta migration.
+        await banco.InserirContaPorSqlAsync(Guid.CreateVersion7(), "existente@exemplo.com", "EXISTENTE@EXEMPLO.COM", "Ativa");
 
         await banco.ExecutarAsync("INSERT INTO identidade.\"DataProtectionKeys\" (\"FriendlyName\", \"Xml\") VALUES ('teste', '<chave-de-teste/>')");
 

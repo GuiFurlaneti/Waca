@@ -102,8 +102,8 @@ public class ProtecoesHttpTests(ServidorPostgres servidor)
             status.Add((await cliente.EnviarAsync(requisicao)).StatusCode);
         }
 
-        // A primeira permissão foi usada pelo GET do token; os cabeçalhos forjados não criam partições novas.
-        Assert.Equal([HttpStatusCode.Accepted, HttpStatusCode.Accepted, HttpStatusCode.TooManyRequests, HttpStatusCode.TooManyRequests], status);
+        // O GET do token não gasta a cota de tentativas; os cabeçalhos forjados não criam partições novas.
+        Assert.Equal([HttpStatusCode.Accepted, HttpStatusCode.Accepted, HttpStatusCode.Accepted, HttpStatusCode.TooManyRequests], status);
     }
 
     [Fact]
@@ -120,7 +120,7 @@ public class ProtecoesHttpTests(ServidorPostgres servidor)
         var politica = api.Services.GetRequiredService<IOptions<AuthorizationOptions>>().Value.FallbackPolicy;
 
         Assert.Equal(
-            ["GET /api/autenticacao/antiforgery", "POST /api/autenticacao/codigo", "POST /api/autenticacao/confirmar"],
+            ["GET /api/autenticacao/antiforgery", "POST /api/autenticacao/codigo", "POST /api/autenticacao/confirmar", "POST /api/autenticacao/entrar"],
             anonimos);
         Assert.NotNull(politica);
         Assert.Contains(politica.Requirements, r => r is Microsoft.AspNetCore.Authorization.Infrastructure.DenyAnonymousAuthorizationRequirement);

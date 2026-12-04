@@ -21,8 +21,8 @@ do PostgreSQL. **Não há login, cadastro, cookies, sessões, endpoints nem envi
 | Estado válido | `NOT NULL` + `CK_AspNetUsers_Estado` |
 | Identificador não vazio | `CK_AspNetUsers_Id_NaoVazio` |
 
-`RequireUniqueEmail` (em `OpcoesDaIdentidade`) é só a validação de aplicação: não resiste a cadastros
-simultâneos. A garantia é o índice.
+`RequireUniqueEmail` está desligado porque o e-mail é opcional (o acesso é por CPF e senha).
+A garantia de unicidade é o índice.
 
 ## Configuração única
 

@@ -99,7 +99,7 @@ public class PrimeiroAcessoHttpTests(ServidorPostgres servidor)
 
         Assert.Equal(0, await ambiente.Banco.ContarAsync("SELECT count(*) FROM public.vaquinhas"));
         Assert.Equal(0, await ambiente.Banco.ContarAsync(
-            "SELECT count(*) FROM information_schema.tables WHERE table_name ILIKE '%particip%' OR table_name ILIKE '%convite%'"));
+            "SELECT (SELECT count(*) FROM participacoes) + (SELECT count(*) FROM convites) + (SELECT count(*) FROM rats_membros)"));
     }
 
     [Fact]

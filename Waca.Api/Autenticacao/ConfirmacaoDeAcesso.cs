@@ -38,7 +38,8 @@ public sealed class ConfirmacaoDeAcesso(
     UserManager<UsuarioWaca> usuarios,
     SessoesPersistidas sessoes,
     TimeProvider relogio,
-    ILogger<ConfirmacaoDeAcesso> log)
+    ILogger<ConfirmacaoDeAcesso> log,
+    OpcoesDeAcesso acesso)
 {
     private const int TentativasDaTransacao = 2;
 
@@ -93,6 +94,14 @@ public sealed class ConfirmacaoDeAcesso(
         var agora = relogio.GetUtcNow();
         var contaCriada = false;
         var conta = await usuarios.FindByEmailAsync(verificacao.EmailNormalizado!);
+
+        if (conta is null && !acesso.CadastroAberto)
+        {
+            // Beta: sem cadastro automático. A resposta é a mesma de um código inválido (não revela quem tem conta).
+            await confirmar(cancellationToken);
+            log.LogInformation("Confirmação recusada: não há conta autorizada para o endereço.");
+            return ResultadoDaConfirmacao.Recusada;
+        }
 
         if (conta is null)
         {

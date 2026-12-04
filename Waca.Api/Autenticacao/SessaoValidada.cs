@@ -16,9 +16,11 @@ public interface ISessaoValidada
     Guid SessaoId { get; }
 
     string Email { get; }
+
+    bool TrocarSenha => false;
 }
 
-internal sealed record SessaoValidada(Guid PessoaId, Guid SessaoId, string Email) : ISessaoValidada
+internal sealed record SessaoValidada(Guid PessoaId, Guid SessaoId, string Email, bool TrocarSenha = false) : ISessaoValidada
 {
     /// <summary>Não expõe o e-mail.</summary>
     public override string ToString() => $"SessaoValidada(sessão {SessaoId})";
@@ -31,4 +33,6 @@ internal sealed record SessaoValidada(Guid PessoaId, Guid SessaoId, string Email
 public sealed class AtorAtualHttp(IHttpContextAccessor acessor) : IAtorAtual
 {
     public Guid? PessoaId => acessor.HttpContext?.Features.Get<ISessaoValidada>()?.PessoaId;
+
+    public string? Email => acessor.HttpContext?.Features.Get<ISessaoValidada>()?.Email;
 }

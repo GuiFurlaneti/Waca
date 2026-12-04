@@ -257,8 +257,17 @@ namespace Waca.Infrastructure.Identidade.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("text");
 
+                    b.Property<string>("CpfIndice")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTimeOffset?>("CriadaEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CriadaPor")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Email")
-                        .IsRequired()
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
 
@@ -277,13 +286,19 @@ namespace Waca.Infrastructure.Identidade.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("NormalizedEmail")
-                        .IsRequired()
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
 
                     b.Property<string>("NormalizedUserName")
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
+
+                    b.Property<string>("Papel")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("usuario");
 
                     b.Property<string>("PasswordHash")
                         .HasColumnType("text");
@@ -298,6 +313,9 @@ namespace Waca.Infrastructure.Identidade.Migrations
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("text");
 
+                    b.Property<bool>("TrocarSenha")
+                        .HasColumnType("boolean");
+
                     b.Property<bool>("TwoFactorEnabled")
                         .HasColumnType("boolean");
 
@@ -306,6 +324,10 @@ namespace Waca.Infrastructure.Identidade.Migrations
                         .HasColumnType("character varying(256)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CpfIndice")
+                        .IsUnique()
+                        .HasDatabaseName("IX_AspNetUsers_CpfIndice");
 
                     b.HasIndex("NormalizedEmail")
                         .IsUnique()
@@ -322,6 +344,8 @@ namespace Waca.Infrastructure.Identidade.Migrations
                             t.HasCheckConstraint("CK_AspNetUsers_Estado", "\"Estado\" IN ('Ativa', 'Desativada')");
 
                             t.HasCheckConstraint("CK_AspNetUsers_Id_NaoVazio", "\"Id\" <> '00000000-0000-0000-0000-000000000000'::uuid");
+
+                            t.HasCheckConstraint("CK_AspNetUsers_Papel", "\"Papel\" IN ('usuario', 'admin')");
                         });
                 });
 

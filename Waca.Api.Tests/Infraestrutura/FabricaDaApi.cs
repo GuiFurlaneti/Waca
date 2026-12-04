@@ -25,7 +25,10 @@ public sealed class ColecaoPostgresDaApi : ICollectionFixture<ServidorPostgres>
 public sealed class RelogioDeTeste : TimeProvider
 {
     private readonly Lock _trava = new();
-    private DateTimeOffset _agora = DateTimeOffset.UtcNow.AddTicks(-(DateTimeOffset.UtcNow.Ticks % TimeSpan.TicksPerSecond));
+    private DateTimeOffset _agora = EmSegundosInteiros(DateTimeOffset.UtcNow);
+
+    // Um instante só: ler o relógio duas vezes deixava fração de segundo, que o banco arredonda.
+    private static DateTimeOffset EmSegundosInteiros(DateTimeOffset instante) => instante.AddTicks(-(instante.Ticks % TimeSpan.TicksPerSecond));
 
     public override DateTimeOffset GetUtcNow()
     {
@@ -99,7 +102,10 @@ public sealed class FabricaDaApi(
     RelogioDeTeste relogio,
     CaixaDeTeste caixa,
     LogsDeTeste logs,
-    int permissoesPorIp = 1000) : WebApplicationFactory<Program>
+    int permissoesPorIp = 1000,
+    bool cadastroAberto = true,
+    bool exigirContaNoConvite = false,
+    bool codigoPorEmail = true) : WebApplicationFactory<Program>
 {
     public RelogioDeTeste Relogio { get; } = relogio;
 
@@ -119,10 +125,14 @@ public sealed class FabricaDaApi(
     {
         builder.UseEnvironment("Development");
         builder.UseSetting("ConnectionStrings:Identidade", connectionString);
+        builder.UseSetting("ConnectionStrings:Vaquinhas", connectionString);
         builder.UseSetting("Waca:Desafios:Chave:VersaoAtual", "1");
         builder.UseSetting("Waca:Desafios:Chave:Chaves:1", chaveHmacBase64);
         builder.UseSetting("Waca:LimitePorIp:PermissoesPorJanela", permissoesPorIp.ToString(System.Globalization.CultureInfo.InvariantCulture));
         builder.UseSetting("Waca:LimitePorIp:Janela", "00:01:00");
+        builder.UseSetting("Waca:Acesso:CadastroAberto", cadastroAberto ? "true" : "false");
+        builder.UseSetting("Waca:Acesso:CodigoPorEmail", codigoPorEmail ? "true" : "false");
+        builder.UseSetting("Waca:Convites:ExigirContaExistente", exigirContaNoConvite ? "true" : "false");
 
         builder.ConfigureTestServices(servicos =>
         {
@@ -172,9 +182,9 @@ public sealed class AmbienteHttp : IAsyncDisposable
     }
 
     /// <summary>Nova instância da API sobre o mesmo banco, relógio, caixa e chave (simula reinício ou outra instância).</summary>
-    public FabricaDaApi CriarApi(int permissoesPorIp = 1000)
+    public FabricaDaApi CriarApi(int permissoesPorIp = 1000, bool cadastroAberto = true, bool exigirContaNoConvite = false, bool codigoPorEmail = true)
     {
-        var fabrica = new FabricaDaApi(Banco.ConnectionString, ChaveHmac, Relogio, Caixa, Logs, permissoesPorIp);
+        var fabrica = new FabricaDaApi(Banco.ConnectionString, ChaveHmac, Relogio, Caixa, Logs, permissoesPorIp, cadastroAberto, exigirContaNoConvite, codigoPorEmail);
         _fabricas.Add(fabrica);
         return fabrica;
     }

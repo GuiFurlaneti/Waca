@@ -92,13 +92,13 @@ public class UsuarioWacaTests
     }
 
     [Fact]
-    public void Opcoes_do_Waca_exigem_email_unico_e_confirmado_e_fixam_o_schema()
+    public void Opcoes_do_Waca_aceitam_conta_sem_email_exigem_confirmacao_e_fixam_o_schema()
     {
         var opcoes = new IdentityOptions();
 
         OpcoesDaIdentidade.Configurar(opcoes);
 
-        Assert.True(opcoes.User.RequireUniqueEmail);
+        Assert.False(opcoes.User.RequireUniqueEmail);
         Assert.True(opcoes.SignIn.RequireConfirmedEmail);
         Assert.Equal(IdentitySchemaVersions.Version2, opcoes.Stores.SchemaVersion);
         Assert.Equal(128, opcoes.Stores.MaxLengthForKeys);

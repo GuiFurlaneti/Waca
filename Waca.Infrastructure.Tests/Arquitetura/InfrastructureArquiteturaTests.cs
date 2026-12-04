@@ -44,25 +44,30 @@ public class InfrastructureArquiteturaTests
     }
 
     [Fact]
-    public void Infrastructure_usa_somente_a_nova_Vaquinha_do_dominio()
+    public void Infrastructure_usa_somente_namespaces_do_dominio_atual_e_nao_as_entidades_legadas()
     {
         var tiposDoDominio = ReferenciasDeTipo(Infrastructure)
             .Where(t => t.Namespace.StartsWith("Waca.Domain", StringComparison.Ordinal))
             .Distinct()
             .ToArray();
 
-        Assert.Equal([("Waca.Domain.Vaquinhas", "Vaquinha")], tiposDoDominio);
+        var permitidos = new[] { "Waca.Domain.Convites", "Waca.Domain.ObjetosDeValor", "Waca.Domain.Participacoes", "Waca.Domain.Perfis", "Waca.Domain.Rats", "Waca.Domain.Vaquinhas" };
+        Assert.All(tiposDoDominio, t => Assert.Contains(t.Namespace, permitidos));
+        Assert.Contains(("Waca.Domain.Vaquinhas", "Vaquinha"), tiposDoDominio);
     }
 
     [Fact]
-    public void Modelo_do_EF_contem_apenas_a_tabela_de_vaquinhas_com_as_colunas_aprovadas()
+    public void Modelo_do_EF_contem_apenas_as_tabelas_de_vaquinhas_e_de_idempotencia()
     {
         using var contexto = new WacaDbContextFactory().CreateDbContext([]);
 
-        var entidade = Assert.Single(contexto.Model.GetEntityTypes());
+        Assert.Equal(["acertos", "acertos_alteracoes", "alteracoes_cota", "chaves_pix", "convites", "detalhes_rats", "detalhes_vaquinha", "edicoes_de_grupo", "exclusoes_de_grupo", "idempotencia_vaquinhas", "links_convite", "pagamentos", "participacoes", "pendencias", "pendencias_partes", "perfis", "rats", "rats_convites", "rats_lancamentos", "rats_membros", "rats_operacoes", "rats_parcelas", "saidas", "vaquinhas"], contexto.Model.GetEntityTypes().Select(e => e.GetTableName()).Order());
+        Assert.All(contexto.Model.GetEntityTypes(), e => Assert.Empty(e.GetForeignKeys()));
+
+        var entidade = contexto.Model.GetEntityTypes().Single(e => e.GetTableName() == "vaquinhas");
         Assert.Equal("vaquinhas", entidade.GetTableName());
         Assert.Equal(
-            ["criada_em", "id", "nome", "organizador_id"],
+            ["criada_em", "id", "nome", "organizador_id", "somente_criador_registra"],
             entidade.GetProperties().Select(p => p.GetColumnName()).Order());
         Assert.Equal("id", Assert.Single(entidade.FindPrimaryKey()!.Properties).GetColumnName());
         Assert.Equal(Microsoft.EntityFrameworkCore.Metadata.ValueGenerated.Never, entidade.FindProperty("Id")!.ValueGenerated);

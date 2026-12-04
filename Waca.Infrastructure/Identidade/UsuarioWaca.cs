@@ -53,7 +53,40 @@ public sealed class UsuarioWaca : IdentityUser<Guid>
     }
 
     /// <summary>Estado administrativo; independente do bloqueio temporário do Identity.</summary>
+    public const string PapelComum = "usuario";
+    public const string PapelDeAdministrador = "admin";
+
+    /// <summary>Único nome de usuário aceito no lugar do CPF: o administrador inicial.</summary>
+    public const string LoginDoAdministrador = "admin";
+
     public EstadoConta Estado { get; set; }
+
+    /// <summary>A senha é temporária: nada além da troca é permitido até que seja substituída.</summary>
+    public bool TrocarSenha { get; set; }
+
+    /// <summary>Administrador inicial: entra pelo nome de usuário, sem CPF e sem e-mail.</summary>
+    public static UsuarioWaca AdministradorInicial(Guid id) => new()
+    {
+        Id = id,
+        UserName = LoginDoAdministrador,
+        NormalizedUserName = LoginDoAdministrador.ToUpperInvariant(),
+        Estado = EstadoConta.Ativa,
+        Papel = PapelDeAdministrador,
+    };
+
+    /// <summary>Só o servidor altera; nenhum endpoint recebe este valor.</summary>
+    public string Papel { get; set; } = PapelComum;
+
+    /// <summary>HMAC do CPF de acesso; nulo em contas que ainda não foram regularizadas.</summary>
+    public string? CpfIndice { get; set; }
+
+    public DateTimeOffset? CriadaEm { get; set; }
+
+    public Guid? CriadaPor { get; set; }
+
+    /// <summary>Conta nova de CPF e senha: ativa e sem e-mail.</summary>
+    public static UsuarioWaca SemEmail(Guid id) =>
+        new() { Id = id, UserName = NomeDeUsuarioPara(id), NormalizedUserName = NomeDeUsuarioPara(id).ToUpperInvariant(), Estado = EstadoConta.Ativa };
 
     /// <summary>
     /// Indica se o estado administrativo e a confirmação de e-mail permitem acesso.
@@ -63,7 +96,7 @@ public sealed class UsuarioWaca : IdentityUser<Guid>
     /// como habilitada. Não considera o bloqueio temporário do Identity, que deve ser verificado à parte
     /// antes de qualquer emissão de sessão (fora do escopo desta entrega).
     /// </remarks>
-    public bool PermiteAcesso() => Estado == EstadoConta.Ativa && EmailConfirmed;
+    public bool PermiteAcesso() => Estado == EstadoConta.Ativa && (EmailConfirmed || PasswordHash is not null);
 
     /// <summary>Nome de usuário do Identity derivado do identificador, sem relação com o e-mail.</summary>
     public static string NomeDeUsuarioPara(Guid id) => id.ToString("N");

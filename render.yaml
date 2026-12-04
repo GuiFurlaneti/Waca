@@ -1,0 +1,27 @@
+# Servico web gratuito no Render. Os valores marcados com sync: false sao digitados no painel e nunca vao para o Git.
+services:
+  - type: web
+    name: waca-beta
+    runtime: docker
+    plan: free
+    branch: main
+    autoDeploy: false
+    envVars:
+      - key: ConnectionStrings__Identidade
+        sync: false
+      - key: Waca__Desafios__Chave__VersaoAtual
+        sync: false
+      - key: Waca__Desafios__Chave__Chaves__1
+        sync: false
+      - key: Waca__DataProtection__CertificadoBase64
+        sync: false
+      - key: Waca__DataProtection__SenhaDoCertificado
+        sync: false
+      - key: AllowedHosts
+        sync: false
+      - key: Waca__Proxy__CabecalhoDoIpDoCliente
+        value: CF-Connecting-IP
+      - key: Waca__Proxy__RedesConfiaveis__0
+        value: 10.0.0.0/8
+      - key: Logging__LogLevel__Microsoft
+        value: Warning

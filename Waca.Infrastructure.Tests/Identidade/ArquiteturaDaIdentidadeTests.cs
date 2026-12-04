@@ -76,7 +76,7 @@ public class ArquiteturaDaIdentidadeTests
         foreach (var proibido in new[]
                  {
                      "SignInManager`1", "UserManager`1", "IAuthenticationService", "CookieAuthenticationOptions",
-                     "HttpContext", "IEndpointRouteBuilder", "ControllerBase", "IAntiforgery", "IDataProtectionProvider",
+                     "HttpContext", "IEndpointRouteBuilder", "ControllerBase", "IAntiforgery",
                  })
         {
             Assert.DoesNotContain(proibido, tiposReferenciados);
@@ -99,11 +99,10 @@ public class ArquiteturaDaIdentidadeTests
     [Fact]
     public void Contrato_IAtorAtual_permanece_inalterado()
     {
-        var propriedade = Assert.Single(typeof(IAtorAtual).GetProperties());
+        var propriedades = typeof(IAtorAtual).GetProperties().OrderBy(p => p.Name, StringComparer.Ordinal).ToArray();
 
-        Assert.Equal("PessoaId", propriedade.Name);
-        Assert.Equal(typeof(Guid?), propriedade.PropertyType);
-        Assert.Null(propriedade.SetMethod);
+        Assert.Equal([("Email", typeof(string)), ("PessoaId", typeof(Guid?))], propriedades.Select(p => (p.Name, p.PropertyType)));
+        Assert.All(propriedades, p => Assert.Null(p.SetMethod));
         Assert.DoesNotContain(typeof(IAtorAtual).GetMethods(), m => !m.IsSpecialName);
     }
 

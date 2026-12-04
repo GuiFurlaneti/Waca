@@ -31,18 +31,50 @@ public class MigrationTests(ServidorPostgres servidor)
 
         await banco.AplicarMigrationsAsync();
 
-        Assert.Equal(1, await banco.ContarAsync("SELECT count(*) FROM \"__EFMigrationsHistory\""));
+        await using var contexto = banco.CriarContexto();
+        Assert.Equal(
+            contexto.Database.GetMigrations().Count(),
+            await banco.ContarAsync("SELECT count(*) FROM \"__EFMigrationsHistory\""));
     }
 
     [Fact]
-    public async Task Somente_a_tabela_de_vaquinhas_e_o_historico_sao_criados()
+    public async Task Somente_as_tabelas_do_contexto_de_vaquinhas_e_o_historico_sao_criadas()
     {
         await using var banco = await servidor.CriarBancoAsync();
 
         var tabelas = await banco.ConsultarAsync(
             "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name");
 
-        Assert.Equal(["__EFMigrationsHistory", "vaquinhas"], tabelas.Select(l => (string)l[0]!));
+        Assert.Equal(["__EFMigrationsHistory", "acertos", "acertos_alteracoes", "alteracoes_cota", "chaves_pix", "convites", "detalhes_rats", "detalhes_vaquinha", "edicoes_de_grupo", "exclusoes_de_grupo", "idempotencia_vaquinhas", "links_convite", "pagamentos", "participacoes", "pendencias", "pendencias_partes", "perfis", "rats", "rats_convites", "rats_lancamentos", "rats_membros", "rats_operacoes", "rats_parcelas", "saidas", "vaquinhas"], tabelas.Select(l => (string)l[0]!));
+    }
+
+    [Fact]
+    public async Task Tabela_de_idempotencia_segue_o_modelo_aprovado()
+    {
+        await using var banco = await servidor.CriarBancoAsync();
+
+        var colunas = await banco.ConsultarAsync(
+            """
+            SELECT column_name, data_type, is_nullable, character_maximum_length
+            FROM information_schema.columns
+            WHERE table_schema = 'public' AND table_name = 'idempotencia_vaquinhas'
+            ORDER BY ordinal_position
+            """);
+        var restricoes = await banco.ConsultarAsync(
+            "SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = 'public.idempotencia_vaquinhas'::regclass");
+
+        Assert.Equal(
+            [
+                ("organizador_id", "uuid", "NO"),
+                ("chave", "character varying", "NO"),
+                ("vaquinha_id", "uuid", "NO"),
+                ("criada_em", "timestamp with time zone", "NO"),
+            ],
+            colunas.Select(c => ((string)c[0]!, (string)c[1]!, (string)c[2]!)));
+        Assert.Equal(64, colunas[1][3]);
+        var restricao = Assert.Single(restricoes);
+        Assert.Equal("pk_idempotencia_vaquinhas", restricao[0]);
+        Assert.Equal("PRIMARY KEY (organizador_id, chave)", restricao[1]);
     }
 
     [Fact]
@@ -64,9 +96,11 @@ public class MigrationTests(ServidorPostgres servidor)
                 ("nome", "text", "NO"),
                 ("organizador_id", "uuid", "NO"),
                 ("criada_em", "timestamp with time zone", "NO"),
+                ("somente_criador_registra", "boolean", "NO"),
             ],
             colunas.Select(c => ((string)c[0]!, (string)c[1]!, (string)c[2]!)));
-        Assert.All(colunas, c => Assert.Null(c[3]));
+        Assert.All(colunas.SkipLast(1), c => Assert.Null(c[3]));
+        Assert.Equal("false", colunas[^1][3]);
         Assert.All(colunas, c => Assert.Null(c[4]));
     }
 

@@ -68,24 +68,25 @@ public class DependenciasDaApplicationTests
     }
 
     [Fact]
-    public void Application_usa_somente_a_nova_Vaquinha_do_dominio()
+    public void Application_usa_somente_namespaces_do_dominio_atual()
     {
         var tiposDoDominio = ReferenciasDeTipo(Application)
             .Where(t => t.Namespace.StartsWith("Waca.Domain", StringComparison.Ordinal))
             .Distinct()
             .ToArray();
 
-        Assert.Equal([("Waca.Domain.Vaquinhas", "Vaquinha")], tiposDoDominio);
+        // Convites (DEC-019) e pagamentos usam Convites, ObjetosDeValor, Participacoes e Vaquinhas. As entidades legadas continuam proibidas.
+        var permitidos = new[] { "Waca.Domain.Convites", "Waca.Domain.ObjetosDeValor", "Waca.Domain.Participacoes", "Waca.Domain.Perfis", "Waca.Domain.Rats", "Waca.Domain.Vaquinhas" };
+        Assert.All(tiposDoDominio, t => Assert.Contains(t.Namespace, permitidos));
+        Assert.Contains(("Waca.Domain.Vaquinhas", "Vaquinha"), tiposDoDominio);
     }
 
     [Fact]
-    public void Application_nao_usa_entidades_legadas_nem_o_dominio_financeiro()
+    public void Application_nao_usa_entidades_legadas()
     {
         var namespaces = ReferenciasDeTipo(Application).Select(t => t.Namespace).Distinct().ToArray();
 
         Assert.DoesNotContain("Waca.Domain.Entidades", namespaces);
-        Assert.DoesNotContain("Waca.Domain.Participacoes", namespaces);
-        Assert.DoesNotContain("Waca.Domain.ObjetosDeValor", namespaces);
     }
 
     [Fact]

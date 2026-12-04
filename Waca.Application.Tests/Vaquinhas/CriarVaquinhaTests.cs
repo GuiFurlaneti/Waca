@@ -20,10 +20,10 @@ public class CriarVaquinhaTests
 
         var resultado = await casoDeUso.ExecutarAsync(new CriarVaquinhaComando("Viagem da galera"), CancellationToken.None);
 
-        Assert.Equal(new VaquinhaResumo(IdGerado, "Viagem da galera", Agora), resultado);
+        Assert.Equal(new VaquinhaResumo(IdGerado, "Viagem Da Galera", Agora), resultado);
         var gravada = Assert.Single(repositorio.Gravadas);
         Assert.Equal(IdGerado, gravada.Id);
-        Assert.Equal("Viagem da galera", gravada.Nome);
+        Assert.Equal("Viagem Da Galera", gravada.Nome);
         Assert.Equal(Organizador, gravada.OrganizadorId);
         Assert.Equal(Agora, gravada.CriadaEm);
     }
@@ -35,8 +35,8 @@ public class CriarVaquinhaTests
 
         var resultado = await casoDeUso.ExecutarAsync(new CriarVaquinhaComando("  Viagem  da galera \t"), CancellationToken.None);
 
-        Assert.Equal("Viagem  da galera", resultado.Nome);
-        Assert.Equal("Viagem  da galera", Assert.Single(repositorio.Gravadas).Nome);
+        Assert.Equal("Viagem  Da Galera", resultado.Nome);
+        Assert.Equal("Viagem  Da Galera", Assert.Single(repositorio.Gravadas).Nome);
     }
 
     [Fact]

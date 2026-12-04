@@ -102,7 +102,7 @@ public class MigrationsDeIdentidadeTests(ServidorPostgres servidor)
     }
 
     [Fact]
-    public async Task Colunas_de_email_e_estado_sao_obrigatorias_com_os_comprimentos_do_Identity()
+    public async Task Colunas_de_email_sao_opcionais_e_estado_obrigatorio_com_os_comprimentos_do_Identity()
     {
         await using var banco = await servidor.CriarBancoAsync(aplicarMigrations: false);
         await banco.AplicarMigrationsDeIdentidadeAsync();
@@ -120,7 +120,7 @@ public class MigrationsDeIdentidadeTests(ServidorPostgres servidor)
         foreach (var (nome, comprimento) in new[] { ("Email", 256), ("NormalizedEmail", 256), ("Estado", 20) })
         {
             Assert.Equal("character varying", colunas[nome][1]);
-            Assert.Equal("NO", colunas[nome][2]);
+            Assert.Equal(nome == "Estado" ? "NO" : "YES", colunas[nome][2]);
             Assert.Equal(comprimento, Convert.ToInt32(colunas[nome][3]));
             Assert.Null(colunas[nome][4]);
         }
@@ -140,7 +140,7 @@ public class MigrationsDeIdentidadeTests(ServidorPostgres servidor)
             "SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = 'identidade' AND tablename = 'AspNetUsers'"))
             .ToDictionary(i => (string)i[0]!, i => (string)i[1]!);
 
-        Assert.Equal(["EmailIndex", "PK_AspNetUsers", "UserNameIndex"], indices.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(["EmailIndex", "IX_AspNetUsers_CpfIndice", "PK_AspNetUsers", "UserNameIndex"], indices.Keys.Order(StringComparer.Ordinal));
         Assert.StartsWith("CREATE UNIQUE INDEX \"EmailIndex\"", indices["EmailIndex"]);
         Assert.EndsWith("(\"NormalizedEmail\")", indices["EmailIndex"]);
         Assert.StartsWith("CREATE UNIQUE INDEX \"UserNameIndex\"", indices["UserNameIndex"]);
@@ -162,7 +162,7 @@ public class MigrationsDeIdentidadeTests(ServidorPostgres servidor)
             """)).ToDictionary(r => (string)r[0]!, r => (string)r[1]!);
 
         Assert.Equal(
-            ["CK_AspNetUsers_Email_NaoVazio", "CK_AspNetUsers_Estado", "CK_AspNetUsers_Id_NaoVazio"],
+            ["CK_AspNetUsers_Email_NaoVazio", "CK_AspNetUsers_Estado", "CK_AspNetUsers_Id_NaoVazio", "CK_AspNetUsers_Papel"],
             restricoes.Keys.Order(StringComparer.Ordinal));
         Assert.Contains("'Ativa'", restricoes["CK_AspNetUsers_Estado"]);
         Assert.Contains("'Desativada'", restricoes["CK_AspNetUsers_Estado"]);

@@ -171,6 +171,14 @@ public sealed class Participacao
     /// </summary>
     /// <exception cref="ArgumentException">Identificador vazio ou instante não informado.</exception>
     /// <exception cref="InvalidOperationException">Pagamento inexistente ou fora do estado aguardando confirmação.</exception>
+    /// <summary>Lançamento direto, sem aprovação: o pagamento já nasce confirmado, dentro do que falta da cota.</summary>
+    public Pagamento RegistrarPagamento(Guid pagamentoId, ValorMonetario valor, Guid registradoPor, DateTimeOffset registradoEm)
+    {
+        var pagamento = DeclararPagamento(pagamentoId, valor, registradoPor, registradoEm);
+        pagamento.Confirmar(registradoPor, registradoEm);
+        return pagamento;
+    }
+
     public void ConfirmarPagamento(Guid pagamentoId, Guid decididoPor, DateTimeOffset decididoEm) =>
         ObterPagamento(pagamentoId).Confirmar(decididoPor, decididoEm);
 

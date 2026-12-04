@@ -1,12 +1,46 @@
+using Waca.Api.Acertos;
 using Waca.Api.Autenticacao;
+using Waca.Api.Convites;
+using Waca.Api.Grupos;
+using Waca.Api.Painel;
+using Waca.Api.Pagamentos;
+using Waca.Api.Perfis;
+using Waca.Api.Rats;
+using Waca.Api.Vaquinhas;
+using Waca.Api.Waquinhas;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AdicionarAutenticacaoWaca();
+builder.AdicionarVaquinhasWaca();
+builder.AdicionarConvitesWaca();
+builder.AdicionarPagamentosWaca();
+builder.AdicionarPerfilWaca();
+builder.AdicionarWaquinhasWaca();
+builder.AdicionarRatsWaca();
+builder.AdicionarGruposWaca();
+builder.AdicionarAcertosWaca();
 
 var app = builder.Build();
 
+if (args is [LinhaDeComandoDeAcesso.Definir or LinhaDeComandoDeAcesso.Listar or LinhaDeComandoDeAcesso.ProvisionarAdmin])
+{
+    Environment.ExitCode = await LinhaDeComandoDeAcesso.ExecutarAsync(args[0], app.Services);
+    return;
+}
+
 app.UsarAutenticacaoWaca();
+app.BloquearGruposExcluidos();
+app.MapearVaquinhas();
+app.MapearConvites();
+app.MapearPagamentos();
+app.MapearPerfil();
+app.MapearWaquinhas();
+app.MapearRats();
+app.MapearPainel();
+app.MapearGrupos();
+app.MapearAcertos();
+app.MapearAdministracao();
 
 app.Run();
 

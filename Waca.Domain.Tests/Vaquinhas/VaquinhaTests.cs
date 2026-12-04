@@ -107,12 +107,13 @@ public class VaquinhaTests
             .Order()
             .ToArray();
 
-        Assert.Equal(["CriadaEm", "Id", "Nome", "OrganizadorId"], propriedades);
+        Assert.Equal(["CriadaEm", "Id", "Nome", "OrganizadorId", "SomenteCriadorRegistra"], propriedades);
         Assert.DoesNotContain(
             typeof(Vaquinha).GetFields(BindingFlags.NonPublic | BindingFlags.Instance),
             campo => campo.FieldType != typeof(Guid)
                 && campo.FieldType != typeof(string)
-                && campo.FieldType != typeof(DateTimeOffset));
+                && campo.FieldType != typeof(DateTimeOffset)
+                && campo.FieldType != typeof(bool));
     }
 
     // ---------- Construção inválida ----------
@@ -189,7 +190,7 @@ public class VaquinhaTests
         Assert.True(tipo.IsSealed);
         var construtor = Assert.Single(tipo.GetConstructors(BindingFlags.Public | BindingFlags.Instance));
         Assert.Equal(
-            [typeof(Guid), typeof(string), typeof(Guid), typeof(DateTimeOffset)],
+            [typeof(Guid), typeof(string), typeof(Guid), typeof(DateTimeOffset), typeof(bool)],
             construtor.GetParameters().Select(p => p.ParameterType));
         Assert.Empty(tipo.GetFields(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static));
 

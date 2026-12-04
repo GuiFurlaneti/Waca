@@ -15,4 +15,13 @@ internal static class AtorAtualExtensions
 
         return id;
     }
+
+    /// <summary>
+    /// E-mail normalizado do ator, ou <see cref="AtorNaoIdentificadoException"/> se não houver ator ou e-mail.
+    /// </summary>
+    public static string ExigirEmail(this IAtorAtual atorAtual)
+    {
+        atorAtual.ExigirPessoaId();
+        return Domain.Convites.Convite.NormalizarEmail(atorAtual.Email) ?? throw new AtorNaoIdentificadoException();
+    }
 }

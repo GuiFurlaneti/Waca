@@ -28,7 +28,7 @@ public sealed class Vaquinha
     /// <exception cref="ArgumentException">
     /// Identificador vazio, nome vazio ou só com espaços, organizador vazio ou instante não informado.
     /// </exception>
-    public Vaquinha(Guid id, string nome, Guid organizadorId, DateTimeOffset criadaEm)
+    public Vaquinha(Guid id, string nome, Guid organizadorId, DateTimeOffset criadaEm, bool somenteCriadorRegistra = false)
     {
         ExigirId(id, nameof(id));
         if (nome is null)
@@ -51,6 +51,7 @@ public sealed class Vaquinha
         Nome = nome.Trim();
         OrganizadorId = organizadorId;
         CriadaEm = criadaEm.ToUniversalTime();
+        SomenteCriadorRegistra = somenteCriadorRegistra;
     }
 
     public Guid Id { get; }
@@ -63,6 +64,9 @@ public sealed class Vaquinha
 
     /// <summary>Instante de criação informado pelo chamador, em UTC.</summary>
     public DateTimeOffset CriadaEm { get; }
+
+    /// <summary>Definido na criação: se verdadeiro, só o organizador lança pagamentos; senão, cada participante lança os seus.</summary>
+    public bool SomenteCriadorRegistra { get; }
 
     private static void ExigirId(Guid id, string parametro)
     {

@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
+using Waca.Application.Comum;
 using Waca.Infrastructure.Identidade;
 using Waca.Infrastructure.Identidade.Desafios;
 using Waca.Infrastructure.Identidade.Sessoes;
@@ -23,7 +24,7 @@ public sealed record PedidoDeConfirmacao(Guid? Referencia, string? Email, string
 public sealed record RespostaDoPedidoDeCodigo(Guid Referencia);
 
 /// <summary>Dados mínimos da própria identidade autenticada.</summary>
-public sealed record RespostaDaIdentidade(Guid PessoaId, string Email);
+public sealed record RespostaDaIdentidade(Guid PessoaId, string Email, bool Administrador = false, bool TrocarSenha = false);
 
 /// <summary>Endpoints de autenticação sem senha (<c>/api/autenticacao</c>).</summary>
 public static class EndpointsDeAutenticacao
@@ -38,9 +39,15 @@ public static class EndpointsDeAutenticacao
         var grupo = rotas.MapGroup(Prefixo).RequireRateLimiting(PoliticaDeLimite);
 
         grupo.MapGet("/antiforgery", ObterAntiforgery).AllowAnonymous();
-        grupo.MapPost("/codigo", SolicitarCodigoAsync).AllowAnonymous();
-        grupo.MapPost("/confirmar", ConfirmarAsync).AllowAnonymous();
+        grupo.MapPost("/entrar", EndpointsDeAcesso.EntrarAsync).AllowAnonymous();
+        if (rotas.ServiceProvider.GetRequiredService<OpcoesDeAcesso>().CodigoPorEmail)
+        {
+            grupo.MapPost("/codigo", SolicitarCodigoAsync).AllowAnonymous();
+            grupo.MapPost("/confirmar", ConfirmarAsync).AllowAnonymous();
+        }
+
         grupo.MapGet("/eu", Eu).RequireAuthorization();
+        grupo.MapPost("/senha", EndpointsDeAcesso.TrocarSenhaAsync).RequireAuthorization();
 
         // O encerramento de sessão não pode ficar indisponível porque o limite por IP dos endpoints públicos se
         // esgotou (por exemplo, por pedidos de código vindos do mesmo IP): exige sessão válida e token CSRF.
@@ -183,11 +190,13 @@ public static class EndpointsDeAutenticacao
     }
 
     /// <summary>Dados mínimos da identidade validada; nada vem do cliente.</summary>
-    internal static IResult Eu(HttpContext contexto)
+    internal static async Task<IResult> Eu(HttpContext contexto, ContasPorCpf contas)
     {
         var sessao = contexto.Features.Get<ISessaoValidada>();
         return sessao is null
             ? Results.Unauthorized()
-            : Results.Ok(new RespostaDaIdentidade(sessao.PessoaId, sessao.Email));
+            : Results.Ok(new RespostaDaIdentidade(sessao.PessoaId, ContaSemEmail.Visivel(sessao.Email),
+                await contas.EhAdministradorAsync(sessao.PessoaId, contexto.RequestAborted),
+                sessao.TrocarSenha));
     }
 }

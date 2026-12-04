@@ -160,7 +160,8 @@ public class RepositorioVaquinhasTests(ServidorPostgres servidor)
 
         var sql = Assert.Single(captura.Comandos);
         Assert.Contains("FROM vaquinhas", sql);
-        Assert.Matches(@"WHERE\s+v\.organizador_id\s*=\s*@", sql);
+        // O WHERE também exclui os grupos apagados, então o organizador não é necessariamente a primeira condição.
+        Assert.Matches(@"WHERE[\s\S]+v\.organizador_id\s*=\s*@", sql);
     }
 
     // ---------- Falhas e integridade ----------

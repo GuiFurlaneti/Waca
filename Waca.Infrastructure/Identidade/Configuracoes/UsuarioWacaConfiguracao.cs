@@ -25,6 +25,7 @@ internal sealed class UsuarioWacaConfiguracao : IEntityTypeConfiguration<Usuario
         builder.ToTable(Tabela, tabela =>
         {
             tabela.HasCheckConstraint(RestricaoDeEstado, "\"Estado\" IN ('Ativa', 'Desativada')");
+            tabela.HasCheckConstraint("CK_AspNetUsers_Papel", "\"Papel\" IN ('usuario', 'admin')");
             tabela.HasCheckConstraint(RestricaoDeIdNaoVazio, "\"Id\" <> '00000000-0000-0000-0000-000000000000'::uuid");
             tabela.HasCheckConstraint(RestricaoDeEmailNaoVazio, "\"Email\" <> '' AND \"NormalizedEmail\" <> ''");
         });
@@ -32,8 +33,12 @@ internal sealed class UsuarioWacaConfiguracao : IEntityTypeConfiguration<Usuario
         // O identificador vem de quem cria a conta (Guid v7 previsto); o banco e o EF nunca o geram.
         builder.Property(u => u.Id).ValueGeneratedNever();
 
-        builder.Property(u => u.Email).IsRequired().HasMaxLength(ComprimentoMaximoDeEmail);
-        builder.Property(u => u.NormalizedEmail).IsRequired().HasMaxLength(ComprimentoMaximoDeEmail);
+        // Opcional: contas de CPF e senha podem não ter e-mail (a restrição acima só recusa texto vazio).
+        builder.Property(u => u.Email).HasMaxLength(ComprimentoMaximoDeEmail);
+        builder.Property(u => u.NormalizedEmail).HasMaxLength(ComprimentoMaximoDeEmail);
+        builder.Property(u => u.Papel).IsRequired().HasMaxLength(20).HasDefaultValue(UsuarioWaca.PapelComum);
+        builder.Property(u => u.CpfIndice).HasMaxLength(64);
+        builder.HasIndex(u => u.CpfIndice).HasDatabaseName("IX_AspNetUsers_CpfIndice").IsUnique();
         builder.HasIndex(u => u.NormalizedEmail).HasDatabaseName(IndiceDeEmail).IsUnique();
 
         builder.Property(u => u.Estado)

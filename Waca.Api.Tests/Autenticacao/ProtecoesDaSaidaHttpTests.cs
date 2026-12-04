@@ -44,8 +44,8 @@ public class ProtecoesDaSaidaHttpTests(ServidorPostgres servidor)
     {
         await using var ambiente = await AmbienteHttp.CriarAsync(servidor);
 
-        // Cada login consome três permissões (antiforgery, código, confirmação): seis esgotam o limite do IP.
-        var api = ambiente.CriarApi(permissoesPorIp: 6);
+        // Cada login consome duas permissões (código e confirmação): quatro esgotam o limite do IP.
+        var api = ambiente.CriarApi(permissoesPorIp: 4);
         using var ana1 = api.CriarCliente();
         using var ana2 = api.CriarCliente();
         await ambiente.EntrarAsync(ana1, "ana@exemplo.com");
@@ -54,7 +54,6 @@ public class ProtecoesDaSaidaHttpTests(ServidorPostgres servidor)
 
         var pedido = await ana1.PostJsonAsync("/api/autenticacao/codigo", new { email = "outra@exemplo.com" });
         Assert.Equal(HttpStatusCode.TooManyRequests, pedido.StatusCode);
-        Assert.Equal(HttpStatusCode.TooManyRequests, (await ana1.GetAsync("/api/autenticacao/antiforgery")).StatusCode);
 
         Assert.Equal(HttpStatusCode.NoContent, (await ana1.SairAsync()).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await ana2.SairDeTodosAsync()).StatusCode);
@@ -62,8 +61,8 @@ public class ProtecoesDaSaidaHttpTests(ServidorPostgres servidor)
         var pessoa = (Guid)(await ambiente.Banco.ConsultarAsync("SELECT \"Id\" FROM identidade.\"AspNetUsers\"")).Single()[0]!;
         Assert.Equal(2, await ambiente.RevogadasAsync(pessoa));
 
-        // O endpoint público continua limitado (comportamento da MVP-04C1 preservado).
-        Assert.Equal(HttpStatusCode.TooManyRequests, (await copiaDaAna2.GetAsync("/api/autenticacao/eu")).StatusCode);
+        // As consultas têm cota própria: a sessão encerrada é recusada como tal, não por limite.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await copiaDaAna2.GetAsync("/api/autenticacao/eu")).StatusCode);
     }
 
     [Fact]

@@ -13,8 +13,8 @@ namespace Waca.Infrastructure.Identidade;
 /// <see cref="ExigirArmazenamentoCompativel"/>.
 /// </para>
 /// <para>
-/// <see cref="UserOptions.RequireUniqueEmail"/> é só a validação de aplicação, que dá uma mensagem clara mas
-/// não resiste a cadastros simultâneos. A garantia é o índice único <c>EmailIndex</c> no PostgreSQL.
+/// O e-mail é opcional, então <see cref="UserOptions.RequireUniqueEmail"/> fica desligado. A garantia de
+/// unicidade é o índice único <c>EmailIndex</c> no PostgreSQL.
 /// </para>
 /// </remarks>
 public static class OpcoesDaIdentidade
@@ -33,7 +33,8 @@ public static class OpcoesDaIdentidade
     {
         ArgumentNullException.ThrowIfNull(opcoes);
 
-        opcoes.User.RequireUniqueEmail = true;
+        // O e-mail é opcional; a unicidade continua garantida pelo índice EmailIndex no banco.
+        opcoes.User.RequireUniqueEmail = false;
         opcoes.SignIn.RequireConfirmedEmail = true;
 
         opcoes.Stores.SchemaVersion = VersaoDoSchema;

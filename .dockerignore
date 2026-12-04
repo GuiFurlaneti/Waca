@@ -1,0 +1,11 @@
+**/bin
+**/obj
+**/node_modules
+Waca.Web/dist
+.git
+.ferramentas
+docs
+**/*.Tests
+**/*.pfx
+**/.env
+**/*.env
