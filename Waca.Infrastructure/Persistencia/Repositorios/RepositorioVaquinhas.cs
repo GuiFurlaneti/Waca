@@ -15,7 +15,7 @@ namespace Waca.Infrastructure.Persistencia.Repositorios;
 /// <remarks>
 /// Falhas do banco são propagadas sem conversão; a Application decide como tratá-las.
 /// </remarks>
-public sealed class RepositorioVaquinhas : IRepositorioVaquinhas
+public sealed class RepositorioVaquinhas : IRepositorioVaquinhas, IRepositorioDaCotaDoCriador
 {
     private readonly WacaDbContext _contexto;
 
@@ -119,6 +119,35 @@ public sealed class RepositorioVaquinhas : IRepositorioVaquinhas
         if (entrada is not null)
         {
             entrada.State = EntityState.Detached;
+        }
+    }
+
+    public async Task<bool> EntrarAsync(Guid vaquinhaId, Guid pessoaId, decimal cota, DateTimeOffset agora, CancellationToken cancellationToken)
+    {
+        var entrada = _contexto.Participacoes.Add(new ParticipacaoRegistro
+        {
+            Id = Guid.CreateVersion7(),
+            VaquinhaId = vaquinhaId,
+            PessoaId = pessoaId,
+            Cota = cota,
+            AtivadaEm = agora,
+        });
+        try
+        {
+            await _contexto.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateException falha) when (falha.InnerException is PostgresException
+        {
+            SqlState: PostgresErrorCodes.UniqueViolation,
+            ConstraintName: ParticipacaoRegistroConfiguracao.IndiceDePessoaPorVaquinha,
+        })
+        {
+            return false;
+        }
+        finally
+        {
+            Descartar(entrada);
         }
     }
 

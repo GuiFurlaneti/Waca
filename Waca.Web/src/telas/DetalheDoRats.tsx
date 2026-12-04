@@ -150,7 +150,7 @@ export function DetalheDoRats({ id }: { id: string }) {
             </p>
           )}
 
-          <section className={`cartao-saldo ${saldo > 0 ? "receber" : saldo < 0 ? "deve" : "zerado"}`} aria-label="Meu saldo nos rateios">
+          <section className={`cartao-saldo compacto ${saldo > 0 ? "receber" : saldo < 0 ? "deve" : "zerado"}`} aria-label="Meu saldo nos rateios">
             <p className="saldo-titulo">
               <span className="saldo-icone">
                 <Icone nome={saldo > 0 ? "arrow-up-right" : saldo < 0 ? "arrow-down-left" : "check-lg"} />
@@ -161,9 +161,14 @@ export function DetalheDoRats({ id }: { id: string }) {
             <p className="saldo-detalhe">
               <strong>{saldo > 0 ? "Crédito acumulado" : saldo < 0 ? "Débito acumulado" : "Situação equilibrada"}</strong>
             </p>
-            <p className="saldo-detalhe">
-              Resultado dos créditos e débitos acumulados neste rateio. Um saldo positivo indica que você tem créditos; um saldo negativo indica que você está devendo. Não é um depósito automático na sua conta.
-            </p>
+            <details className="saldo-explicacao">
+              <summary aria-label="O que é este saldo?">
+                <Icone nome="chevron-down" />
+              </summary>
+              <p className="saldo-detalhe">
+                Resultado dos créditos e débitos acumulados neste rateio. Um saldo positivo indica que você tem créditos; um saldo negativo indica que você está devendo. Não é um depósito automático na sua conta.
+              </p>
+            </details>
           </section>
 
           <section className="secao" aria-labelledby="participantes">

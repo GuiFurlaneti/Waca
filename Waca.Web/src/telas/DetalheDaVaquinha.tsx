@@ -85,7 +85,10 @@ export function DetalheDaVaquinha({ id }: { id: string }) {
           </CabecalhoDoGrupo>
           <p className="apoio">Criada em {formatarData(estado.vaquinha.criadaEm)}</p>
 
-          <MinhaCota vaquinhaId={id} versao={versao} />
+          <MinhaCota vaquinhaId={id} versao={versao} aoEntrar={() => {
+            recarregarGrupo();
+            setDoTopo((v) => v + 1);
+          }} />
 
           <Pendencias key={`pendencias-${grupo}`} tipo="waquinha" grupoId={id} aoMudar={recarregarGrupo} />
 

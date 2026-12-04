@@ -78,7 +78,7 @@ export function CabecalhoDoGrupo({
         {(tipo === "rats" || dados.souCriador) && <BotaoDeConvite tipo={tipo} id={id} nome={nome} />}
       </div>
       {dados.descricao && <p className="descricao">{dados.descricao}</p>}
-      <div className="resumo-com-acao">
+      <div className={`resumo-com-acao ${tipo}`}>
       <dl className="resumo-grupo">
         <div>
           <dt>

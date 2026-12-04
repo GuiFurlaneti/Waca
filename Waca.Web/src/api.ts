@@ -130,6 +130,11 @@ export async function criarVaquinha(
   return resposta.json();
 }
 
+/** O organizador que ainda não participa passa a participar com esta cota. */
+export async function entrarComMinhaCota(vaquinhaId: string, cota: string): Promise<void> {
+  await enviar(`/vaquinhas/${encodeURIComponent(vaquinhaId)}/minha-cota`, { cota });
+}
+
 /** Detalhe de uma vaquinha do organizador; null se não existir ou não for dele (a API não distingue). */
 export async function obterVaquinha(id: string): Promise<Vaquinha | null> {
   const resposta = await fetch(`${BASE}/vaquinhas/${encodeURIComponent(id)}`, { credentials: "same-origin" });

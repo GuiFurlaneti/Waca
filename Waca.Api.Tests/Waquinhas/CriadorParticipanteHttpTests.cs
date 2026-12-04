@@ -78,6 +78,28 @@ public class CriadorParticipanteHttpTests(ServidorPostgres servidor)
     }
 
     [Fact]
+    public async Task Criador_de_Waquinha_antiga_entra_uma_vez_e_so_ele()
+    {
+        await using var ambiente = await AmbienteHttp.CriarAsync(servidor);
+        var api = ambiente.CriarApi();
+        using var ana = api.CriarCliente();
+        using var fora = api.CriarCliente();
+        await ana.EntrarAsync("ana@exemplo.com");
+        await fora.EntrarAsync("fora@exemplo.com");
+        var id = (await (await ana.PostJsonAsync("/api/vaquinhas", new { nome = "Antiga" })).Content.ReadFromJsonAsync<RespostaDeVaquinha>(Ct))!.Id;
+        var rota = $"/api/vaquinhas/{id}/minha-cota";
+
+        Assert.Equal(HttpStatusCode.NotFound, (await fora.PostJsonAsync(rota, new { cota = "10.00" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await ana.PostJsonAsync(rota, new { cota = "0" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await ana.PostJsonAsync(rota, new { cota = "" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await ana.PostJsonAsync(rota, new { cota = "70.00" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await ana.PostJsonAsync(rota, new { cota = "90.00" })).StatusCode);
+
+        var visao = await LerAsync<RespostaDaVisaoDoParticipante>(ana, $"/api/participacoes/{id}");
+        Assert.Equal(("70.00", "70.00"), (visao.MinhaCota, visao.TotalCombinado));
+    }
+
+    [Fact]
     public async Task Repetir_a_criacao_nao_duplica_o_criador_e_sem_cota_nada_muda()
     {
         await using var ambiente = await AmbienteHttp.CriarAsync(servidor);

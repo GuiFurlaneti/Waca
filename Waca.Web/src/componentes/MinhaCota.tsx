@@ -1,18 +1,19 @@
 import { useEffect, useState } from "react";
-import { obterParticipacao, type VisaoDoParticipante } from "../api";
+import { entrarComMinhaCota, obterCabecalho, obterParticipacao, type VisaoDoParticipante } from "../api";
 import { mensagemDe } from "../mensagens";
 import { BotaoInfo } from "./BotaoInfo";
-import { dataCurta, moeda } from "./Formato";
+import { dataCurta, moeda, valorEmReais } from "./Formato";
 
 const centavos = (valor: string) => Math.round(Number(valor) * 100);
 const reais = (c: number) => moeda((c / 100).toFixed(2));
 
 /**
  * Situação da própria cota: quanto é, quanto já foi pago, quanto falta e o percentual quitado. Vem do servidor a cada
- * mudança de `versao`. Quem organiza sem ter cota (Waquinhas antigas) não vê a seção.
+ * mudança de `versao`. Quem organiza sem ter cota (Waquinhas antigas) pode entrar por aqui, quando há `aoEntrar`.
  */
-export function MinhaCota({ vaquinhaId, versao }: { vaquinhaId: string; versao: number }) {
-  const [visao, setVisao] = useState<VisaoDoParticipante | null>(null);
+export function MinhaCota({ vaquinhaId, versao, aoEntrar }: { vaquinhaId: string; versao: number; aoEntrar?: () => void }) {
+  // undefined: carregando; null: não participa.
+  const [visao, setVisao] = useState<VisaoDoParticipante | null | undefined>(undefined);
   const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
@@ -28,6 +29,7 @@ export function MinhaCota({ vaquinhaId, versao }: { vaquinhaId: string; versao: 
         {erro}
       </p>
     );
+  if (visao === null) return aoEntrar ? <EntrarNaWaquinha vaquinhaId={vaquinhaId} aoEntrar={aoEntrar} /> : null;
   if (!visao) return null;
 
   const cota = centavos(visao.minhaCota);
@@ -68,6 +70,64 @@ export function MinhaCota({ vaquinhaId, versao }: { vaquinhaId: string; versao: 
         </p>
       )}
       <p className="apoio">Você participa desde {dataCurta(visao.ativadaEm)}.</p>
+    </section>
+  );
+}
+
+function EntrarNaWaquinha({ vaquinhaId, aoEntrar }: { vaquinhaId: string; aoEntrar: () => void }) {
+  const [aberto, setAberto] = useState(false);
+  const [cota, setCota] = useState("");
+  const [erro, setErro] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+
+  function abrir() {
+    setAberto(true);
+    // Sugere a cota por participante, se houver; a pessoa pode trocar.
+    obterCabecalho("waquinha", vaquinhaId)
+      .then((c) => setCota((atual) => atual || (c.cotaPorParticipante?.replace(".", ",") ?? "")))
+      .catch(() => {});
+  }
+
+  async function enviar(e: React.FormEvent) {
+    e.preventDefault();
+    setErro(null);
+    setOcupado(true);
+    try {
+      await entrarComMinhaCota(vaquinhaId, valorEmReais(cota)!);
+      aoEntrar();
+    } catch (f) {
+      setErro(mensagemDe(f));
+      setOcupado(false);
+    }
+  }
+
+  return (
+    <section className="secao" aria-labelledby="minha-cota">
+      <h2 id="minha-cota">Minha cota</h2>
+      <p className="apoio">Você criou esta Waquinha, mas ainda não participa dela com uma cota.</p>
+      {!aberto ? (
+        <button type="button" className="secundario" onClick={abrir}>
+          Entrar com minha cota
+        </button>
+      ) : (
+        <form noValidate onSubmit={enviar}>
+          <label htmlFor="entrar-cota">Minha cota (R$)</label>
+          <input id="entrar-cota" inputMode="decimal" autoComplete="off" placeholder="Ex.: 120,00" value={cota} onChange={(e) => setCota(e.target.value)} />
+          <p className="apoio">Esse valor entra no total combinado e passa a contar no que você tem a pagar.</p>
+          {valorEmReais(cota) === null && <p className="erro">Use um valor positivo em reais, como 1.200,50.</p>}
+          {erro && (
+            <p className="erro" role="alert">
+              {erro}
+            </p>
+          )}
+          <button className="principal" disabled={ocupado || !valorEmReais(cota)}>
+            {ocupado ? "Salvando…" : "Confirmar"}
+          </button>
+          <button type="button" className="secundario" onClick={() => setAberto(false)}>
+            Cancelar
+          </button>
+        </form>
+      )}
     </section>
   );
 }

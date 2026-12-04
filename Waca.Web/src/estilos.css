@@ -499,3 +499,19 @@ label.confirmacao input { width: 1.2rem; height: 1.2rem; flex: none; margin: 0; 
 .barra-cota { width: 100%; height: 8px; accent-color: var(--focus); }
 @media (min-width: 640px) { .resumo-cota { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .registro .etiqueta { white-space: normal; }
+/* Waquinha tem até quatro indicadores: o botão vai para uma linha própria, abaixo deles. */
+.resumo-com-acao.waquinha { grid-template-columns: minmax(0, 1fr); }
+.resumo-com-acao.waquinha .resumo-grupo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.resumo-com-acao.waquinha .botao-despesa { grid-column: 1; grid-row: auto; width: 100%; min-height: 48px; margin-top: 8px; white-space: nowrap; }
+/* Rats mantém o botão ao lado, com letras um pouco menores. */
+.resumo-com-acao.rats .resumo-grupo dt { font-size: 11px; }
+.resumo-com-acao.rats .resumo-grupo dd { font-size: clamp(13px, 3.8vw, 16px); }
+.resumo-com-acao.rats .botao-despesa { font-size: 13px; }
+/* Saldo do Rats em formato baixo: a explicação fica recolhida atrás de uma seta. */
+.cartao-saldo.compacto { padding: 12px 16px 2px; }
+.cartao-saldo.compacto .saldo-valor { font-size: clamp(26px, 8vw, 34px); }
+.cartao-saldo.compacto .saldo-detalhe { margin-top: 0; }
+.saldo-explicacao summary { display: grid; place-items: center; min-height: 32px; list-style: none; cursor: pointer; }
+.saldo-explicacao summary::-webkit-details-marker { display: none; }
+.saldo-explicacao[open] summary .bi { transform: rotate(180deg); }
+.saldo-explicacao .saldo-detalhe { padding-bottom: 12px; }

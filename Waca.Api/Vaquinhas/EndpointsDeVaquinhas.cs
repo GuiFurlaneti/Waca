@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Waca.Application.Comum;
+using Waca.Application.Convites;
 using Waca.Application.Vaquinhas;
 using Waca.Infrastructure.Persistencia;
 using Waca.Infrastructure.Persistencia.Repositorios;
@@ -9,6 +10,9 @@ namespace Waca.Api.Vaquinhas;
 /// <summary>Pedido de criação. O organizador é sempre o ator autenticado: nada além do nome é aceito.</summary>
 public sealed record PedidoDeCriacaoDeVaquinha(string? Nome, bool SomenteCriadorRegistra = false,
     string? ValorProspectado = null, string? CotaPorParticipante = null, string? MinhaCota = null);
+
+/// <summary>Cota do próprio organizador, em texto decimal com ponto.</summary>
+public sealed record PedidoDeMinhaCota(string? Cota);
 
 /// <summary>Vaquinha devolvida ao seu organizador. Sem dados financeiros nem de terceiros (DEC-018).</summary>
 public sealed record RespostaDeVaquinha(Guid Id, string Nome, DateTimeOffset CriadaEm);
@@ -50,6 +54,8 @@ public static partial class EndpointsDeVaquinhas
         servicos.AddScoped<IRepositorioVaquinhas, RepositorioVaquinhas>();
         servicos.AddSingleton<IGeradorDeIdentificadores, GeradorDeIdentificadoresV7>();
         servicos.AddScoped<CriarVaquinha>();
+        servicos.AddScoped<IRepositorioDaCotaDoCriador, RepositorioVaquinhas>();
+        servicos.AddScoped<EntrarComMinhaCota>();
         servicos.AddScoped<ListarMinhasVaquinhas>();
         servicos.AddScoped<ObterMinhaVaquinha>();
         return builder;
@@ -63,6 +69,7 @@ public static partial class EndpointsDeVaquinhas
         grupo.MapPost("", CriarAsync);
         grupo.MapGet("", ListarAsync);
         grupo.MapGet("{id:guid}", ObterAsync);
+        grupo.MapPost("{id:guid}/minha-cota", EntrarAsync);
 
         return rotas;
     }
@@ -145,6 +152,36 @@ public static partial class EndpointsDeVaquinhas
             return vaquinha is null
                 ? Results.Json(new { erro = "nao_encontrada" }, statusCode: StatusCodes.Status404NotFound)
                 : Results.Ok(Converter(vaquinha));
+        }
+        catch (Exception falha) when (falha is not OperationCanceledException)
+        {
+            return Traduzir(falha, logs);
+        }
+    }
+
+    internal static async Task<IResult> EntrarAsync(Guid id, PedidoDeMinhaCota? pedido, EntrarComMinhaCota entrar, ILoggerFactory logs, CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (ValoresPlanejados.Ler(pedido?.Cota, ValoresPlanejados.CotaMaxima, "cota") is not { } cota)
+            {
+                return Results.BadRequest(new { erro = "waquinha_invalida", campo = "cota" });
+            }
+
+            await entrar.ExecutarAsync(id, cota, cancellationToken);
+            return Results.NoContent();
+        }
+        catch (EntradaInvalidaException e)
+        {
+            return Results.BadRequest(new { erro = "waquinha_invalida", campo = e.Campo });
+        }
+        catch (VaquinhaNaoEncontradaException)
+        {
+            return Results.Json(new { erro = "nao_encontrada" }, statusCode: StatusCodes.Status404NotFound);
+        }
+        catch (CriadorJaParticipaException)
+        {
+            return Results.Json(new { erro = "criador_ja_participa" }, statusCode: StatusCodes.Status409Conflict);
         }
         catch (Exception falha) when (falha is not OperationCanceledException)
         {

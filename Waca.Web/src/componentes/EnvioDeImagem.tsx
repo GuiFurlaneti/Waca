@@ -1,11 +1,11 @@
 import { Icone } from "./Icone";
 import { useRef, useState } from "react";
-import { FORMATOS_ACEITOS, LIMITE_DE_ORIGEM, prepararImagem } from "./Arquivo";
+import { LIMITE_DE_ORIGEM, prepararImagem } from "./Arquivo";
 
 type Estado = "livre" | "preparando" | "enviando" | "concluido";
 
 /**
- * Botão de importação de imagem (PNG, JPEG, WebP). Fotos acima de 1 MB são reduzidas antes de chegar a quem usa, que
+ * Botão de importação de imagem. Fotos grandes ou em outro formato são convertidas no aparelho antes de chegar a quem usa, que
  * decide o que fazer com o arquivo. `aoEscolher` devolve false (ou lança) quando o envio não deu certo.
  */
 export function EnvioDeImagem({
@@ -28,13 +28,17 @@ export function EnvioDeImagem({
 
   async function escolher(e: React.ChangeEvent<HTMLInputElement>) {
     const arquivo = e.target.files?.[0];
-    e.target.value = "";
+    // O campo só é limpo depois de a imagem ser lida.
+    const limpar = () => (e.target.value = "");
     if (!arquivo) return;
-    if (!FORMATOS_ACEITOS.includes(arquivo.type)) {
-      aoRecusar("Use uma imagem PNG, JPEG ou WebP.");
+    // Alguns celulares não informam o tipo; nesse caso, quem decide é o conteúdo.
+    if (arquivo.type && !arquivo.type.startsWith("image/")) {
+      limpar();
+      aoRecusar("Escolha um arquivo de imagem.");
       return;
     }
     if (arquivo.size > LIMITE_DE_ORIGEM) {
+      limpar();
       aoRecusar("A imagem é grande demais (máximo de 25 MB).");
       return;
     }
@@ -44,10 +48,14 @@ export function EnvioDeImagem({
     let pronta: File;
     try {
       pronta = await prepararImagem(arquivo);
-    } catch {
+    } catch (falha) {
       setEstado("livre");
-      aoRecusar("Não foi possível ler esta imagem. Escolha outra.");
+      // Os detalhes permitem identificar o que o aparelho entregou, sem expor o conteúdo.
+      const detalhe = `tipo ${arquivo.type || "não informado"}, ${Math.ceil(arquivo.size / 1024)} KB, ${falha instanceof Error ? falha.name : "erro"}`;
+      aoRecusar(`Não foi possível abrir esta imagem neste aparelho (${detalhe}). Tente outra ou um print dela.`);
       return;
+    } finally {
+      limpar();
     }
     setEstado("enviando");
     try {
@@ -72,9 +80,9 @@ export function EnvioDeImagem({
       </span>
       <span className="envio-texto">
         <strong>{estado === "preparando" ? "Preparando…" : estado === "enviando" ? "Enviando…" : estado === "concluido" ? textoConcluido : rotulo}</strong>
-        <small>{estado === "livre" ? "PNG, JPEG ou WebP do seu dispositivo" : nome}</small>
+        <small>{estado === "livre" ? "Foto ou imagem do seu dispositivo" : nome}</small>
       </span>
-      <input className="so-leitor" type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => void escolher(e)} disabled={desabilitado || ocupado} />
+      <input className="so-leitor" type="file" accept="image/*" onChange={(e) => void escolher(e)} disabled={desabilitado || ocupado} />
     </label>
   );
 }
