@@ -114,6 +114,7 @@ export function MeuPerfil({ aoSair, administrador }: { aoSair: () => void; admin
                 desabilitado={trabalhando}
                 aoRecusar={(texto) => setErro({ onde: "foto", texto })}
                 aoEscolher={enviarNovaFoto}
+                textoConcluido="Imagem enviada"
               />
               {perfil.temFoto && (
                 <button

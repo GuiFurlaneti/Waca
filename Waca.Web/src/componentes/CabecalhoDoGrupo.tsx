@@ -14,9 +14,10 @@ import { lerComoBase64 } from "./Arquivo";
 import { BotaoDeConvite } from "./ConviteDoGrupo";
 import { EnvioDeImagem } from "./EnvioDeImagem";
 import { ExcluirGrupo } from "./ExcluirGrupo";
-import { decimal, moeda, nomeProprio } from "./Formato";
+import { decimal, moeda, nomeProprio, titulo, valorEmReais } from "./Formato";
 import { Icone, IconeDoTipo } from "./Icone";
 import { Modal } from "./Modal";
+import { CamposDoPlano, faltaConfirmar, planoInvalido, type Plano } from "./PlanoDaWaquinha";
 
 /**
  * Topo das telas de detalhe, igual para Waquinha e Rats: imagem, nome, descrição, participantes, total, ações e o
@@ -51,7 +52,7 @@ export function CabecalhoDoGrupo({
   }, [tipo, id, versao]);
 
   if (!dados) return erro ? <p className="erro">{erro}</p> : <p className="apoio">Carregando…</p>;
-  const nome = nomeProprio(dados.nome);
+  const nome = titulo(dados.nome);
 
   return (
     <header className="identidade">
@@ -90,7 +91,24 @@ export function CabecalhoDoGrupo({
           </dt>
           <dd>{moeda(dados.total)}</dd>
         </div>
+        {dados.valorProspectado && (
+          <>
+            <div>
+              <dt>
+                <Icone nome="cash-coin" /> Valor prospectado
+              </dt>
+              <dd>{moeda(dados.valorProspectado)}</dd>
+            </div>
+            <div>
+              <dt>
+                <Icone nome="check2-circle" /> Arrecadado
+              </dt>
+              <dd>{moeda(dados.arrecadado ?? "0")}</dd>
+            </div>
+          </>
+        )}
       </dl>
+      {dados.cotaPorParticipante && <p className="apoio">Cota por participante: {moeda(dados.cotaPorParticipante)}</p>}
       <div className="identidade-acoes">{children}</div>
       {editando && (
         <Modal titulo={tipo === "rats" ? "Editar Rats" : "Editar Waquinha"} aoFechar={() => setEditando(false)}>
@@ -120,13 +138,23 @@ function Edicao({ tipo, id, dados, aoCancelar, aoSalvar }: { tipo: TipoDeGrupo; 
   const [remover, setRemover] = useState(false);
   const [participantes, setParticipantes] = useState<Participante[]>([]);
   const [cotas, setCotas] = useState<Record<string, string>>({});
+  const [plano, setPlano] = useState<Plano>({
+    meta: dados.valorProspectado?.replace(".", ",") ?? "",
+    cota: dados.cotaPorParticipante?.replace(".", ",") ?? "",
+    previstos: "",
+    // O que já está gravado foi confirmado antes; mudar um número pede nova confirmação.
+    confirmado: true,
+  });
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
 
   useEffect(() => {
     if (tipo !== "waquinha") return;
     listarParticipantes(id)
-      .then((r) => setParticipantes(r.itens))
+      .then((r) => {
+        setParticipantes(r.itens);
+        if (r.itens.length > 0) setPlano((p) => ({ ...p, previstos: p.previstos || String(r.itens.length) }));
+      })
       .catch((f) => setErro(mensagemDe(f)));
   }, [tipo, id]);
 
@@ -142,6 +170,10 @@ function Edicao({ tipo, id, dados, aoCancelar, aoSalvar }: { tipo: TipoDeGrupo; 
       setErro("Cada cota precisa ser um valor maior que zero.");
       return;
     }
+    if (tipo === "waquinha" && (planoInvalido(plano) || faltaConfirmar(plano))) {
+      setErro(planoInvalido(plano) ? "Confira o valor prospectado e a cota." : "Confirme os valores ou ajuste a diferença antes de salvar.");
+      return;
+    }
     setOcupado(true);
     try {
       // As cotas vão primeiro: são as que podem ser recusadas pela regra (abaixo do que já foi pago).
@@ -151,6 +183,7 @@ function Edicao({ tipo, id, dados, aoCancelar, aoSalvar }: { tipo: TipoDeGrupo; 
         descricao: descricao.trim(),
         imagem: arquivo ? await lerComoBase64(arquivo) : null,
         removerImagem: remover,
+        ...(tipo === "waquinha" ? { valorProspectado: valorEmReais(plano.meta)!, cotaPorParticipante: valorEmReais(plano.cota)! } : {}),
       });
       await aoSalvar();
     } catch (f) {
@@ -188,6 +221,12 @@ function Edicao({ tipo, id, dados, aoCancelar, aoSalvar }: { tipo: TipoDeGrupo; 
       <input id="g-nome" maxLength={80} value={nome} onChange={(e) => setNome(e.target.value)} />
       <label htmlFor="g-descricao">Descrição</label>
       <textarea id="g-descricao" rows={3} maxLength={500} value={descricao} onChange={(e) => setDescricao(e.target.value)} />
+      {tipo === "waquinha" && (
+        <>
+          <CamposDoPlano id="g" plano={plano} aoMudar={setPlano} />
+          <p className="apoio">Mudar a meta ou a cota sugerida não altera as cotas de quem já participa nem os pagamentos.</p>
+        </>
+      )}
       {participantes.length > 0 && (
         <fieldset>
           <legend>Cotas (R$)</legend>
@@ -211,7 +250,7 @@ function Edicao({ tipo, id, dados, aoCancelar, aoSalvar }: { tipo: TipoDeGrupo; 
       <button type="button" className="secundario" onClick={aoCancelar}>
         Cancelar
       </button>
-      <ExcluirGrupo tipo={tipo} id={id} nome={nomeProprio(dados.nome)} />
+      <ExcluirGrupo tipo={tipo} id={id} nome={titulo(dados.nome)} />
     </form>
   );
 }

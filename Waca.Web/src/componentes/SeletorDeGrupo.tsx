@@ -1,7 +1,7 @@
 import { Icone, IconeDoTipo } from "./Icone";
 import { useEffect, useRef, useState } from "react";
 import { urlDaImagemDoGrupo, type GrupoNoPainel } from "../api";
-import { nomeProprio } from "./Formato";
+import { titulo } from "./Formato";
 
 function Marca({ grupo }: { grupo: GrupoNoPainel | null }) {
   const [semImagem, setSemImagem] = useState(false);
@@ -39,7 +39,7 @@ export function SeletorDeGrupo({ grupos, valor, aoMudar }: { grupos: GrupoNoPain
     <div className="seletor" ref={caixa}>
       <button type="button" className="seletor-atual" aria-expanded={aberto} onClick={() => setAberto(!aberto)}>
         <Marca grupo={atual} />
-        <span>{atual ? nomeProprio(atual.nome) : "Todos os grupos"}</span>
+        <span>{atual ? titulo(atual.nome) : "Todos os grupos"}</span>
         <span className="seta" aria-hidden="true"><Icone nome={aberto ? "chevron-up" : "chevron-down"} /></span>
       </button>
       {aberto && (
@@ -56,7 +56,7 @@ export function SeletorDeGrupo({ grupos, valor, aoMudar }: { grupos: GrupoNoPain
               >
                 <Marca grupo={g} />
                 <span>
-                  {g ? nomeProprio(g.nome) : "Todos os grupos"}
+                  {g ? titulo(g.nome) : "Todos os grupos"}
                   {g && <small>{g.tipo === "rats" ? "Rats" : "Waquinha"}</small>}
                 </span>
                 {(g?.id ?? "") === valor && <Icone nome="check-lg" />}

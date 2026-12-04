@@ -107,13 +107,18 @@ public class VaquinhaTests
             .Order()
             .ToArray();
 
-        Assert.Equal(["CriadaEm", "Id", "Nome", "OrganizadorId", "SomenteCriadorRegistra"], propriedades);
+        // Meta e cota sugerida são planejamento opcional; nascem vazias e não criam participantes nem pagamentos.
+        Assert.Equal(["CotaPorParticipante", "CriadaEm", "Id", "Nome", "OrganizadorId", "SomenteCriadorRegistra", "ValorProspectado"], propriedades);
+        var nova = new Vaquinha(Id, "Viagem da galera", Organizador, Criacao);
+        Assert.Null(nova.ValorProspectado);
+        Assert.Null(nova.CotaPorParticipante);
         Assert.DoesNotContain(
             typeof(Vaquinha).GetFields(BindingFlags.NonPublic | BindingFlags.Instance),
             campo => campo.FieldType != typeof(Guid)
                 && campo.FieldType != typeof(string)
                 && campo.FieldType != typeof(DateTimeOffset)
-                && campo.FieldType != typeof(bool));
+                && campo.FieldType != typeof(bool)
+                && campo.FieldType != typeof(decimal?));
     }
 
     // ---------- Construção inválida ----------
@@ -175,10 +180,11 @@ public class VaquinhaTests
     // ---------- Encapsulamento ----------
 
     [Fact]
-    public void Propriedades_nao_tem_setters_nem_init()
+    public void Propriedades_nao_tem_setters_e_so_o_planejamento_aceita_init()
     {
         Assert.All(
-            typeof(Vaquinha).GetProperties(BindingFlags.Public | BindingFlags.Instance),
+            typeof(Vaquinha).GetProperties(BindingFlags.Public | BindingFlags.Instance)
+                .Where(p => p.Name is not (nameof(Vaquinha.ValorProspectado) or nameof(Vaquinha.CotaPorParticipante))),
             propriedade => Assert.Null(propriedade.GetSetMethod(nonPublic: true)));
     }
 

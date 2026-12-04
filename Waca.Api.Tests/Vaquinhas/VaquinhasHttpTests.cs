@@ -54,7 +54,7 @@ public class VaquinhasHttpTests(ServidorPostgres servidor)
         Assert.Equal(HttpStatusCode.Created, resposta.StatusCode);
         var corpo = (await resposta.Content.ReadFromJsonAsync<RespostaDeVaquinha>(Ct))!;
         Assert.NotEqual(Guid.Empty, corpo.Id);
-        Assert.Equal("Viagem Da Turma", corpo.Nome);
+        Assert.Equal("Viagem da turma", corpo.Nome);
         Assert.Equal(TimeSpan.Zero, corpo.CriadaEm.Offset);
 
         var linha = Assert.Single(await ambiente.Banco.ConsultarAsync("SELECT id, nome, organizador_id FROM vaquinhas"));

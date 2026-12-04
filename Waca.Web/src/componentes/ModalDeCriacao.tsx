@@ -21,6 +21,7 @@ export function ModalDeCriacao({
   confirmar,
   aoFechar,
   aoCriar,
+  bloqueado,
   children,
 }: {
   aberto: boolean;
@@ -29,6 +30,8 @@ export function ModalDeCriacao({
   confirmar: string;
   aoFechar: () => void;
   aoCriar: (dados: DadosDoGrupo) => Promise<void>;
+  /** Impede confirmar enquanto os campos específicos não estiverem prontos. */
+  bloqueado?: boolean;
   children?: React.ReactNode;
 }) {
   const dialogo = useRef<HTMLDialogElement>(null);
@@ -89,7 +92,7 @@ export function ModalDeCriacao({
             {erro}
           </p>
         )}
-        <button className="principal" disabled={enviando || !dados.nome.trim()}>
+        <button className="principal" disabled={enviando || bloqueado || !dados.nome.trim()}>
           {enviando ? "Criando…" : confirmar}
         </button>
         <button type="button" className="secundario" onClick={aoFechar}>

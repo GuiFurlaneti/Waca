@@ -16,7 +16,11 @@ internal sealed class VaquinhaRegistroConfiguracao : IEntityTypeConfiguration<Va
 {
     public void Configure(EntityTypeBuilder<VaquinhaRegistro> builder)
     {
-        builder.ToTable("vaquinhas");
+        builder.ToTable("vaquinhas", t =>
+        {
+            t.HasCheckConstraint("ck_vaquinhas_valor_prospectado", "valor_prospectado IS NULL OR valor_prospectado > 0");
+            t.HasCheckConstraint("ck_vaquinhas_cota_por_participante", "cota_por_participante IS NULL OR cota_por_participante > 0");
+        });
 
         builder.HasKey(v => v.Id).HasName("pk_vaquinhas");
 
@@ -43,5 +47,7 @@ internal sealed class VaquinhaRegistroConfiguracao : IEntityTypeConfiguration<Va
         builder.HasIndex(v => v.OrganizadorId).HasDatabaseName("ix_vaquinhas_organizador_id");
 
         builder.Property(v => v.SomenteCriadorRegistra).HasColumnName("somente_criador_registra").HasDefaultValue(false);
+        builder.Property(v => v.ValorProspectado).HasColumnName("valor_prospectado").HasColumnType("numeric(18,2)");
+        builder.Property(v => v.CotaPorParticipante).HasColumnName("cota_por_participante").HasColumnType("numeric(18,2)");
     }
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { cancelarLink, conferirEmail, convidarParaRats, gerarLink, obterLink, type LinkDeConvite, type TipoDeGrupo } from "../api";
+import { cancelarLink, conferirEmail, convidarParaRats, gerarLink, obterCabecalho, obterLink, type LinkDeConvite, type TipoDeGrupo } from "../api";
 import { mensagemDe } from "../mensagens";
 import { Convites } from "./Convites";
 import { dataCurta, decimal, moeda } from "./Formato";
@@ -30,6 +30,7 @@ function ConteudoDoConvite({ tipo, id, nome }: { tipo: TipoDeGrupo; id: string; 
   const [cota, setCota] = useState("");
   const [email, setEmail] = useState("");
   const [individual, setIndividual] = useState("");
+  const [cotaPadrao, setCotaPadrao] = useState("");
   const [copiado, setCopiado] = useState(false);
   const [mensagem, setMensagem] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -39,6 +40,16 @@ function ConteudoDoConvite({ tipo, id, nome }: { tipo: TipoDeGrupo; id: string; 
     obterLink(tipo, id)
       .then(setLink)
       .catch((f) => setErro(mensagemDe(f)));
+    // Sugere a cota definida na Waquinha; se não vier, a pessoa digita como antes.
+    if (tipo === "waquinha") {
+      obterCabecalho(tipo, id)
+        .then((c) => {
+          const sugerida = c.cotaPorParticipante?.replace(".", ",") ?? "";
+          setCotaPadrao(sugerida);
+          setCota((atual) => atual || sugerida);
+        })
+        .catch(() => {});
+    }
   }, [tipo, id]);
 
   async function executar(acao: () => Promise<void>) {
@@ -151,7 +162,7 @@ function ConteudoDoConvite({ tipo, id, nome }: { tipo: TipoDeGrupo; id: string; 
       <details className="convite-individual">
         <summary>Convite individual para uma pessoa</summary>
         {tipo === "waquinha" ? (
-          <Convites vaquinhaId={id} />
+          <Convites key={cotaPadrao} vaquinhaId={id} cotaPadrao={cotaPadrao} />
         ) : (
           <form
             noValidate

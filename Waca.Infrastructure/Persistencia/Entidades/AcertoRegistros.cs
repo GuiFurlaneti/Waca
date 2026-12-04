@@ -16,6 +16,9 @@ internal sealed class AcertoRegistro
     public DateTimeOffset AtualizadoEm { get; set; }
     public DateTimeOffset? BaixadoEm { get; set; }
     public DateTimeOffset? ExcluidoEm { get; set; }
+    public Guid? ParcelamentoId { get; set; }
+    public int? Parcela { get; set; }
+    public int? Parcelas { get; set; }
 }
 
 /// <summary>Um campo alterado, ou a baixa e a exclusão. Só recebe inserções.</summary>

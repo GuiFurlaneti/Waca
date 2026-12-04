@@ -147,7 +147,9 @@ public static class EndpointsDeWaquinhas
         }
         catch (Exception falha) when (falha is not OperationCanceledException)
         {
-            logs.CreateLogger(typeof(EndpointsDeWaquinhas)).LogError("Falha ao processar Waquinhas ({TipoDaFalha}).", falha.GetType().Name);
+            var causa = falha.GetBaseException();
+            logs.CreateLogger(typeof(EndpointsDeWaquinhas)).LogError("Falha ao processar Waquinhas ({TipoDaFalha}; causa {TipoDaCausa}; banco {EstadoDoBanco}).",
+                falha.GetType().Name, causa.GetType().Name, (causa as System.Data.Common.DbException)?.SqlState ?? "-");
             return Results.Json(new { erro = "falha_interna" }, statusCode: StatusCodes.Status500InternalServerError);
         }
     }

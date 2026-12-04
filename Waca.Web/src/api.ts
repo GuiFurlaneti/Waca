@@ -49,13 +49,32 @@ async function lerErro(resposta: Response): Promise<ErroDaApi> {
   return new ErroDaApi(resposta.status, codigo, campo);
 }
 
-async function enviar(caminho: string, corpo: unknown, cabecalhos: Record<string, string> = {}): Promise<Response> {
+/**
+ * Repete envios que podem ser feitos duas vezes sem efeito duplicado quando a falha é passageira: rede, demora ou erro
+ * do servidor (por exemplo, o primeiro acesso depois de um tempo parado). Recusas da API não são repetidas.
+ */
+async function repetirSeFalhar<T>(acao: () => Promise<T>): Promise<T> {
+  for (let tentativa = 1; ; tentativa++) {
+    try {
+      return await acao();
+    } catch (falha) {
+      if (tentativa === 3 || (falha instanceof ErroDaApi && falha.status < 500)) throw falha;
+      await new Promise((r) => setTimeout(r, tentativa * 1500));
+    }
+  }
+}
+
+/** Limite de espera dos envios de imagem. */
+const ESPERA_DA_IMAGEM = 60_000;
+
+async function enviar(caminho: string, corpo: unknown, cabecalhos: Record<string, string> = {}, esperaMaxima?: number): Promise<Response> {
   const postar = (token: string) =>
     fetch(`${BASE}${caminho}`, {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json", "X-XSRF-TOKEN": token, ...cabecalhos },
       body: JSON.stringify(corpo),
+      signal: esperaMaxima ? AbortSignal.timeout(esperaMaxima) : undefined,
     });
   let resposta = await postar(await garantirCsrf());
   if (!resposta.ok) {
@@ -101,8 +120,13 @@ export async function listarVaquinhas(): Promise<Vaquinha[]> {
 }
 
 /** `chave` identifica a tentativa: reenviar com a mesma chave não cria outra vaquinha. */
-export async function criarVaquinha(nome: string, somenteCriadorRegistra: boolean, chave: string): Promise<Vaquinha> {
-  const resposta = await enviar("/vaquinhas", { nome, somenteCriadorRegistra }, { "Idempotency-Key": chave });
+export async function criarVaquinha(
+  nome: string,
+  somenteCriadorRegistra: boolean,
+  chave: string,
+  valores: { valorProspectado: string; cotaPorParticipante: string },
+): Promise<Vaquinha> {
+  const resposta = await enviar("/vaquinhas", { nome, somenteCriadorRegistra, ...valores }, { "Idempotency-Key": chave });
   return resposta.json();
 }
 
@@ -417,7 +441,7 @@ export async function definirDescricao(id: string, descricao: string): Promise<v
 }
 
 export async function definirImagem(id: string, conteudo: string): Promise<void> {
-  await enviar(`${grupo(id)}/imagem`, { conteudo, remover: false });
+  await repetirSeFalhar(() => enviar(`${grupo(id)}/imagem`, { conteudo, remover: false }, {}, ESPERA_DA_IMAGEM));
 }
 
 export async function removerImagem(id: string): Promise<void> {
@@ -685,6 +709,11 @@ export interface CabecalhoDoGrupo {
   participantes: number;
   /** Soma das cotas ativas (Waquinha) ou das despesas vigentes (Rats). */
   total: string;
+  /** Meta da Waquinha; não é o arrecadado. */
+  valorProspectado: string | null;
+  /** Cota sugerida em convites novos; só o criador recebe. */
+  cotaPorParticipante: string | null;
+  arrecadado: string | null;
 }
 
 export const obterCabecalho = (tipo: TipoDeGrupo, id: string) => buscar<CabecalhoDoGrupo>(`${doGrupo(tipo, id)}/cabecalho`);
@@ -692,9 +721,11 @@ export const obterCabecalho = (tipo: TipoDeGrupo, id: string) => buscar<Cabecalh
 export async function editarGrupo(
   tipo: TipoDeGrupo,
   id: string,
-  dados: { nome: string; descricao: string; imagem: string | null; removerImagem: boolean },
+  /** Meta e cota ausentes mantêm o valor; texto vazio apaga. */
+  dados: { nome: string; descricao: string; imagem: string | null; removerImagem: boolean; valorProspectado?: string; cotaPorParticipante?: string },
 ): Promise<void> {
-  await enviar(`${doGrupo(tipo, id)}/edicao`, dados);
+  // A edição grava valores finais (não soma nada), então repetir o mesmo pedido é seguro.
+  await repetirSeFalhar(() => enviar(`${doGrupo(tipo, id)}/edicao`, dados, {}, ESPERA_DA_IMAGEM));
 }
 
 export const urlDaImagemDoGrupo = (tipo: TipoDeGrupo, id: string, versao = 0) => `${BASE}${doGrupo(tipo, id)}/imagem?v=${versao}`;
@@ -738,14 +769,20 @@ export interface PedidoDeAcerto {
   categoria: string;
   valor: string;
   chavePix: string;
+  /** Só na criação: acima de 1, `valor` é o total e `data` o primeiro vencimento. */
+  parcelas?: number;
 }
 
-export interface Acerto extends Omit<PedidoDeAcerto, "chavePix"> {
+export interface Acerto extends Omit<PedidoDeAcerto, "chavePix" | "parcelas"> {
   id: string;
   chavePix: string | null;
   criadoEm: string;
   atualizadoEm: string;
   baixadoEm: string | null;
+  parcelamentoId: string | null;
+  parcela: number | null;
+  parcelas: number | null;
+  parcelasBaixadas: number | null;
 }
 
 export interface VisaoDosAcertos extends Pagina<Acerto> {
@@ -766,6 +803,19 @@ export async function editarAcerto(id: string, pedido: PedidoDeAcerto): Promise<
 
 export async function baixarAcerto(id: string): Promise<void> {
   await enviar(`/acertos/${encodeURIComponent(id)}/baixar`, {});
+}
+
+const doParcelamento = (id: string) => `/acertos/parcelamentos/${encodeURIComponent(id)}`;
+
+export const listarParcelas = async (id: string) => (await buscar<{ itens: Acerto[] }>(doParcelamento(id))).itens;
+
+export async function editarParcelamento(id: string, pedido: PedidoDeAcerto): Promise<void> {
+  await enviar(doParcelamento(id), pedido);
+}
+
+/** Remove só as parcelas em aberto. */
+export async function excluirParcelamento(id: string): Promise<void> {
+  await enviar(`${doParcelamento(id)}/excluir`, {});
 }
 
 export async function excluirAcerto(id: string): Promise<void> {

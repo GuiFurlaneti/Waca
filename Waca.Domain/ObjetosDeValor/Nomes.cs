@@ -4,6 +4,18 @@ namespace Waca.Domain.ObjetosDeValor;
 public static class Nomes
 {
     /// <summary>
+    /// Título de Waquinha ou Rats: só a primeira letra vira maiúscula; o restante fica como foi digitado. Uma
+    /// primeira palavra que já tem maiúscula ("iPhone") não é alterada.
+    /// </summary>
+    public static string CapitalizarTitulo(string titulo)
+    {
+        var primeira = titulo.Split(' ')[0];
+        return primeira.Length > 0 && char.IsLetter(primeira[0]) && !primeira.Any(char.IsUpper)
+            ? char.ToUpperInvariant(titulo[0]) + titulo[1..]
+            : titulo;
+    }
+
+    /// <summary>
     /// Põe em maiúscula a primeira letra de cada palavra escrita toda em minúsculas. Palavra que já tem alguma
     /// maiúscula (sigla, "McDonald", "iPhone") fica como foi digitada.
     /// </summary>

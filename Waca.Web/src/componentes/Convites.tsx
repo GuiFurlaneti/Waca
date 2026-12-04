@@ -23,10 +23,10 @@ const normalizarCota = (texto: string) => {
 type Campos = { nome: string; email: string; cota: string };
 const VAZIO: Campos = { nome: "", email: "", cota: "" };
 
-export function Convites({ vaquinhaId }: { vaquinhaId: string }) {
+export function Convites({ vaquinhaId, cotaPadrao = "" }: { vaquinhaId: string; cotaPadrao?: string }) {
   const [itens, setItens] = useState<Convite[] | null>(null);
   const [erroDaLista, setErroDaLista] = useState<string | null>(null);
-  const [campos, setCampos] = useState<Campos>(VAZIO);
+  const [campos, setCampos] = useState<Campos>({ ...VAZIO, cota: cotaPadrao });
   const [erro, setErro] = useState<{ texto: string; campo: string | null } | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [confirmando, setConfirmando] = useState<string | null>(null);
@@ -59,7 +59,7 @@ export function Convites({ vaquinhaId }: { vaquinhaId: string }) {
       });
       setItens((atuais) => [novo, ...(atuais ?? [])]);
       setAviso(novo);
-      setCampos(VAZIO);
+      setCampos({ ...VAZIO, cota: cotaPadrao });
     } catch (falha) {
       setErro({ texto: mensagemDe(falha), campo: falha instanceof ErroDaApi ? falha.campo : null });
     } finally {

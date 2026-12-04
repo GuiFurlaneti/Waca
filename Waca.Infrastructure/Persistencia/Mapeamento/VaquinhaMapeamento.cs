@@ -15,6 +15,8 @@ internal static class VaquinhaMapeamento
         OrganizadorId = vaquinha.OrganizadorId,
         CriadaEm = vaquinha.CriadaEm,
         SomenteCriadorRegistra = vaquinha.SomenteCriadorRegistra,
+        ValorProspectado = vaquinha.ValorProspectado,
+        CotaPorParticipante = vaquinha.CotaPorParticipante,
     };
 
     /// <summary>
@@ -30,7 +32,11 @@ internal static class VaquinhaMapeamento
         Vaquinha vaquinha;
         try
         {
-            vaquinha = new Vaquinha(registro.Id, registro.Nome, registro.OrganizadorId, registro.CriadaEm, registro.SomenteCriadorRegistra);
+            vaquinha = new Vaquinha(registro.Id, registro.Nome, registro.OrganizadorId, registro.CriadaEm, registro.SomenteCriadorRegistra)
+            {
+                ValorProspectado = registro.ValorProspectado,
+                CotaPorParticipante = registro.CotaPorParticipante,
+            };
         }
         catch (ArgumentException excecao)
         {

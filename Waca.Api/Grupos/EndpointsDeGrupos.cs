@@ -48,10 +48,12 @@ public sealed record RespostaDoPerfilDoMembro(Guid PessoaId, string Nome, bool C
     public override string ToString() => nameof(RespostaDoPerfilDoMembro);
 }
 
-public sealed record RespostaDoCabecalho(string Nome, string? Descricao, bool TemImagem, bool SouCriador, int Participantes, string Total);
+public sealed record RespostaDoCabecalho(string Nome, string? Descricao, bool TemImagem, bool SouCriador, int Participantes, string Total,
+    string? ValorProspectado = null, string? CotaPorParticipante = null, string? Arrecadado = null);
 
 /// <summary>Imagem em Base64; ausente mantém a atual, salvo se <see cref="RemoverImagem"/>.</summary>
-public sealed record PedidoDeEdicao(string? Nome, string? Descricao, string? Imagem, bool RemoverImagem)
+public sealed record PedidoDeEdicao(string? Nome, string? Descricao, string? Imagem, bool RemoverImagem,
+    string? ValorProspectado = null, string? CotaPorParticipante = null)
 {
     public override string ToString() => nameof(PedidoDeEdicao);
 }
@@ -166,12 +168,14 @@ public static class EndpointsDeGrupos
         g.MapGet("{tipo}/{id:guid}/cabecalho", (string tipo, Guid id, EdicaoDeGrupoCasosDeUso c, ILoggerFactory logs, CancellationToken ct) => Executar(logs, async () =>
         {
             var (d, souCriador) = await c.CabecalhoAsync(Tipo(tipo), id, ct);
-            return Results.Ok(new RespostaDoCabecalho(d.Nome, d.Descricao, d.TemImagem, souCriador, d.Participantes, D(d.Total)!));
+            return Results.Ok(new RespostaDoCabecalho(d.Nome, d.Descricao, d.TemImagem, souCriador, d.Participantes, D(d.Total)!,
+                D(d.ValorProspectado), souCriador ? D(d.CotaPorParticipante) : null, tipo == TipoDeGrupo.Waquinha ? D(d.Arrecadado) : null));
         }));
 
         g.MapPost("{tipo}/{id:guid}/edicao", (string tipo, Guid id, PedidoDeEdicao? p, EdicaoDeGrupoCasosDeUso c, ILoggerFactory logs, CancellationToken ct) => Executar(logs, async () =>
         {
-            await c.EditarAsync(Tipo(tipo), id, p?.Nome, p?.Descricao, Imagem(p?.Imagem), p?.RemoverImagem == true, ct);
+            await c.EditarAsync(Tipo(tipo), id, p?.Nome, p?.Descricao, Imagem(p?.Imagem), p?.RemoverImagem == true, ct,
+                new PlanoInformado(p?.ValorProspectado, p?.CotaPorParticipante));
             return Results.NoContent();
         }));
 
@@ -258,7 +262,9 @@ public static class EndpointsDeGrupos
         }
         catch (Exception falha) when (falha is not OperationCanceledException)
         {
-            logs.CreateLogger(typeof(EndpointsDeGrupos)).LogError("Falha ao processar grupos ({TipoDaFalha}).", falha.GetType().Name);
+            var causa = falha.GetBaseException();
+            logs.CreateLogger(typeof(EndpointsDeGrupos)).LogError("Falha ao processar grupos ({TipoDaFalha}; causa {TipoDaCausa}; banco {EstadoDoBanco}).",
+                falha.GetType().Name, causa.GetType().Name, (causa as System.Data.Common.DbException)?.SqlState ?? "-");
             return Erro("falha_interna", StatusCodes.Status500InternalServerError);
         }
     }

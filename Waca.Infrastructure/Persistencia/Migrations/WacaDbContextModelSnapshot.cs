@@ -79,6 +79,18 @@ namespace Waca.Infrastructure.Persistencia.Migrations
                         .HasColumnType("character varying(80)")
                         .HasColumnName("nome");
 
+                    b.Property<int?>("Parcela")
+                        .HasColumnType("integer")
+                        .HasColumnName("parcela");
+
+                    b.Property<Guid?>("ParcelamentoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("parcelamento_id");
+
+                    b.Property<int?>("Parcelas")
+                        .HasColumnType("integer")
+                        .HasColumnName("parcelas");
+
                     b.Property<string>("Tipo")
                         .IsRequired()
                         .HasMaxLength(8)
@@ -95,6 +107,9 @@ namespace Waca.Infrastructure.Persistencia.Migrations
                     b.HasIndex("DonoId")
                         .HasDatabaseName("ix_acertos_dono_id");
 
+                    b.HasIndex("ParcelamentoId")
+                        .HasDatabaseName("ix_acertos_parcelamento_id");
+
                     b.HasIndex("DonoId", "ChaveDeCriacao")
                         .IsUnique()
                         .HasDatabaseName("ux_acertos_chave_de_criacao")
@@ -102,6 +117,8 @@ namespace Waca.Infrastructure.Persistencia.Migrations
 
                     b.ToTable("acertos", null, t =>
                         {
+                            t.HasCheckConstraint("ck_acertos_parcela", "(parcelamento_id IS NULL AND parcela IS NULL AND parcelas IS NULL) OR (parcelamento_id IS NOT NULL AND parcela >= 1 AND parcelas >= parcela)");
+
                             t.HasCheckConstraint("ck_acertos_tipo", "tipo IN ('receber', 'pagar')");
 
                             t.HasCheckConstraint("ck_acertos_valor", "valor > 0");
@@ -1120,6 +1137,10 @@ namespace Waca.Infrastructure.Persistencia.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<decimal?>("CotaPorParticipante")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("cota_por_participante");
+
                     b.Property<DateTimeOffset>("CriadaEm")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("criada_em");
@@ -1139,13 +1160,22 @@ namespace Waca.Infrastructure.Persistencia.Migrations
                         .HasDefaultValue(false)
                         .HasColumnName("somente_criador_registra");
 
+                    b.Property<decimal?>("ValorProspectado")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("valor_prospectado");
+
                     b.HasKey("Id")
                         .HasName("pk_vaquinhas");
 
                     b.HasIndex("OrganizadorId")
                         .HasDatabaseName("ix_vaquinhas_organizador_id");
 
-                    b.ToTable("vaquinhas", (string)null);
+                    b.ToTable("vaquinhas", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_vaquinhas_cota_por_participante", "cota_por_participante IS NULL OR cota_por_participante > 0");
+
+                            t.HasCheckConstraint("ck_vaquinhas_valor_prospectado", "valor_prospectado IS NULL OR valor_prospectado > 0");
+                        });
                 });
 #pragma warning restore 612, 618
         }

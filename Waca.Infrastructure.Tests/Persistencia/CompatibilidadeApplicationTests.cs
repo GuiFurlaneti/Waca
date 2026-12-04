@@ -44,7 +44,7 @@ public class CompatibilidadeApplicationTests(ServidorPostgres servidor)
             deB = await new ListarMinhasVaquinhas(new AtorFixo(OrganizadorB), new RepositorioVaquinhas(contexto)).ExecutarAsync(Ct);
         }
 
-        Assert.Equal(new VaquinhaResumo(IdGerado, "Viagem Da Galera", Agora), criada);
+        Assert.Equal(new VaquinhaResumo(IdGerado, "Viagem da galera", Agora), criada);
         Assert.Equal([criada], deA);
         Assert.Empty(deB);
     }

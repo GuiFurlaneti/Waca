@@ -5,8 +5,8 @@ namespace Waca.Domain.Vaquinhas;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Guarda apenas identidade, nome, organizador e instante de criação, todos imutáveis.
-/// Não guarda meta, totais, arrecadado, saldo, despesas nem participantes: o total combinado e o
+/// Guarda identidade, nome, organizador, instante de criação e o planejamento opcional (meta e cota sugerida).
+/// Não guarda totais, arrecadado, saldo, despesas nem participantes: o total combinado e o
 /// arrecadado serão calculados a partir das participações e dos pagamentos, fora deste agregado.
 /// </para>
 /// <para>
@@ -67,6 +67,12 @@ public sealed class Vaquinha
 
     /// <summary>Definido na criação: se verdadeiro, só o organizador lança pagamentos; senão, cada participante lança os seus.</summary>
     public bool SomenteCriadorRegistra { get; }
+
+    /// <summary>Valor que se pretende arrecadar. Planejamento: não é o arrecadado nem a soma das cotas.</summary>
+    public decimal? ValorProspectado { get; init; }
+
+    /// <summary>Cota sugerida em convites novos. Cada participação guarda a própria cota.</summary>
+    public decimal? CotaPorParticipante { get; init; }
 
     private static void ExigirId(Guid id, string parametro)
     {

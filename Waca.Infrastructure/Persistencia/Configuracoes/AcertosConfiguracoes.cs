@@ -16,6 +16,8 @@ internal static class AcertosConfiguracoes
             {
                 t.HasCheckConstraint("ck_acertos_valor", "valor > 0");
                 t.HasCheckConstraint("ck_acertos_tipo", "tipo IN ('receber', 'pagar')");
+                t.HasCheckConstraint("ck_acertos_parcela",
+                    "(parcelamento_id IS NULL AND parcela IS NULL AND parcelas IS NULL) OR (parcelamento_id IS NOT NULL AND parcela >= 1 AND parcelas >= parcela)");
             });
             b.HasKey(a => a.Id).HasName("pk_acertos");
             b.Property(a => a.Id).HasColumnName("id").ValueGeneratedNever();
@@ -32,6 +34,10 @@ internal static class AcertosConfiguracoes
             b.Property(a => a.AtualizadoEm).HasColumnName("atualizado_em").HasColumnType(Instante);
             b.Property(a => a.BaixadoEm).HasColumnName("baixado_em").HasColumnType(Instante);
             b.Property(a => a.ExcluidoEm).HasColumnName("excluido_em").HasColumnType(Instante);
+            b.Property(a => a.ParcelamentoId).HasColumnName("parcelamento_id");
+            b.Property(a => a.Parcela).HasColumnName("parcela");
+            b.Property(a => a.Parcelas).HasColumnName("parcelas");
+            b.HasIndex(a => a.ParcelamentoId).HasDatabaseName("ix_acertos_parcelamento_id");
             b.HasIndex(a => a.DonoId).HasDatabaseName("ix_acertos_dono_id");
             b.HasIndex(a => new { a.DonoId, a.ChaveDeCriacao }).HasDatabaseName("ux_acertos_chave_de_criacao").IsUnique().HasFilter("chave_de_criacao IS NOT NULL");
         });

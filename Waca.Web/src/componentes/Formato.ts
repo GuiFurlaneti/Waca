@@ -20,7 +20,26 @@ export const decimal = (texto: string) => {
   return limpo.includes(",") ? limpo.replace(/\./g, "").replace(",", ".") : limpo;
 };
 
-/** Primeira letra maiúscula em palavras todas minúsculas; siglas e grafias próprias ficam como estão. */
+/**
+ * Valor digitado em reais ("1.200,50", "1200,5" ou "1200.50") como decimal com ponto. Vazio devolve ""; formato
+ * ambíguo, negativo ou zero devolve null.
+ */
+export const valorEmReais = (texto: string): string | null => {
+  const limpo = texto.replace(/R\$|\s/g, "");
+  if (!limpo) return "";
+  const brasileiro = /^(\d{1,3}(\.\d{3})+|\d+)(,\d{1,2})?$/.test(limpo);
+  if (!brasileiro && !/^\d+\.\d{1,2}$/.test(limpo)) return null;
+  const valor = brasileiro ? limpo.replace(/\./g, "").replace(",", ".") : limpo;
+  return Number(valor) > 0 ? valor : null;
+};
+
+/** Título de Waquinha ou Rats: só a primeira letra vira maiúscula; o restante fica como foi digitado. */
+export const titulo = (nome: string) => {
+  const primeira = nome.split(" ")[0] ?? "";
+  return /^\p{L}/u.test(primeira) && primeira === primeira.toLowerCase() ? nome.charAt(0).toUpperCase() + nome.slice(1) : nome;
+};
+
+/** Nomes de pessoas: primeira letra maiúscula em palavras todas minúsculas; siglas e grafias próprias ficam como estão. */
 export const nomeProprio = (nome: string) =>
   nome
     .split(" ")

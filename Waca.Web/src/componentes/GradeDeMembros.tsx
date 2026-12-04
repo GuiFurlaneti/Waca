@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { obterPerfilDoMembro, urlDaFotoDoMembro, urlDaFotoNoRats, type PerfilDoMembro, type TipoDeGrupo } from "../api";
 import { mensagemDe } from "../mensagens";
-import { nomeProprio } from "./Formato";
+import { nomeProprio, titulo } from "./Formato";
 import { Icone, IconeDoTipo } from "./Icone";
 import { Modal } from "./Modal";
 import { BotaoDeSaida } from "./Pendencias";
@@ -141,7 +141,7 @@ function Resumo({
               {perfil.gruposEmComum.map((g) => (
                 <li key={g.id}>
                   <a href={g.tipo === "rats" ? `#/rats/${g.id}` : g.souCriador ? `#/vaquinhas/${g.id}` : `#/participo/${g.id}`} onClick={g.id === grupoId ? aoFechar : undefined}>
-                    <IconeDoTipo tipo={g.tipo} /> <span>{nomeProprio(g.nome)}</span>
+                    <IconeDoTipo tipo={g.tipo} /> <span>{titulo(g.nome)}</span>
                   </a>
                 </li>
               ))}

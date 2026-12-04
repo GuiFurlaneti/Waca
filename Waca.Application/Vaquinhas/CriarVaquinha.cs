@@ -58,10 +58,14 @@ public sealed class CriarVaquinha
         {
             vaquinha = new Vaquinha(
                 _geradorDeIdentificadores.NovoId(),
-                comando.Nome is null ? null! : Nomes.Capitalizar(comando.Nome.Trim()),
+                comando.Nome is null ? null! : Nomes.CapitalizarTitulo(comando.Nome.Trim()),
                 organizadorId,
                 _relogio.GetUtcNow(),
-                comando.SomenteCriadorRegistra);
+                comando.SomenteCriadorRegistra)
+            {
+                ValorProspectado = comando.ValorProspectado,
+                CotaPorParticipante = comando.CotaPorParticipante,
+            };
         }
         catch (ArgumentException excecao) when (excecao.ParamName == "nome")
         {
@@ -92,7 +96,8 @@ public sealed class CriarVaquinha
         }
 
         // Repetição da mesma chave: devolve a vaquinha original, desde que o pedido (o nome) seja o mesmo.
-        if (gravada.Id != vaquinha.Id && (gravada.Nome != vaquinha.Nome || gravada.SomenteCriadorRegistra != vaquinha.SomenteCriadorRegistra))
+        if (gravada.Id != vaquinha.Id && (gravada.Nome != vaquinha.Nome || gravada.SomenteCriadorRegistra != vaquinha.SomenteCriadorRegistra
+            || gravada.ValorProspectado != vaquinha.ValorProspectado || gravada.CotaPorParticipante != vaquinha.CotaPorParticipante))
         {
             throw new ChaveDeIdempotenciaReutilizadaException();
         }

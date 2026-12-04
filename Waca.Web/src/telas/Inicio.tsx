@@ -4,7 +4,7 @@ import { obterPainel, obterPerfil, urlDaFoto, type GrupoNoPainel, type Painel, t
 import { Cabecalho } from "../componentes/Cabecalho";
 import { categoria, IconeDaCategoria } from "../componentes/Categorias";
 import { ConvitesRecebidos } from "../componentes/ConvitesRecebidos";
-import { dia, moeda, registro, nomeProprio } from "../componentes/Formato";
+import { dia, moeda, registro, nomeProprio, titulo } from "../componentes/Formato";
 import { EvolucaoDoSaldo } from "../componentes/Graficos";
 import { ConvitesDeRats, SaldoDoRats } from "../componentes/ListaDeRats";
 import { SeletorDeGrupo } from "../componentes/SeletorDeGrupo";
@@ -194,7 +194,7 @@ export function Inicio({ email }: { email: string }) {
                         <IconeDoTipo tipo={g.tipo} />
                       </span>
                       <div>
-                        <strong>{nomeProprio(g.nome)}</strong>
+                        <strong>{titulo(g.nome)}</strong>
                         <SaldoDoRats saldo={g.saldo} />
                       </div>
                       <Icone nome="chevron-right" />

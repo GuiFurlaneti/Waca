@@ -26,8 +26,9 @@ public sealed class RepositorioDeEdicao(WacaDbContext contexto) : IRepositorioDe
             return new CabecalhoDoGrupo(r.Nome, r.Descricao, temImagem, membros, despesas);
         }
 
-        var nome = await contexto.Vaquinhas.Where(v => v.Id == grupoId).Select(v => v.Nome).SingleOrDefaultAsync(ct);
-        if (nome is null)
+        var vaquinha = await contexto.Vaquinhas.AsNoTracking().Where(v => v.Id == grupoId)
+            .Select(v => new { v.Nome, v.ValorProspectado, v.CotaPorParticipante }).SingleOrDefaultAsync(ct);
+        if (vaquinha is null)
         {
             return null;
         }
@@ -37,11 +38,17 @@ public sealed class RepositorioDeEdicao(WacaDbContext contexto) : IRepositorioDe
         var ativos = await contexto.Participacoes.CountAsync(p => p.VaquinhaId == grupoId && p.SaiuEm == null, ct);
         var combinado = (await contexto.Database.SqlQueryRaw<decimal>(
             $"SELECT {RepositorioGrupos.CombinadoDaWaquinha} AS \"Value\" FROM vaquinhas g WHERE g.id = {{0}}", grupoId).ToListAsync(ct))[0];
-        return new CabecalhoDoGrupo(nome, detalhes?.Descricao, detalhes?.TemImagem ?? false, ativos, combinado);
+        var arrecadado = (await contexto.Database.SqlQueryRaw<decimal>(
+            """
+            SELECT coalesce(sum(x.valor), 0) AS "Value" FROM pagamentos x JOIN participacoes p ON p.id = x.participacao_id
+            WHERE p.vaquinha_id = {0} AND x.status = 'Confirmado' AND x.excluido_em IS NULL
+            """, grupoId).ToListAsync(ct))[0];
+        return new CabecalhoDoGrupo(vaquinha.Nome, detalhes?.Descricao, detalhes?.TemImagem ?? false, ativos, combinado,
+            vaquinha.ValorProspectado, vaquinha.CotaPorParticipante, arrecadado);
     }
 
     public async Task SalvarAsync(string tipo, Guid grupoId, string nome, string? descricao, MudancaDeImagem? imagem, Guid autorId,
-        EdicaoRegistrada registro, CancellationToken ct)
+        EdicaoRegistrada registro, CancellationToken ct, decimal? valorProspectado = null, decimal? cotaPorParticipante = null)
     {
         await using var transacao = await contexto.Database.BeginTransactionAsync(ct);
         try
@@ -67,7 +74,9 @@ public sealed class RepositorioDeEdicao(WacaDbContext contexto) : IRepositorioDe
             }
             else
             {
-                await contexto.Vaquinhas.Where(v => v.Id == grupoId).ExecuteUpdateAsync(s => s.SetProperty(v => v.Nome, nome), ct);
+                await contexto.Vaquinhas.Where(v => v.Id == grupoId).ExecuteUpdateAsync(s => s.SetProperty(v => v.Nome, nome)
+                    .SetProperty(v => v.ValorProspectado, valorProspectado)
+                    .SetProperty(v => v.CotaPorParticipante, cotaPorParticipante), ct);
                 var d = await contexto.Detalhes.SingleOrDefaultAsync(x => x.VaquinhaId == grupoId, ct);
                 if (d is null)
                 {

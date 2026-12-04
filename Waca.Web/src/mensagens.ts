@@ -14,8 +14,16 @@ export function mensagemDoCampoDoConvite(campo: string | null): string {
   }
 }
 
+/** Falha com texto já pronto para a pessoa (por exemplo, uma criação concluída só em parte). */
+export class AvisoAoUsuario extends Error {}
+
 /** Traduz o erro da API em texto para a pessoa, sem expor detalhes internos. */
 export function mensagemDe(erro: unknown): string {
+  if (erro instanceof AvisoAoUsuario) return erro.message;
+  // fetch sem resposta (rede) ou espera esgotada.
+  if (erro instanceof TypeError || (erro instanceof DOMException && erro.name === "TimeoutError")) {
+    return "Sem resposta do servidor. Confira a internet e tente de novo.";
+  }
   if (erro instanceof ErroDaApi) {
     switch (erro.codigo) {
       case "senha_atual_incorreta":
@@ -91,6 +99,7 @@ export function mensagemDe(erro: unknown): string {
             categoria: "Escolha uma categoria.",
             valor: "Informe um valor maior que zero, com centavos exatos.",
             chavepix: "A chave PIX pode ter até 140 caracteres.",
+            parcelas: "Informe de 1 a 120 parcelas.",
           }[erro.campo ?? ""] ?? "Confira os dados informados."
         );
       case "acerto_baixado":
@@ -102,7 +111,11 @@ export function mensagemDe(erro: unknown): string {
       case "usuario_nao_cadastrado":
         return "O convite só pode ser enviado para usuários existentes. Esta pessoa ainda não tem conta no Waca.";
       case "waquinha_invalida":
-        return erro.campo === "imagem" ? "A imagem deve ser PNG, JPEG ou WebP, com até 1 MB." : "A descrição pode ter até 500 caracteres.";
+        return {
+          imagem: "A imagem deve ser PNG, JPEG ou WebP válida.",
+          valorprospectado: "O valor prospectado deve ser maior que zero, com centavos exatos.",
+          cotaporparticipante: "A cota deve ser maior que zero, com centavos exatos e de até R$ 10.000,00.",
+        }[erro.campo ?? ""] ?? "A descrição pode ter até 500 caracteres.";
       case "chave_pix_repetida":
         return "Você já cadastrou esta chave.";
       case "chave_pix_limite":
@@ -142,6 +155,11 @@ export function mensagemDe(erro: unknown): string {
       case "grupo_invalido":
         return (
           {
+            imagem: "A imagem deve ser PNG, JPEG ou WebP válida.",
+            nome: "Informe um nome de até 80 caracteres.",
+            descricao: "A descrição pode ter até 500 caracteres.",
+            valorprospectado: "O valor prospectado deve ser maior que zero, com centavos exatos.",
+            cotaporparticipante: "A cota deve ser maior que zero, com centavos exatos e de até R$ 10.000,00.",
             cota: "Informe a cota de quem entrar pelo link, maior que zero e com centavos exatos.",
             email: "Informe um e-mail válido.",
             observacao: "A observação pode ter até 500 caracteres.",

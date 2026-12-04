@@ -7,7 +7,8 @@ using Waca.Infrastructure.Persistencia.Repositorios;
 namespace Waca.Api.Vaquinhas;
 
 /// <summary>Pedido de criação. O organizador é sempre o ator autenticado: nada além do nome é aceito.</summary>
-public sealed record PedidoDeCriacaoDeVaquinha(string? Nome, bool SomenteCriadorRegistra = false);
+public sealed record PedidoDeCriacaoDeVaquinha(string? Nome, bool SomenteCriadorRegistra = false,
+    string? ValorProspectado = null, string? CotaPorParticipante = null);
 
 /// <summary>Vaquinha devolvida ao seu organizador. Sem dados financeiros nem de terceiros (DEC-018).</summary>
 public sealed record RespostaDeVaquinha(Guid Id, string Nome, DateTimeOffset CriadaEm);
@@ -92,9 +93,20 @@ public static partial class EndpointsDeVaquinhas
             chave = valor;
         }
 
+        decimal? meta, cota;
         try
         {
-            var criada = await criar.ExecutarAsync(new CriarVaquinhaComando(nome, chave, pedido!.SomenteCriadorRegistra), cancellationToken);
+            meta = ValoresPlanejados.Ler(pedido!.ValorProspectado, ValoresPlanejados.MetaMaxima, "valorprospectado");
+            cota = ValoresPlanejados.Ler(pedido.CotaPorParticipante, ValoresPlanejados.CotaMaxima, "cotaporparticipante");
+        }
+        catch (EntradaInvalidaException e)
+        {
+            return Results.BadRequest(new { erro = "waquinha_invalida", campo = e.Campo });
+        }
+
+        try
+        {
+            var criada = await criar.ExecutarAsync(new CriarVaquinhaComando(nome, chave, pedido.SomenteCriadorRegistra, meta, cota), cancellationToken);
             return Results.Json(Converter(criada), statusCode: StatusCodes.Status201Created);
         }
         catch (Exception falha) when (falha is not OperationCanceledException)

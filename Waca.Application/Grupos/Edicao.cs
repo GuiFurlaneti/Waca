@@ -1,8 +1,10 @@
+using System.Globalization;
 using Waca.Application.Comum;
 using Waca.Application.Convites;
 using Waca.Application.Pagamentos;
 using Waca.Application.Perfis;
 using Waca.Application.Rats;
+using Waca.Application.Vaquinhas;
 using Waca.Domain.ObjetosDeValor;
 
 namespace Waca.Application.Grupos;
@@ -11,7 +13,11 @@ namespace Waca.Application.Grupos;
 /// Dados do topo da tela do grupo. <see cref="Total"/> é o total combinado na Waquinha (cotas ativas, o que quem saiu
 /// já pagou e pendências em aberto, como na lista de grupos) e a soma das despesas vigentes no Rats.
 /// </summary>
-public sealed record CabecalhoDoGrupo(string Nome, string? Descricao, bool TemImagem, int Participantes, decimal Total);
+public sealed record CabecalhoDoGrupo(string Nome, string? Descricao, bool TemImagem, int Participantes, decimal Total,
+    decimal? ValorProspectado = null, decimal? CotaPorParticipante = null, decimal Arrecadado = 0m);
+
+/// <summary>Meta e cota enviadas na edição: nulo mantém o valor, texto vazio apaga.</summary>
+public sealed record PlanoInformado(string? ValorProspectado, string? CotaPorParticipante);
 
 public sealed record EdicaoRegistrada(Guid Id, string AutorNome, DateTimeOffset Em, string Detalhe);
 
@@ -23,7 +29,8 @@ public interface IRepositorioDeEdicao
     Task<CabecalhoDoGrupo?> ObterAsync(string tipo, Guid grupoId, CancellationToken ct);
 
     /// <summary>Em uma transação: grava os dados do grupo e o registro de auditoria.</summary>
-    Task SalvarAsync(string tipo, Guid grupoId, string nome, string? descricao, MudancaDeImagem? imagem, Guid autorId, EdicaoRegistrada registro, CancellationToken ct);
+    Task SalvarAsync(string tipo, Guid grupoId, string nome, string? descricao, MudancaDeImagem? imagem, Guid autorId, EdicaoRegistrada registro, CancellationToken ct,
+        decimal? valorProspectado = null, decimal? cotaPorParticipante = null);
 
     Task AnotarAsync(string tipo, Guid grupoId, Guid autorId, EdicaoRegistrada registro, CancellationToken ct);
 
@@ -71,7 +78,7 @@ public sealed class EdicaoDeGrupoCasosDeUso(
         await repositorio.ExcluirAsync(tipo, grupoId, atual.Nome, p.Eu, await RegistroAsync(p.Eu, "Grupo excluído", ct), ct);
     }
 
-    public async Task EditarAsync(string tipo, Guid grupoId, string? nome, string? descricao, byte[]? imagem, bool removerImagem, CancellationToken ct)
+    public async Task EditarAsync(string tipo, Guid grupoId, string? nome, string? descricao, byte[]? imagem, bool removerImagem, CancellationToken ct, PlanoInformado? plano = null)
     {
         var p = await grupos.ExigirMembroAsync(tipo, grupoId, ct);
         if (p.Eu != p.Criador)
@@ -87,7 +94,7 @@ public sealed class EdicaoDeGrupoCasosDeUso(
         }
 
         // Só normaliza o que mudou: um nome antigo não é alterado por tabela ao editar outra coisa.
-        novoNome = novoNome == atual.Nome ? atual.Nome : Nomes.Capitalizar(novoNome);
+        novoNome = novoNome == atual.Nome ? atual.Nome : Nomes.CapitalizarTitulo(novoNome);
         var novaDescricao = descricao?.Trim();
         if (novaDescricao is { Length: > 500 })
         {
@@ -123,12 +130,38 @@ public sealed class EdicaoDeGrupoCasosDeUso(
             mudancas.Add(mudanca.Nova is null ? "Imagem removida" : atual.TemImagem ? "Imagem substituída" : "Imagem adicionada");
         }
 
+        // Só a Waquinha tem planejamento. Alterá-lo não mexe em participações nem em pagamentos.
+        var meta = atual.ValorProspectado;
+        var cota = atual.CotaPorParticipante;
+        if (tipo == TipoDeGrupo.Waquinha && plano is not null)
+        {
+            if (plano.ValorProspectado is not null)
+            {
+                meta = ValoresPlanejados.Ler(plano.ValorProspectado, ValoresPlanejados.MetaMaxima, "ValorProspectado");
+            }
+
+            if (plano.CotaPorParticipante is not null)
+            {
+                cota = ValoresPlanejados.Ler(plano.CotaPorParticipante, ValoresPlanejados.CotaMaxima, "CotaPorParticipante");
+            }
+        }
+
+        if (meta != atual.ValorProspectado)
+        {
+            mudancas.Add($"Valor prospectado: {Reais(atual.ValorProspectado)} → {Reais(meta)}");
+        }
+
+        if (cota != atual.CotaPorParticipante)
+        {
+            mudancas.Add($"Cota por participante: {Reais(atual.CotaPorParticipante)} → {Reais(cota)}");
+        }
+
         if (mudancas.Count == 0)
         {
             return;
         }
 
-        await repositorio.SalvarAsync(tipo, grupoId, novoNome, novaDescricao, mudanca, p.Eu, await RegistroAsync(p.Eu, string.Join("; ", mudancas), ct), ct);
+        await repositorio.SalvarAsync(tipo, grupoId, novoNome, novaDescricao, mudanca, p.Eu, await RegistroAsync(p.Eu, string.Join("; ", mudancas), ct), ct, meta, cota);
     }
 
     /// <summary>Auditoria de alterações feitas por outros caminhos, já autorizados por quem chama.</summary>
@@ -155,6 +188,8 @@ public sealed class EdicaoDeGrupoCasosDeUso(
         var nome = (await perfis.ObterAsync(autorId, ct)).Nome ?? ContaSemEmail.Apelido(atorAtual.ExigirEmail());
         return new EdicaoRegistrada(gerador.NovoId(), nome.Length > 80 ? nome[..80] : nome, relogio.GetUtcNow(), detalhe.Length > 500 ? detalhe[..500] : detalhe);
     }
+
+    private static string Reais(decimal? valor) => valor is { } v ? v.ToString("C2", CultureInfo.GetCultureInfo("pt-BR")) : "sem valor";
 
     private static EntradaInvalidaException Invalida(string campo, string mensagem) => new(campo, mensagem, new FormatException());
 }

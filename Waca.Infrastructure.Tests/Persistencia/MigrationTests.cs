@@ -97,10 +97,11 @@ public class MigrationTests(ServidorPostgres servidor)
                 ("organizador_id", "uuid", "NO"),
                 ("criada_em", "timestamp with time zone", "NO"),
                 ("somente_criador_registra", "boolean", "NO"),
+                ("cota_por_participante", "numeric", "YES"),
+                ("valor_prospectado", "numeric", "YES"),
             ],
             colunas.Select(c => ((string)c[0]!, (string)c[1]!, (string)c[2]!)));
-        Assert.All(colunas.SkipLast(1), c => Assert.Null(c[3]));
-        Assert.Equal("false", colunas[^1][3]);
+        Assert.All(colunas, c => Assert.Equal((string)c[0]! == "somente_criador_registra" ? "false" : null, c[3] as string));
         Assert.All(colunas, c => Assert.Null(c[4]));
     }
 
@@ -119,7 +120,8 @@ public class MigrationTests(ServidorPostgres servidor)
         var indices = await banco.ConsultarAsync(
             "SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'vaquinhas' ORDER BY indexname");
 
-        var restricao = Assert.Single(restricoes);
+        Assert.Equal(["ck_vaquinhas_cota_por_participante", "ck_vaquinhas_valor_prospectado", "pk_vaquinhas"], restricoes.Select(r => (string)r[0]!));
+        var restricao = restricoes[^1];
         Assert.Equal("pk_vaquinhas", restricao[0]);
         Assert.Equal('p', restricao[1]);
         Assert.Equal("PRIMARY KEY (id)", restricao[2]);

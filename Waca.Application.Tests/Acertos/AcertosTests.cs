@@ -13,6 +13,23 @@ internal sealed class RepositorioDeAcertosFalso : IRepositorioDeAcertos
 
     public TotaisDeAcertos Totais { get; set; } = new(0m, 0m);
 
+    public List<(Guid Id, ConteudoDoAcerto Conteudo)> Parcelas { get; } = [];
+
+    public Task<Guid> CriarParcelasAsync(Guid donoId, Guid parcelamentoId, IReadOnlyList<(Guid Id, ConteudoDoAcerto Conteudo)> parcelas, string? chave,
+        DateTimeOffset agora, CancellationToken cancellationToken)
+    {
+        Parcelas.AddRange(parcelas);
+        return Task.FromResult(parcelas[0].Id);
+    }
+
+    public Task<IReadOnlyList<Acerto>> ListarParcelasAsync(Guid donoId, Guid parcelamentoId, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<Acerto>>([]);
+
+    public Task EditarParcelasAsync(Guid donoId, Guid parcelamentoId, Func<IReadOnlyList<Acerto>, IReadOnlyDictionary<Guid, ConteudoDoAcerto>> planejar,
+        DateTimeOffset agora, CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Task ExcluirParcelasAbertasAsync(Guid donoId, Guid parcelamentoId, DateTimeOffset agora, CancellationToken cancellationToken) => Task.CompletedTask;
+
     public Task<Guid> CriarAsync(Guid donoId, Guid id, ConteudoDoAcerto conteudo, string? chave, DateTimeOffset agora, CancellationToken cancellationToken)
     {
         Criados.Add((donoId, conteudo));
@@ -57,6 +74,33 @@ public class AcertosTests
 
         var (dono, c) = Assert.Single(repositorio.Criados);
         Assert.Equal((Eu, "João McDonald", "Empréstimo do iPhone", "Chave@Exemplo.com", 150m), (dono, c.Nome, c.Descricao, c.ChavePix, c.Valor));
+    }
+
+    [Fact]
+    public async Task Parcelas_somam_o_total_e_mantem_o_dia_quando_o_mes_permite()
+    {
+        var repositorio = new RepositorioDeAcertosFalso();
+        var dados = Dados(valor: "100.00") with { Data = new DateOnly(2027, 1, 31), Parcelas = 3 };
+
+        await Casos(repositorio).CriarAsync(dados, null, TestContext.Current.CancellationToken);
+
+        Assert.Equal([33.34m, 33.33m, 33.33m], repositorio.Parcelas.Select(p => p.Conteudo.Valor));
+        Assert.Equal([new DateOnly(2027, 1, 31), new DateOnly(2027, 2, 28), new DateOnly(2027, 3, 31)], repositorio.Parcelas.Select(p => p.Conteudo.Data));
+    }
+
+    [Theory]
+    [InlineData(0, "10.00", "Parcelas")]
+    [InlineData(121, "10.00", "Parcelas")]
+    [InlineData(3, "0.02", "Valor")]
+    public async Task Recusa_parcelamento_invalido(int quantidade, string valor, string campo)
+    {
+        var repositorio = new RepositorioDeAcertosFalso();
+
+        var erro = await Assert.ThrowsAsync<EntradaInvalidaException>(() =>
+            Casos(repositorio).CriarAsync(Dados(valor: valor) with { Parcelas = quantidade }, null, TestContext.Current.CancellationToken));
+
+        Assert.Equal(campo, erro.Campo);
+        Assert.Empty(repositorio.Parcelas);
     }
 
     [Theory]

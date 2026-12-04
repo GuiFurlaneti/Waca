@@ -6,14 +6,21 @@ const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julh
 const iso = (a: number, m: number, d: number) => `${a}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 
 /** Seletor de data visual (dia, mês e ano). Datas futuras não podem ser escolhidas. `valor` é "AAAA-MM-DD". */
-export function Calendario({ rotulo, valor, aoMudar }: { rotulo: string; valor: string; aoMudar: (valor: string) => void }) {
+export function Calendario({ rotulo, valor, aoMudar, permiteFuturo = false }: {
+  rotulo: string;
+  valor: string;
+  aoMudar: (valor: string) => void;
+  /** Vencimentos podem estar à frente; pagamentos e despesas, não. */
+  permiteFuturo?: boolean;
+}) {
   const [aberto, setAberto] = useState(false);
   const [mes, setMes] = useState(() => {
     const [a, m] = (valor || hoje()).split("-").map(Number);
     return { ano: a!, mes: m! - 1 };
   });
-  const limite = hoje();
-  const anoAtual = Number(limite.slice(0, 4));
+  const atual = hoje();
+  const limite = permiteFuturo ? "9999-12-31" : atual;
+  const anoAtual = Number(atual.slice(0, 4));
   const vazios = new Date(mes.ano, mes.mes, 1).getDay();
   const dias = new Date(mes.ano, mes.mes + 1, 0).getDate();
   const mover = (passo: number) => {
@@ -37,7 +44,7 @@ export function Calendario({ rotulo, valor, aoMudar }: { rotulo: string; valor: 
               ))}
             </select>
             <select aria-label="Ano" value={mes.ano} onChange={(e) => setMes({ ...mes, ano: Number(e.target.value) })}>
-              {Array.from({ length: 8 }, (_, i) => anoAtual - i).map((a) => (
+              {Array.from({ length: permiteFuturo ? 19 : 8 }, (_, i) => anoAtual + (permiteFuturo ? 11 : 0) - i).map((a) => (
                 <option key={a} value={a}>{a}</option>
               ))}
             </select>
@@ -56,7 +63,7 @@ export function Calendario({ rotulo, valor, aoMudar }: { rotulo: string; valor: 
                 <button
                   key={data}
                   type="button"
-                  className={data === valor ? "escolhido" : data === limite ? "atual" : undefined}
+                  className={data === valor ? "escolhido" : data === atual ? "atual" : undefined}
                   aria-pressed={data === valor}
                   aria-label={dia(data)}
                   disabled={data > limite}

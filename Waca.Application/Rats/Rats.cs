@@ -127,7 +127,7 @@ public sealed class RatsCasosDeUso(
     public async Task<Guid> CriarAsync(string? nome, string? descricao, CancellationToken ct, bool somenteCriadorRegistra = false)
     {
         var pessoa = atorAtual.ExigirPessoaId();
-        var grupo = new GrupoRats(gerador.NovoId(), Nomes.Capitalizar(Texto(nome, 80, "Nome")!), Opcional(descricao, 500, "Descricao"), pessoa, relogio.GetUtcNow(), somenteCriadorRegistra);
+        var grupo = new GrupoRats(gerador.NovoId(), Nomes.CapitalizarTitulo(Texto(nome, 80, "Nome")!), Opcional(descricao, 500, "Descricao"), pessoa, relogio.GetUtcNow(), somenteCriadorRegistra);
         await repositorio.CriarAsync(grupo, ct);
         return grupo.Id;
     }

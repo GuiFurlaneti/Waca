@@ -1,7 +1,9 @@
 import { Icone } from "./Icone";
-import { useEffect, useState } from "react";
-import { criarRats, listarConvitesDeRats, responderConviteDeRats } from "../api";
-import { mensagemDe } from "../mensagens";
+import { useEffect, useRef, useState } from "react";
+import { criarRats, editarGrupo, listarConvitesDeRats, responderConviteDeRats } from "../api";
+import { AvisoAoUsuario, mensagemDe } from "../mensagens";
+import { lerComoBase64 } from "./Arquivo";
+import { EnvioDeImagem } from "./EnvioDeImagem";
 import { ModalDeCriacao } from "./ModalDeCriacao";
 import { moeda } from "./Formato";
 
@@ -62,17 +64,51 @@ export function ConvitesDeRats({ aoMudar }: { aoMudar: () => void }) {
 
 /** Criação de Rats, no mesmo modal usado pela Waquinha. */
 export function NovoRats({ aberto, aoFechar }: { aberto: boolean; aoFechar: () => void }) {
+  const [imagem, setImagem] = useState<File | null>(null);
+  const [recusa, setRecusa] = useState<string | null>(null);
+  /** Rats já criado cuja imagem ainda falta enviar: tentar de novo não cria outro. */
+  const criado = useRef<string | null>(null);
+
+  function recomecar() {
+    criado.current = null;
+    setImagem(null);
+    setRecusa(null);
+  }
+
   return (
     <ModalDeCriacao
       aberto={aberto}
       titulo="Novo Rats"
       exemplo="Ex.: Rolê de sexta"
       confirmar="Criar Rats"
-      aoFechar={aoFechar}
+      aoFechar={() => {
+        if (criado.current) recomecar();
+        aoFechar();
+      }}
       aoCriar={async (d) => {
-        const id = await criarRats(d.nome, d.descricao, d.somenteCriadorRegistra);
+        criado.current ??= await criarRats(d.nome, d.descricao, d.somenteCriadorRegistra);
+        const id = criado.current;
+        if (imagem) {
+          try {
+            await editarGrupo("rats", id, { nome: d.nome, descricao: d.descricao, imagem: await lerComoBase64(imagem), removerImagem: false });
+          } catch (falha) {
+            throw new AvisoAoUsuario(`O Rats foi criado, mas a imagem não foi enviada. ${mensagemDe(falha)} Toque em "Criar Rats" para tentar o envio de novo.`);
+          }
+        }
+        recomecar();
         window.location.hash = `#/rats/${id}`;
       }}
-    />
+    >
+      <span className="rotulo">Imagem (opcional)</span>
+      <EnvioDeImagem
+        rotulo={imagem ? imagem.name : "Escolher imagem"}
+        aoEscolher={(arquivo) => {
+          setRecusa(null);
+          setImagem(arquivo);
+        }}
+        aoRecusar={setRecusa}
+      />
+      {recusa && <p className="erro">{recusa}</p>}
+    </ModalDeCriacao>
   );
 }

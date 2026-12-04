@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { listarGrupos, urlDaImagemDoGrupo,type GrupoNaLista, type Ordenacao, type Pagina } from "../api";
 import { Cabecalho } from "../componentes/Cabecalho";
 import { BotaoDeConvite } from "../componentes/ConviteDoGrupo";
-import { dataCurta, moeda, nomeProprio } from "../componentes/Formato";
+import { dataCurta, moeda, titulo } from "../componentes/Formato";
 import { Icone, IconeAcertos, IconeDoTipo } from "../componentes/Icone";
 import { ConvitesDeRats, NovoRats, SaldoDoRats } from "../componentes/ListaDeRats";
 import { NovaWaquinha } from "../componentes/NovaWaquinha";
@@ -128,7 +128,7 @@ export function Waquinhas() {
                   </span>
                 )}
                 <span className="grupo-corpo">
-                  <strong>{nomeProprio(g.nome)}</strong>
+                  <strong>{titulo(g.nome)}</strong>
                   <span className="apoio">
                     {g.temImagem && <IconeDoTipo tipo={g.tipo} />} {g.tipo === "rats" ? "Rats" : "Waquinha"} · <Icone nome="people" rotulo="Participantes" />{" "}
                     {g.participantes} · {dataCurta(g.atualizadoEm)}

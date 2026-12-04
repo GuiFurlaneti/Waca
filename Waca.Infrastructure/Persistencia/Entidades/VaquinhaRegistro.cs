@@ -18,4 +18,8 @@ internal sealed class VaquinhaRegistro
     public DateTimeOffset CriadaEm { get; set; }
 
     public bool SomenteCriadorRegistra { get; set; }
+
+    public decimal? ValorProspectado { get; set; }
+
+    public decimal? CotaPorParticipante { get; set; }
 }
