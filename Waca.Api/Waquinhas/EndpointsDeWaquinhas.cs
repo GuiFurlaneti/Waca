@@ -34,7 +34,10 @@ public sealed record RespostaDosCartoes(IReadOnlyList<RespostaDeCartao> Itens);
 
 public sealed record RespostaDeChaveDoMembro(string Tipo, string Valor);
 
-public sealed record RespostaDeMembro(Guid PessoaId, string Nome, bool Organizador, bool SouEu, bool TemFoto, IReadOnlyList<RespostaDeChaveDoMembro> ChavesPix);
+public sealed record RespostaDaCotaDoMembro(string Cota, string Pago, string Restante);
+
+public sealed record RespostaDeMembro(Guid PessoaId, string Nome, bool Organizador, bool SouEu, bool TemFoto, IReadOnlyList<RespostaDeChaveDoMembro> ChavesPix,
+    RespostaDaCotaDoMembro? Cota);
 
 public sealed record RespostaDosMembros(IReadOnlyList<RespostaDeMembro> Itens);
 
@@ -93,7 +96,8 @@ public static class EndpointsDeWaquinhas
             [
                 .. (await casos.ListarMembrosAsync(id, ct)).Select(m => new RespostaDeMembro(
                     m.PessoaId, m.Nome, m.Organizador, m.SouEu, m.TemFoto,
-                    [.. m.ChavesPix.Select(c => new RespostaDeChaveDoMembro(c.Tipo.ToString().ToLowerInvariant(), c.Valor))])),
+                    [.. m.ChavesPix.Select(c => new RespostaDeChaveDoMembro(c.Tipo.ToString().ToLowerInvariant(), c.Valor))],
+                    m.Cota is { } q ? new RespostaDaCotaDoMembro(Dinheiro(q.Cota), Dinheiro(q.Pago), Dinheiro(q.Restante)) : null)),
             ]))));
 
         grupo.MapGet("{id:guid}/membros/{membroId:guid}/foto", (Guid id, Guid membroId, HttpContext http, WaquinhasCasosDeUso casos, ILoggerFactory logs, CancellationToken ct) =>

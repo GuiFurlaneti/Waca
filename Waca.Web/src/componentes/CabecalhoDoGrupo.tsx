@@ -18,6 +18,7 @@ import { ExcluirGrupo } from "./ExcluirGrupo";
 import { decimal, moeda, nomeProprio, titulo, valorEmReais } from "./Formato";
 import { Icone, IconeDoTipo } from "./Icone";
 import { Modal } from "./Modal";
+import { BotaoDeResumo } from "./ResumoDaWaquinha";
 import { CamposDoPlano, faltaConfirmar, planoInvalido, type Plano } from "./PlanoDaWaquinha";
 
 /**
@@ -77,7 +78,14 @@ export function CabecalhoDoGrupo({
             <Icone nome="pencil" />
           </button>
         )}
-        {(tipo === "rats" || dados.souCriador) && <BotaoDeConvite tipo={tipo} id={id} nome={nome} />}
+        {tipo === "rats" ? (
+          <BotaoDeConvite tipo={tipo} id={id} nome={nome} />
+        ) : (
+          <span className="acoes-empilhadas">
+            {dados.souCriador && <BotaoDeConvite tipo={tipo} id={id} nome={nome} />}
+            <BotaoDeResumo id={id} dados={dados} imagem={imagem} />
+          </span>
+        )}
       </div>
       {dados.descricao && <p className="descricao">{dados.descricao}</p>}
       <div className={`resumo-com-acao ${tipo}`}>

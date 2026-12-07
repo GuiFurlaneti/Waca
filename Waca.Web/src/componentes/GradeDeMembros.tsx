@@ -20,7 +20,7 @@ export interface MembroNaGrade {
 const urlDaFoto = (tipo: TipoDeGrupo, grupoId: string, pessoaId: string) =>
   tipo === "rats" ? urlDaFotoNoRats(grupoId, pessoaId) : urlDaFotoDoMembro(grupoId, pessoaId);
 
-const Foto = ({ url, classe }: { url: string | null; classe: string }) =>
+export const Foto = ({ url, classe }: { url: string | null; classe: string }) =>
   url ? (
     <img className={classe} src={url} alt="" />
   ) : (

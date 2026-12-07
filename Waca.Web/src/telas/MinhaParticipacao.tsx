@@ -77,7 +77,7 @@ export function MinhaParticipacao({ id }: { id: string }) {
 
           <MinhaCota vaquinhaId={id} versao={versao} />
 
-          <MembrosDoGrupo id={id} aoMudar={() => void carregar()} />
+          <MembrosDoGrupo id={id} versao={versao} aoMudar={() => void carregar()} />
 
           <Recolhivel titulo="Pagamentos" icone="cash-coin">
             <Pagamentos key={`pagamentos-${doTopo}`} vaquinhaId={id} aoMudar={() => setVersao((v) => v + 1)} />

@@ -442,6 +442,8 @@ export interface Membro {
   souEu: boolean;
   temFoto: boolean;
   chavesPix: { tipo: TipoDeChavePix; valor: string }[];
+  /** O organizador recebe a de todos; cada participante, só a própria (DEC-018). */
+  cota: { cota: string; pago: string; restante: string } | null;
 }
 
 const grupo = (id: string) => `/waquinhas/${encodeURIComponent(id)}`;

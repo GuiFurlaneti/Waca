@@ -92,7 +92,7 @@ export function DetalheDaVaquinha({ id }: { id: string }) {
 
           <Pendencias key={`pendencias-${grupo}`} tipo="waquinha" grupoId={id} aoMudar={recarregarGrupo} />
 
-          <MembrosDoGrupo key={`membros-${grupo}`} id={id} aoMudar={recarregarGrupo} />
+          <MembrosDoGrupo key={`membros-${grupo}`} id={id} versao={versao} aoMudar={recarregarGrupo} />
 
           <Recolhivel titulo="Pagamentos" icone="cash-coin">
             <Pagamentos key={`pagamentos-${doTopo}`} vaquinhaId={id} aoMudar={() => setVersao((v) => v + 1)} />

@@ -665,3 +665,23 @@ button.sair { display: inline-flex; align-items: center; justify-content: center
 .temas label .bi { font-size: 20px; }
 .temas label.marcado { border-color: var(--focus); background: var(--mint-light); font-weight: 600; }
 .temas label:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* Situação da cota sob a foto e resumo da Waquinha */
+.situacao-cota { font-size: 0.7rem; line-height: 1.25; color: var(--muted); font-variant-numeric: tabular-nums; }
+.situacao-cota.quitada { color: var(--focus); font-weight: 600; }
+.acoes-empilhadas { display: flex; flex-direction: column; flex: none; gap: 6px; align-self: flex-start; }
+.identidade-topo .acoes-empilhadas .botao-convidar, .botao-resumo { width: 36px; height: 36px; border-radius: 10px; }
+.botao-resumo { display: grid; place-items: center; margin: 0; padding: 0; border: 1.5px solid var(--focus); background: transparent; color: var(--focus); font-size: 1rem; cursor: pointer; }
+.resumo-waquinha .capa { width: 100%; max-height: 140px; object-fit: cover; border-radius: var(--radius); }
+.resumo-waquinha h3 { margin: 10px 0 4px; overflow-wrap: anywhere; }
+.resumo-waquinha dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
+.resumo-waquinha dt { font-size: 12px; color: var(--muted); }
+.resumo-waquinha dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.resumo-pessoas { list-style: none; margin: 0; padding: 0; }
+.resumo-pessoas li { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--line); }
+.resumo-pessoas li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.resumo-pessoas .foto-membro { width: 40px; height: 40px; flex: none; }
+.resumo-pessoas dl { grid-template-columns: minmax(0, 1fr); gap: 2px; margin: 4px 0 0; font-size: 14px; }
+.resumo-pessoas dl > div { display: flex; justify-content: space-between; gap: 8px; }
+.resumo-pessoas dd { white-space: nowrap; }
+.resumo-pessoas .etiqueta.aceito { background: var(--focus); border-color: var(--focus); color: var(--on-green); }

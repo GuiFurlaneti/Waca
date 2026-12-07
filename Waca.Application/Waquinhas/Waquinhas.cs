@@ -44,8 +44,15 @@ public sealed record CartaoDaWaquinha(
     decimal? APagar,
     DateTimeOffset CriadaEm);
 
-/// <summary>Membro visto por quem divide o grupo: nome, se tem foto e as chaves PIX para pagar ou receber.</summary>
-public sealed record MembroVisivel(Guid PessoaId, string Nome, bool Organizador, bool SouEu, bool TemFoto, IReadOnlyList<ChavePixDoPerfil> ChavesPix);
+/// <summary>Cota combinada, pagamentos confirmados e o que falta. <see cref="Restante"/> zero é cota quitada.</summary>
+public sealed record SituacaoDaCota(decimal Cota, decimal Pago, decimal Restante);
+
+/// <summary>
+/// Membro visto por quem divide o grupo: nome, se tem foto e as chaves PIX para pagar ou receber. <see cref="Cota"/>
+/// vem para o organizador (de todos) e para a própria pessoa (DEC-018); nula também para quem não tem cota.
+/// </summary>
+public sealed record MembroVisivel(Guid PessoaId, string Nome, bool Organizador, bool SouEu, bool TemFoto, IReadOnlyList<ChavePixDoPerfil> ChavesPix,
+    SituacaoDaCota? Cota = null);
 
 /// <summary>Situação derivada dos registros; não há encerramento de Waquinha (DEC-017 em aberto).</summary>
 public static class SituacaoDaWaquinha
@@ -121,6 +128,11 @@ public sealed class WaquinhasCasosDeUso(
         var membros = await ExigirMembroAsync(vaquinhaId, pessoaId, ct);
         return await Repositorio(async () =>
         {
+            var souOrganizador = membros.Any(m => m.PessoaId == pessoaId && m.Organizador);
+            var cotas = (await financeiro.ListarPorVaquinhaAsync(vaquinhaId, ct))
+                .Select(p => p.Participacao)
+                .Where(p => souOrganizador || p.ParticipanteId == pessoaId)
+                .ToDictionary(p => p.ParticipanteId, p => new SituacaoDaCota(p.Cota.Valor, p.Confirmado.Valor, p.Restante.Valor));
             var visiveis = new List<MembroVisivel>();
             foreach (var membro in membros)
             {
@@ -131,7 +143,8 @@ public sealed class WaquinhasCasosDeUso(
                     membro.Organizador,
                     membro.PessoaId == pessoaId,
                     perfil.TipoDaFoto is not null,
-                    await perfis.ListarChavesAsync(membro.PessoaId, ct)));
+                    await perfis.ListarChavesAsync(membro.PessoaId, ct),
+                    cotas.GetValueOrDefault(membro.PessoaId)));
             }
 
             return (IReadOnlyList<MembroVisivel>)visiveis;

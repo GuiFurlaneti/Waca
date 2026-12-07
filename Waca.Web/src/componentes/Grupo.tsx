@@ -2,9 +2,10 @@ import { useEffect, useState } from "react";
 import { listarMembros, type Membro } from "../api";
 import { mensagemDe } from "../mensagens";
 import { GradeDeMembros } from "./GradeDeMembros";
+import { SituacaoCurtaDaCota } from "./SituacaoDaCota";
 
 /** Quem faz parte da Waquinha. Chaves PIX, telefone e saída ficam no resumo de cada pessoa. */
-export function MembrosDoGrupo({ id, aoMudar }: { id: string; aoMudar: () => void }) {
+export function MembrosDoGrupo({ id, versao, aoMudar }: { id: string; versao: number; aoMudar: () => void }) {
   const [membros, setMembros] = useState<Membro[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -12,7 +13,8 @@ export function MembrosDoGrupo({ id, aoMudar }: { id: string; aoMudar: () => voi
     listarMembros(id)
       .then(setMembros)
       .catch((f) => setErro(mensagemDe(f)));
-  }, [id]);
+    // `versao` muda a cada pagamento ou cota alterada: a situação de cada pessoa é buscada de novo.
+  }, [id, versao]);
 
   const souOrganizador = membros?.some((m) => m.souEu && m.organizador) ?? false;
 
@@ -25,7 +27,7 @@ export function MembrosDoGrupo({ id, aoMudar }: { id: string; aoMudar: () => voi
           tipo="waquinha"
           grupoId={id}
           aoMudar={aoMudar}
-          membros={membros.map((m) => ({ ...m, podeSair: !m.organizador && (m.souEu || souOrganizador) }))}
+          membros={membros.map((m) => ({ ...m, indicador: m.cota && <SituacaoCurtaDaCota cota={m.cota} />, podeSair: !m.organizador && (m.souEu || souOrganizador) }))}
         />
       )}
     </section>
