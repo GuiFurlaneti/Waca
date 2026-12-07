@@ -96,8 +96,8 @@ export async function eu(): Promise<{ pessoaId: string; email: string; administr
   return resposta.json();
 }
 
-export async function entrar(cpf: string, senha: string): Promise<void> {
-  await enviar("/autenticacao/entrar", { cpf, senha });
+export async function entrar(cpf: string, senha: string, manterConectado: boolean, aparelho: boolean): Promise<void> {
+  await enviar("/autenticacao/entrar", { cpf, senha, manterConectado, aparelho });
 }
 
 /** Só administradores; a API confere a permissão. */

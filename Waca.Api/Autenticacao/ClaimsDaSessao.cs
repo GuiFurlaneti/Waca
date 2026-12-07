@@ -8,6 +8,9 @@ public static class ClaimsDaSessao
     /// <summary>Identificador da linha em <c>identidade.sessoes</c>.</summary>
     public const string Sessao = "sid";
 
+    /// <summary>Geração do cookie da sessão; ausente equivale a zero.</summary>
+    public const string Geracao = "ger";
+
     /// <summary>Método de autenticação.</summary>
     public const string Metodo = "amr";
 
@@ -17,10 +20,10 @@ public static class ClaimsDaSessao
     /// <summary>Valor de <see cref="Metodo"/> para a entrada por CPF e senha.</summary>
     public const string CpfESenha = "pwd";
 
-    internal static readonly string[] Preservadas = [Sessao, Metodo];
+    internal static readonly string[] Preservadas = [Sessao, Metodo, Geracao];
 
     /// <summary>
-    /// Copia <c>sid</c> e <c>amr</c> do principal atual para o novo, quando o Identity reconstrói o principal
+    /// Copia <c>sid</c>, <c>amr</c> e <c>ger</c> do principal atual para o novo, quando o Identity reconstrói o principal
     /// ao validar o security stamp (a reconstrução descarta claims adicionadas no login).
     /// </summary>
     public static void Preservar(ClaimsPrincipal atual, ClaimsPrincipal novo)

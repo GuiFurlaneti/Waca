@@ -18,6 +18,17 @@ public class OpcoesDeSessaoTests
         opcoes.Validar();
         Assert.Equal(TimeSpan.FromHours(8), opcoes.Inatividade);
         Assert.Equal(TimeSpan.FromDays(7), opcoes.TetoAbsoluto);
+        Assert.Equal(new DuracaoDaSessao(TimeSpan.FromHours(8), TimeSpan.FromDays(7), false), opcoes.Duracao(PoliticaDeSessao.Padrao));
+        Assert.Equal(new DuracaoDaSessao(TimeSpan.FromDays(7), TimeSpan.FromDays(30), true), opcoes.Duracao(PoliticaDeSessao.Computador));
+        Assert.Equal(new DuracaoDaSessao(TimeSpan.FromDays(90), TimeSpan.FromDays(365), true), opcoes.Duracao(PoliticaDeSessao.Aparelho));
+    }
+
+    [Fact]
+    public void Sessoes_longas_tambem_tem_limite()
+    {
+        Assert.Throws<InvalidOperationException>(new OpcoesDeSessao { TetoNoAparelho = TimeSpan.FromDays(401) }.Validar);
+        Assert.Throws<InvalidOperationException>(new OpcoesDeSessao { TetoNoComputador = TimeSpan.FromDays(91) }.Validar);
+        Assert.Throws<InvalidOperationException>(new OpcoesDeSessao { ToleranciaDaRotacao = TimeSpan.FromHours(1) }.Validar);
     }
 
     [Theory]
@@ -80,10 +91,14 @@ public class SessoesPersistidasTests(ServidorPostgres servidor)
                 ("criada_em", "timestamp with time zone", "NO"),
                 ("expira_absoluta_em", "timestamp with time zone", "NO"),
                 ("revogada_em", "timestamp with time zone", "YES"),
+                ("confirmada_em", "timestamp with time zone", "YES"),
+                ("geracao", "integer", "NO"),
+                ("geracao_confirmada", "integer", "NO"),
+                ("rodada_em", "timestamp with time zone", "YES"),
             ],
             colunas.Select(c => ((string)c[0]!, (string)c[1]!, (string)c[2]!)));
         Assert.Equal(
-            ["ck_sessoes_id", "ck_sessoes_revogacao", "ck_sessoes_validade", "fk_sessoes_pessoa", "pk_sessoes"],
+            ["ck_sessoes_geracao", "ck_sessoes_id", "ck_sessoes_revogacao", "ck_sessoes_validade", "fk_sessoes_pessoa", "pk_sessoes"],
             restricoes.Keys.Order(StringComparer.Ordinal));
         Assert.Contains("REFERENCES identidade.\"AspNetUsers\"(\"Id\") ON DELETE CASCADE", restricoes["fk_sessoes_pessoa"]);
         Assert.Equal(1, await banco.ContarAsync(

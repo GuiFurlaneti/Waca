@@ -213,6 +213,10 @@ namespace Waca.Infrastructure.Identidade.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateTimeOffset?>("ConfirmadaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("confirmada_em");
+
                     b.Property<DateTimeOffset>("CriadaEm")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("criada_em");
@@ -220,6 +224,18 @@ namespace Waca.Infrastructure.Identidade.Migrations
                     b.Property<DateTimeOffset>("ExpiraAbsolutaEm")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("expira_absoluta_em");
+
+                    b.Property<int>("Geracao")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("geracao");
+
+                    b.Property<int>("GeracaoConfirmada")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("geracao_confirmada");
 
                     b.Property<Guid>("PessoaId")
                         .HasColumnType("uuid")
@@ -229,6 +245,10 @@ namespace Waca.Infrastructure.Identidade.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("revogada_em");
 
+                    b.Property<DateTimeOffset?>("RodadaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("rodada_em");
+
                     b.HasKey("Id")
                         .HasName("pk_sessoes");
 
@@ -237,6 +257,8 @@ namespace Waca.Infrastructure.Identidade.Migrations
 
                     b.ToTable("sessoes", "identidade", t =>
                         {
+                            t.HasCheckConstraint("ck_sessoes_geracao", "geracao_confirmada >= 0 AND geracao_confirmada <= geracao");
+
                             t.HasCheckConstraint("ck_sessoes_id", "id <> '00000000-0000-0000-0000-000000000000'::uuid");
 
                             t.HasCheckConstraint("ck_sessoes_revogacao", "revogada_em IS NULL OR revogada_em >= criada_em");

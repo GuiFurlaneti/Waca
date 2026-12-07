@@ -21,6 +21,16 @@ public sealed class EstadoDaSessao(
 {
     public bool TrocarSenha { get; } = trocarSenha;
 
+    public DateTimeOffset CriadaEm { get; init; }
+
+    public int Geracao { get; init; }
+
+    public int GeracaoConfirmada { get; init; }
+
+    public DateTimeOffset? RodadaEm { get; init; }
+
+    public DateTimeOffset? ConfirmadaEm { get; init; }
+
     public Guid SessaoId { get; } = sessaoId;
 
     public Guid PessoaId { get; } = pessoaId;
@@ -67,7 +77,12 @@ public sealed class SessoesPersistidas
     }
 
     /// <summary>Grava uma nova sessão no contexto informado, na transação que estiver aberta nele.</summary>
-    public async Task<SessaoCriada> CriarAsync(WacaIdentidadeDbContext contexto, Guid pessoaId, DateTimeOffset agora, CancellationToken cancellationToken)
+    public async Task<SessaoCriada> CriarAsync(
+        WacaIdentidadeDbContext contexto,
+        Guid pessoaId,
+        DateTimeOffset agora,
+        CancellationToken cancellationToken,
+        PoliticaDeSessao politica = PoliticaDeSessao.Padrao)
     {
         ArgumentNullException.ThrowIfNull(contexto);
         if (pessoaId == Guid.Empty)
@@ -80,7 +95,7 @@ public sealed class SessoesPersistidas
             Id = Guid.CreateVersion7(agora),
             PessoaId = pessoaId,
             CriadaEm = agora,
-            ExpiraAbsolutaEm = agora + _opcoes.TetoAbsoluto,
+            ExpiraAbsolutaEm = agora + _opcoes.Duracao(politica).Teto,
         };
 
         contexto.Sessoes.Add(sessao);
@@ -105,8 +120,67 @@ public sealed class SessoesPersistidas
                     conta.SecurityStamp,
                     sessao.ExpiraAbsolutaEm,
                     sessao.RevogadaEm,
-                    conta.TrocarSenha))
+                    conta.TrocarSenha)
+                {
+                    CriadaEm = sessao.CriadaEm,
+                    Geracao = sessao.Geracao,
+                    GeracaoConfirmada = sessao.GeracaoConfirmada,
+                    RodadaEm = sessao.RodadaEm,
+                    ConfirmadaEm = sessao.ConfirmadaEm,
+                })
             .SingleOrDefaultAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Confere a geração do cookie e a substitui de tempos em tempos. Devolve a geração que o navegador deve passar a
+    /// guardar, ou nulo quando um cookie já substituído reaparece: sinal de cópia, e a sessão é revogada.
+    /// </summary>
+    /// <remarks>
+    /// O cookie anterior continua valendo enquanto o novo nunca tiver voltado (a resposta pode ter se perdido) e, depois
+    /// disso, apenas pela tolerância, para as requisições simultâneas.
+    /// </remarks>
+    public async Task<int?> ConferirGeracaoAsync(
+        WacaIdentidadeDbContext contexto,
+        EstadoDaSessao estado,
+        int geracaoDoCookie,
+        DateTimeOffset agora,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(contexto);
+        ArgumentNullException.ThrowIfNull(estado);
+
+        var atual = estado.Geracao;
+        var daSessao = contexto.Sessoes.Where(s => s.Id == estado.SessaoId && s.Geracao == atual);
+        if (geracaoDoCookie == atual)
+        {
+            if (estado.GeracaoConfirmada < atual)
+            {
+                await daSessao.Where(s => s.GeracaoConfirmada < atual).ExecuteUpdateAsync(
+                    s => s.SetProperty(x => x.GeracaoConfirmada, atual).SetProperty(x => x.ConfirmadaEm, (DateTimeOffset?)agora),
+                    cancellationToken);
+                return atual;
+            }
+
+            if (agora - (estado.RodadaEm ?? estado.CriadaEm) < _opcoes.IntervaloDeRotacao)
+            {
+                return atual;
+            }
+
+            // Se outra requisição substituiu primeiro, a geração em vigor é a mesma que esta gravaria.
+            await daSessao.Where(s => s.GeracaoConfirmada == atual).ExecuteUpdateAsync(
+                s => s.SetProperty(x => x.Geracao, atual + 1).SetProperty(x => x.RodadaEm, (DateTimeOffset?)agora),
+                cancellationToken);
+            return atual + 1;
+        }
+
+        if (geracaoDoCookie == atual - 1
+            && (estado.GeracaoConfirmada < atual || agora - estado.ConfirmadaEm <= _opcoes.ToleranciaDaRotacao))
+        {
+            return atual;
+        }
+
+        await RevogarDaPessoaAsync(contexto, estado.SessaoId, estado.PessoaId, agora, cancellationToken);
+        return null;
     }
 
     /// <summary>Revoga a sessão, se ainda não estiver revogada. Devolve se alguma linha foi alterada.</summary>

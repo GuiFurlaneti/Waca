@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
@@ -27,7 +29,8 @@ public sealed class ValidadorDeSessao(
     SessoesPersistidas sessoes,
     WacaIdentidadeDbContext contexto,
     TimeProvider relogio,
-    IOptions<IdentityOptions> opcoesDaIdentidade) : CookieAuthenticationEvents
+    IOptions<IdentityOptions> opcoesDaIdentidade,
+    ILogger<ValidadorDeSessao> log) : CookieAuthenticationEvents
 {
     public override async Task ValidatePrincipal(CookieValidatePrincipalContext context)
     {
@@ -60,6 +63,27 @@ public sealed class ValidadorDeSessao(
             return;
         }
 
+        var claimDeGeracao = principal.FindFirst(ClaimsDaSessao.Geracao)?.Value;
+        var geracaoDoCookie = 0;
+        if (claimDeGeracao is not null && !int.TryParse(claimDeGeracao, NumberStyles.None, CultureInfo.InvariantCulture, out geracaoDoCookie))
+        {
+            await RejeitarAsync(context);
+            return;
+        }
+
+        var geracao = await sessoes.ConferirGeracaoAsync(contexto, estado, geracaoDoCookie, relogio.GetUtcNow(), context.HttpContext.RequestAborted);
+        if (geracao is null)
+        {
+            log.LogWarning("Sessão {SessaoId} revogada: um cookie já substituído foi apresentado.", sessaoId);
+            await RejeitarAsync(context);
+            return;
+        }
+
+        if (geracao != geracaoDoCookie)
+        {
+            Substituir(context, principal, geracao.Value);
+        }
+
         context.HttpContext.Features.Set<ISessaoValidada>(new SessaoValidada(estado.PessoaId, estado.SessaoId, estado.Email ?? ContaSemEmail.Para(estado.PessoaId), estado.TrocarSenha));
     }
 
@@ -74,6 +98,20 @@ public sealed class ValidadorDeSessao(
     {
         context.Response.StatusCode = StatusCodes.Status403Forbidden;
         return Task.CompletedTask;
+    }
+
+    /// <summary>Reemite o cookie com a geração em vigor, mantendo a validade e a persistência escolhidas na entrada.</summary>
+    private static void Substituir(CookieValidatePrincipalContext context, ClaimsPrincipal principal, int geracao)
+    {
+        var identidade = (ClaimsIdentity)principal.Identity!;
+        foreach (var antiga in identidade.FindAll(ClaimsDaSessao.Geracao).ToArray())
+        {
+            identidade.RemoveClaim(antiga);
+        }
+
+        identidade.AddClaim(new Claim(ClaimsDaSessao.Geracao, geracao.ToString(CultureInfo.InvariantCulture)));
+        context.ReplacePrincipal(principal);
+        context.ShouldRenew = true;
     }
 
     private static async Task RejeitarAsync(CookieValidatePrincipalContext context)

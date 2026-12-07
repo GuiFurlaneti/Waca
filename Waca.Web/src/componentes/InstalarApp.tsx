@@ -20,7 +20,7 @@ window.addEventListener("beforeinstallprompt", (e) => {
   ouvintes.forEach((f) => f());
 });
 
-const instalado = () => window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
+export const instalado = () => window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
 const celular = () => /android|iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /macintosh/i.test(navigator.userAgent));
 const ios = () => celular() && !/android/i.test(navigator.userAgent);
 const dispensado = () => Date.now() - Number(localStorage.getItem(CHAVE) ?? 0) < ESPERA;

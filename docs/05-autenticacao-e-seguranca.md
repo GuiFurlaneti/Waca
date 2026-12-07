@@ -89,18 +89,22 @@ Qualquer falha desfaz tudo, inclusive o consumo do código. Um conflito em `Emai
 
 | Item | Valor |
 |---|---|
-| Cookie de sessão | `__Host-waca-sessao`: `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`, sem `Domain`, sem `Expires` (cookie de sessão do navegador) |
+| Cookie de sessão | `__Host-waca-sessao`: `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`, sem `Domain`, sem `Expires` (cookie de sessão do navegador), salvo com "Manter conectado" |
 | Esquema | `IdentityConstants.ApplicationScheme` (cookies do Identity) |
 | Claims próprias | `sid` (id da linha em `identidade.sessoes`), `amr = otp_email`, mais o security stamp do Identity |
 | Inatividade | 8 h, com expiração deslizante (`Waca:Sessao:Inatividade`) |
-| Teto absoluto | 7 dias, gravado em `expira_absoluta_em` (`Waca:Sessao:TetoAbsoluto`) |
+| "Manter conectado" no computador | 7 dias de inatividade e teto de 30 dias; cookie persistente |
+| "Manter conectado" no celular ou app instalado | 90 dias de inatividade e teto de 1 ano; cookie persistente |
+| Substituição do cookie | a cada 24 h de uso; o anterior vale 2 min depois que o novo é usado e, reaparecendo depois disso, revoga a sessão |
+| Teto absoluto sem "Manter conectado" | 7 dias, gravado em `expira_absoluta_em` (`Waca:Sessao:TetoAbsoluto`) |
 | Data Protection | `SetApplicationName("Waca")`, chaves em `identidade."DataProtectionKeys"`. Fora de Development exige certificado (`Waca:DataProtection:CaminhoDoCertificado` e `SenhaDoCertificado`) para proteger as chaves em repouso; **em Development as chaves ficam sem criptografia** |
 
 ### Validação a cada requisição (`ValidadorDeSessao`)
-1. Roda o `SecurityStampValidator` do Identity (a cada 30 min, preservando `sid` e `amr`).
+1. Roda o `SecurityStampValidator` do Identity (a cada 30 min, preservando `sid`, `amr` e `ger`).
 2. Exige `NameIdentifier`, `sid`, `amr = otp_email` e o stamp.
 3. Consulta o PostgreSQL (sessão + conta). A sessão é recusada se estiver revogada, se passou do teto absoluto, se a conta não está `Ativa` ou não tem e-mail confirmado, ou se o stamp do cookie difere do atual.
-4. Em caso de falha, rejeita o principal e apaga o cookie (`401` em endpoints protegidos). Só depois disso publica `ISessaoValidada`.
+4. Confere a geração do cookie (`ger`) e, de tempos em tempos, o substitui.
+5. Em caso de falha, rejeita o principal e apaga o cookie (`401` em endpoints protegidos). Só depois disso publica `ISessaoValidada`.
 
 Não há cache: a revogação vale em todas as instâncias e depois de reinícios, a partir da **primeira requisição seguinte** ao commit. Uma falha de banco vira erro, nunca acesso anônimo bem-sucedido.
 

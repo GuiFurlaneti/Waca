@@ -33,7 +33,7 @@ export function mensagemDe(erro: unknown): string {
       case "cpf_invalido":
         return "CPF inválido. Confira os números.";
       case "credenciais_invalidas":
-        return "CPF ou senha incorretos. Após várias tentativas, aguarde 15 minutos.";
+        return "CPF ou senha inválidos. Verifique seus dados e tente novamente.";
       case "cpf_ja_cadastrado":
         return "Já existe uma conta associada a este CPF.";
       case "cpf_de_acesso":

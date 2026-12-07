@@ -10,7 +10,8 @@ using Waca.Infrastructure.Identidade.Sessoes;
 
 namespace Waca.Api.Autenticacao;
 
-public sealed record PedidoDeEntrada(string? Cpf, string? Senha)
+/// <summary><c>Aparelho</c>: celular ou aplicativo instalado, informado pelo próprio site.</summary>
+public sealed record PedidoDeEntrada(string? Cpf, string? Senha, bool ManterConectado = false, bool Aparelho = false)
 {
     public override string ToString() => nameof(PedidoDeEntrada);
 }
@@ -39,6 +40,7 @@ public static class EndpointsDeAcesso
         ContasPorCpf contas,
         SignInManager<UsuarioWaca> entrada,
         SessoesPersistidas sessoes,
+        OpcoesDeSessao opcoesDeSessao,
         WacaIdentidadeDbContext banco,
         TimeProvider relogio,
         CancellationToken ct)
@@ -62,12 +64,21 @@ public static class EndpointsDeAcesso
             return Results.BadRequest(Recusa);
         }
 
-        var sessao = await sessoes.CriarAsync(banco, conta.Id, relogio.GetUtcNow(), ct);
+        var politica = !pedido.ManterConectado ? PoliticaDeSessao.Padrao
+            : pedido.Aparelho ? PoliticaDeSessao.Aparelho : PoliticaDeSessao.Computador;
+        var duracao = opcoesDeSessao.Duracao(politica);
+        var agora = relogio.GetUtcNow();
+        var sessao = await sessoes.CriarAsync(banco, conta.Id, agora, ct, politica);
         var principal = await entrada.CreateUserPrincipalAsync(conta);
         var identidade = (ClaimsIdentity)principal.Identity!;
         identidade.AddClaim(new Claim(ClaimsDaSessao.Sessao, sessao.Id.ToString()));
         identidade.AddClaim(new Claim(ClaimsDaSessao.Metodo, ClaimsDaSessao.CpfESenha));
-        await contexto.SignInAsync(IdentityConstants.ApplicationScheme, principal, new AuthenticationProperties { IsPersistent = false });
+        await contexto.SignInAsync(IdentityConstants.ApplicationScheme, principal, new AuthenticationProperties
+        {
+            IsPersistent = duracao.Persistente,
+            IssuedUtc = agora,
+            ExpiresUtc = agora + duracao.Inatividade,
+        });
         contexto.User = principal;
         ProtecaoContraCsrf.EmitirTokens(contexto);
         return Results.NoContent();

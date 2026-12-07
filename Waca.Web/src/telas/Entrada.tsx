@@ -2,6 +2,7 @@ import { useState } from "react";
 import { entrar } from "../api";
 import { mascararCpf } from "../componentes/Cpf";
 import { Icone } from "../componentes/Icone";
+import { instalado } from "../componentes/InstalarApp";
 import { mensagemDe } from "../mensagens";
 
 // Só abre uma conversa: não há cadastro público nem entrada automática.
@@ -9,19 +10,23 @@ const PEDIDO_DE_ACESSO = `https://wa.me/5511985570037?text=${encodeURIComponent(
   "Olá! Gostaria de solicitar acesso ao aplicativo Waquinhas e Rats. Poderia me orientar sobre como participar do beta fechado?",
 )}`;
 
+// Celular ou tablet (o iPad se apresenta como computador, mas tem tela de toque).
+const noCelular = () => /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+
 export function Entrada({ aoEntrar }: { aoEntrar: () => void }) {
   const [cpf, setCpf] = useState("");
   const [senha, setSenha] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [mostrarSenha, setMostrarSenha] = useState(false);
+  const [manterConectado, setManterConectado] = useState(instalado);
 
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
     setErro(null);
     setEnviando(true);
     try {
-      await entrar(cpf, senha);
+      await entrar(cpf, senha, manterConectado, instalado() || noCelular());
       aoEntrar();
     } catch (falha) {
       setErro(mensagemDe(falha));
@@ -53,6 +58,10 @@ export function Entrada({ aoEntrar }: { aoEntrar: () => void }) {
             <Icone nome={mostrarSenha ? "eye-slash" : "eye"} />
           </button>
         </div>
+        <label className="opcao">
+          <input type="checkbox" checked={manterConectado} onChange={(e) => setManterConectado(e.target.checked)} />
+          Manter conectado
+        </label>
         {erro && (
           <p id="erro" className="erro" role="alert">
             {erro}
