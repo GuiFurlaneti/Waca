@@ -5,7 +5,7 @@ using Waca.Domain.Perfis;
 namespace Waca.Application.Perfis;
 
 /// <summary>Dados do perfil como são guardados. CPF e valores PIX ficam em texto claro só na memória.</summary>
-public sealed record DadosDoPerfil(string? Nome, string? Telefone, string? Cpf, string? TipoDaFoto, bool MostrarTelefone = false, string? EmailDeContato = null)
+public sealed record DadosDoPerfil(string? Nome, string? Telefone, string? Cpf, string? TipoDaFoto, bool MostrarTelefone = false, string? EmailDeContato = null, string? Tema = null)
 {
     public static DadosDoPerfil Vazio { get; } = new(null, null, null, null);
 
@@ -21,7 +21,7 @@ public sealed record ChavePixDoPerfil(Guid Id, TipoDeChavePix Tipo, string Valor
 public sealed record Foto(byte[] Conteudo, string Tipo);
 
 /// <summary>O que o próprio dono vê. O CPF sai sempre mascarado.</summary>
-public sealed record MeuPerfil(string Email, string? Nome, string? Telefone, string? CpfMascarado, bool TemFoto, IReadOnlyList<ChavePixDoPerfil> ChavesPix, bool MostrarTelefone = false)
+public sealed record MeuPerfil(string Email, string? Nome, string? Telefone, string? CpfMascarado, bool TemFoto, IReadOnlyList<ChavePixDoPerfil> ChavesPix, bool MostrarTelefone = false, string? Tema = null)
 {
     public override string ToString() => nameof(MeuPerfil);
 }
@@ -30,6 +30,16 @@ public sealed record MeuPerfil(string Email, string? Nome, string? Telefone, str
 public sealed record AlteracaoDoPerfil(string? Nome, string? Telefone, string? Cpf, bool? MostrarTelefone = null, string? Email = null)
 {
     public override string ToString() => nameof(AlteracaoDoPerfil);
+}
+
+/// <summary>Aparência escolhida. Nulo no banco significa que a pessoa nunca escolheu.</summary>
+public static class TemaDoPerfil
+{
+    public const string Claro = "claro";
+    public const string Escuro = "escuro";
+    public const string Automatico = "automatico";
+
+    public static bool Existe(string? tema) => tema is Claro or Escuro or Automatico;
 }
 
 /// <summary>A pessoa já tem o número máximo de chaves PIX, ou já cadastrou esta chave.</summary>
@@ -44,6 +54,9 @@ public interface IRepositorioPerfis
     Task<DadosDoPerfil> ObterAsync(Guid pessoaId, CancellationToken cancellationToken);
 
     Task SalvarAsync(Guid pessoaId, DadosDoPerfil dados, CancellationToken cancellationToken);
+
+    /// <summary>Grava só o tema, sem tocar nos demais dados.</summary>
+    Task SalvarTemaAsync(Guid pessoaId, string tema, CancellationToken cancellationToken);
 
     Task<Foto?> ObterFotoAsync(Guid pessoaId, CancellationToken cancellationToken);
 
@@ -84,7 +97,8 @@ public sealed class MeuPerfilCasosDeUso(IAtorAtual atorAtual, IRepositorioPerfis
             dados.Cpf is null ? null : DadosPessoais.MascararCpf(dados.Cpf),
             dados.TipoDaFoto is not null,
             chaves,
-            dados.MostrarTelefone);
+            dados.MostrarTelefone,
+            dados.Tema);
     }
 
     /// <exception cref="EntradaInvalidaException">Campo Nome, Telefone ou Cpf inválido; nada é gravado.</exception>
@@ -110,6 +124,22 @@ public sealed class MeuPerfilCasosDeUso(IAtorAtual atorAtual, IRepositorioPerfis
             return true;
         });
         return await ObterAsync(cancellationToken);
+    }
+
+    /// <exception cref="EntradaInvalidaException">Campo Tema desconhecido.</exception>
+    public async Task DefinirTemaAsync(string? tema, CancellationToken cancellationToken)
+    {
+        var pessoaId = atorAtual.ExigirPessoaId();
+        if (!TemaDoPerfil.Existe(tema))
+        {
+            throw new EntradaInvalidaException("Tema", "Tema desconhecido.", new FormatException());
+        }
+
+        await Repositorio(async () =>
+        {
+            await repositorio.SalvarTemaAsync(pessoaId, tema!, cancellationToken);
+            return true;
+        });
     }
 
     /// <exception cref="EntradaInvalidaException">Campo Tipo ou Valor inválido.</exception>

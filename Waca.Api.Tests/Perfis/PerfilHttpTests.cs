@@ -35,6 +35,29 @@ public class PerfilHttpTests(ServidorPostgres servidor)
     }
 
     [Fact]
+    public async Task Tema_e_gravado_por_pessoa_sem_alterar_os_outros_dados()
+    {
+        await using var ambiente = await AmbienteHttp.CriarAsync(servidor);
+        var api = ambiente.CriarApi();
+        using var ana = api.CriarCliente();
+        using var davi = api.CriarCliente();
+        await ana.EntrarAsync("ana@exemplo.com");
+        await davi.EntrarAsync("davi@exemplo.com");
+        Assert.Null((await PerfilAsync(ana)).Tema);
+
+        await ana.PostJsonAsync("/api/perfil", new { nome = "Ana Souza" });
+        Assert.Equal(HttpStatusCode.NoContent, (await ana.PostJsonAsync("/api/perfil/tema", new { tema = "escuro" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await ana.PostJsonAsync("/api/perfil/tema", new { tema = "azul" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await ana.PostJsonAsync("/api/perfil/tema", new { tema = "claro" }, comCsrf: false)).StatusCode);
+        // Salvar os dados do perfil não apaga a escolha.
+        await ana.PostJsonAsync("/api/perfil", new { telefone = "11912345678" });
+
+        var perfil = await PerfilAsync(ana);
+        Assert.Equal(("escuro", "Ana Souza"), (perfil.Tema, perfil.Nome));
+        Assert.Null((await PerfilAsync(davi)).Tema);
+    }
+
+    [Fact]
     public async Task Cpf_e_chaves_pix_sao_cifrados_no_banco_e_o_cpf_sai_mascarado()
     {
         await using var ambiente = await AmbienteHttp.CriarAsync(servidor);

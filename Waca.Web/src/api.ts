@@ -375,6 +375,12 @@ export interface Perfil {
   mostrarTelefone: boolean;
   emailEditavel: boolean;
   cpfDeAcesso: boolean;
+  /** Nulo enquanto a pessoa nunca escolheu. */
+  tema: EscolhaDeTema | null;
+}
+
+export async function salvarTema(tema: EscolhaDeTema): Promise<void> {
+  await enviar("/perfil/tema", { tema });
 }
 
 export async function obterPerfil(): Promise<Perfil> {

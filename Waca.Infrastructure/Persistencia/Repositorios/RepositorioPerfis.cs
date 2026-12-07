@@ -30,12 +30,12 @@ public sealed class RepositorioPerfis : IRepositorioPerfis
         var p = await _contexto.Perfis
             .AsNoTracking()
             .Where(x => x.PessoaId == pessoaId)
-            .Select(x => new { x.Nome, x.Telefone, x.MostrarTelefone, x.CpfCifrado, x.FotoTipo, x.EmailDeContato })
+            .Select(x => new { x.Nome, x.Telefone, x.MostrarTelefone, x.CpfCifrado, x.FotoTipo, x.EmailDeContato, x.Tema })
             .SingleOrDefaultAsync(cancellationToken);
 
         return p is null
             ? DadosDoPerfil.Vazio
-            : new DadosDoPerfil(p.Nome, p.Telefone, p.CpfCifrado is null ? null : _protetor.Unprotect(p.CpfCifrado), p.FotoTipo, p.MostrarTelefone, p.EmailDeContato);
+            : new DadosDoPerfil(p.Nome, p.Telefone, p.CpfCifrado is null ? null : _protetor.Unprotect(p.CpfCifrado), p.FotoTipo, p.MostrarTelefone, p.EmailDeContato, p.Tema);
     }
 
     public Task SalvarAsync(Guid pessoaId, DadosDoPerfil dados, CancellationToken cancellationToken) =>
@@ -47,6 +47,9 @@ public sealed class RepositorioPerfis : IRepositorioPerfis
             p.EmailDeContato = dados.EmailDeContato;
             p.CpfCifrado = dados.Cpf is null ? null : _protetor.Protect(dados.Cpf);
         }, cancellationToken);
+
+    public Task SalvarTemaAsync(Guid pessoaId, string tema, CancellationToken cancellationToken) =>
+        AlterarPerfilAsync(pessoaId, p => p.Tema = tema, cancellationToken);
 
     public async Task<Foto?> ObterFotoAsync(Guid pessoaId, CancellationToken cancellationToken)
     {

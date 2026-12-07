@@ -18,6 +18,8 @@ public sealed record PedidoDeChavePix(string? Tipo, string? Valor)
     public override string ToString() => nameof(PedidoDeChavePix);
 }
 
+public sealed record PedidoDeTema(string? Tema);
+
 /// <summary>Imagem em Base64 (PNG, JPEG ou WebP, até 1 MB).</summary>
 public sealed record PedidoDeFoto(string? Conteudo)
 {
@@ -27,7 +29,7 @@ public sealed record PedidoDeFoto(string? Conteudo)
 public sealed record RespostaDeChavePix(Guid Id, string Tipo, string Valor);
 
 public sealed record RespostaDoPerfil(string Email, string? Nome, string? Telefone, string? CpfMascarado, bool TemFoto, IReadOnlyList<RespostaDeChavePix> ChavesPix, bool MostrarTelefone,
-    bool EmailEditavel = false, bool CpfDeAcesso = false);
+    bool EmailEditavel = false, bool CpfDeAcesso = false, string? Tema = null);
 
 /// <summary>Perfil da própria pessoa (<c>/api/perfil</c>). Não existe rota para o perfil de terceiros.</summary>
 public static class EndpointsDePerfil
@@ -57,6 +59,13 @@ public static class EndpointsDePerfil
 
                 var novo = await casos.AtualizarAsync(new AlteracaoDoPerfil(p?.Nome, p?.Telefone, p?.Cpf, p?.MostrarTelefone, p?.Email), ct);
                 return Results.Ok(await ResponderAsync(http, contas, novo, ct));
+            }));
+
+        grupo.MapPost("tema", (PedidoDeTema? p, MeuPerfilCasosDeUso casos, ILoggerFactory logs, CancellationToken ct) =>
+            ExecutarAsync(logs, async () =>
+            {
+                await casos.DefinirTemaAsync(p?.Tema, ct);
+                return Results.NoContent();
             }));
 
         grupo.MapPost("chaves-pix", (PedidoDeChavePix? p, MeuPerfilCasosDeUso casos, ILoggerFactory logs, CancellationToken ct) =>
@@ -122,7 +131,7 @@ public static class EndpointsDePerfil
     }
 
     private static RespostaDoPerfil Converter(MeuPerfil p) =>
-        new(p.Email, p.Nome, p.Telefone, p.CpfMascarado, p.TemFoto, [.. p.ChavesPix.Select(Converter)], p.MostrarTelefone);
+        new(p.Email, p.Nome, p.Telefone, p.CpfMascarado, p.TemFoto, [.. p.ChavesPix.Select(Converter)], p.MostrarTelefone, Tema: p.Tema);
 
     private static async Task<IResult> ExecutarAsync(ILoggerFactory logs, Func<Task<IResult>> acao)
     {

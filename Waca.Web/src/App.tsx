@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ErroDaApi, EVENTO_SESSAO_EXPIRADA, eu } from "./api";
+import { ErroDaApi, EVENTO_SESSAO_EXPIRADA, eu, obterPerfil } from "./api";
 import { NavegacaoInferior, type Secao } from "./componentes/NavegacaoInferior";
 import { BoasVindas } from "./telas/BoasVindas";
 import { Inicio } from "./telas/Inicio";
@@ -79,6 +79,16 @@ export function App() {
   useEffect(() => {
     void verificar();
   }, []);
+
+  // A escolha de tema acompanha a conta: ao entrar, vale a que foi salva em qualquer aparelho.
+  const conta = sessao && sessao !== "carregando" && !sessao.trocarSenha ? sessao.pessoaId : null;
+  useEffect(() => {
+    if (!conta) return;
+    obterPerfil()
+      .then((p) => p.tema && window.wacaTema.definir(p.tema))
+      // Sem resposta, continua o tema deste aparelho; as telas mostram os próprios erros.
+      .catch(() => {});
+  }, [conta]);
 
   // Uma ação autenticada recebeu 401: a sessão terminou. Volta para a entrada com um aviso.
   useEffect(() => {

@@ -25,6 +25,14 @@ internal sealed class RepositorioDePerfisFalso : IRepositorioPerfis
 
     public Task<Foto?> ObterFotoAsync(Guid pessoaId, CancellationToken cancellationToken) => Task.FromResult(Fotos.GetValueOrDefault(pessoaId));
 
+    public List<string> Temas { get; } = [];
+
+    public Task SalvarTemaAsync(Guid pessoaId, string tema, CancellationToken cancellationToken)
+    {
+        Temas.Add(tema);
+        return Task.CompletedTask;
+    }
+
     public Task SalvarFotoAsync(Guid pessoaId, Foto? foto, CancellationToken cancellationToken)
     {
         if (foto is null)

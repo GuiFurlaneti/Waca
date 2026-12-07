@@ -8,6 +8,7 @@ import {
   sair,
   sairDeTodos,
   salvarPerfil,
+  salvarTema,
   urlDaFoto,
   type Perfil,
   type TipoDeChavePix,
@@ -20,6 +21,12 @@ import { Modal } from "../componentes/Modal";
 import { mensagemDe } from "../mensagens";
 import { GerenciarUsuarios } from "../componentes/GerenciarUsuarios";
 
+const TEMAS: { valor: EscolhaDeTema; texto: string; icone: string }[] = [
+  { valor: "claro", texto: "Claro", icone: "sun" },
+  { valor: "escuro", texto: "Escuro", icone: "moon-stars" },
+  { valor: "automatico", texto: "Automático", icone: "circle-half" },
+];
+
 const TIPOS: Record<TipoDeChavePix, string> = { cpf: "CPF", cnpj: "CNPJ", email: "E-mail", telefone: "Telefone", aleatoria: "Aleatória" };
 export function MeuPerfil({ aoSair, administrador }: { aoSair: () => void; administrador: boolean }) {
   const [perfil, setPerfil] = useState<Perfil | null>(null);
@@ -31,9 +38,10 @@ export function MeuPerfil({ aoSair, administrador }: { aoSair: () => void; admin
   const [tipo, setTipo] = useState<TipoDeChavePix>("email");
   const [chave, setChave] = useState("");
   const [versaoDaFoto, setVersaoDaFoto] = useState(() => Date.now());
-  const [erro, setErro] = useState<{ onde: "foto" | "dados" | "pix" | "sessao" | "carga"; texto: string } | null>(null);
+  const [erro, setErro] = useState<{ onde: "foto" | "dados" | "pix" | "sessao" | "carga" | "tema"; texto: string } | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [trabalhando, setTrabalhando] = useState(false);
+  const [tema, setTema] = useState(() => window.wacaTema.escolha());
   const [saida, setSaida] = useState<{ todos: boolean } | null>(null);
   const [menuDaFoto, setMenuDaFoto] = useState<"opcoes" | "remover" | null>(null);
 
@@ -52,7 +60,7 @@ export function MeuPerfil({ aoSair, administrador }: { aoSair: () => void; admin
       .catch((f) => setErro({ onde: "carga", texto: mensagemDe(f) }));
   }, []);
 
-  async function executar(onde: "foto" | "dados" | "pix" | "sessao", acao: () => Promise<void>, sucesso?: string) {
+  async function executar(onde: "foto" | "dados" | "pix" | "sessao" | "tema", acao: () => Promise<void>, sucesso?: string) {
     setErro(null);
     setAviso(null);
     setTrabalhando(true);
@@ -306,6 +314,32 @@ export function MeuPerfil({ aoSair, administrador }: { aoSair: () => void; admin
           </section>
         </>
       )}
+
+      <fieldset className="secao temas">
+        <legend>Aparência</legend>
+        <div>
+          {TEMAS.map((t) => (
+            <label key={t.valor} className={tema === t.valor ? "marcado" : undefined}>
+              <input
+                type="radio"
+                name="tema"
+                className="so-leitor"
+                checked={tema === t.valor}
+                onChange={() => {
+                  // Muda na hora; o servidor só guarda para os outros aparelhos.
+                  setTema(t.valor);
+                  window.wacaTema.definir(t.valor);
+                  void executar("tema", () => salvarTema(t.valor));
+                }}
+              />
+              <Icone nome={t.icone} />
+              {t.texto}
+            </label>
+          ))}
+        </div>
+        <p className="apoio">Automático acompanha o tema do seu aparelho.</p>
+        {mensagemDeErro("tema")}
+      </fieldset>
 
       {administrador && <GerenciarUsuarios />}
 

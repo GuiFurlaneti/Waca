@@ -18,6 +18,9 @@ internal sealed class PerfilRegistro
 
     public string? EmailDeContato { get; set; }
 
+    /// <summary>"claro", "escuro" ou "automatico"; nulo se nunca escolhido.</summary>
+    public string? Tema { get; set; }
+
     public byte[]? Foto { get; set; }
 
     public string? FotoTipo { get; set; }

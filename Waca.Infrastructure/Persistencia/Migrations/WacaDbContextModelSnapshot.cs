@@ -1025,6 +1025,11 @@ namespace Waca.Infrastructure.Persistencia.Migrations
                         .HasColumnType("character varying(20)")
                         .HasColumnName("telefone");
 
+                    b.Property<string>("Tema")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("tema");
+
                     b.HasKey("PessoaId")
                         .HasName("pk_perfis");
 
@@ -1033,6 +1038,8 @@ namespace Waca.Infrastructure.Persistencia.Migrations
                             t.HasCheckConstraint("ck_perfis_foto", "(foto IS NULL) = (foto_tipo IS NULL)");
 
                             t.HasCheckConstraint("ck_perfis_foto_tamanho", "foto IS NULL OR octet_length(foto) <= 1048576");
+
+                            t.HasCheckConstraint("ck_perfis_tema", "tema IN ('claro', 'escuro', 'automatico')");
                         });
                 });
 
