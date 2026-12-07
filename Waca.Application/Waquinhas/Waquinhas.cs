@@ -127,7 +127,7 @@ public sealed class WaquinhasCasosDeUso(
                 var perfil = await perfis.ObterAsync(membro.PessoaId, ct);
                 visiveis.Add(new MembroVisivel(
                     membro.PessoaId,
-                    perfil.Nome ?? membro.NomeNoConvite ?? (membro.Organizador ? "Organizador" : "Participante"),
+                    perfil.NomeExibido ?? membro.NomeNoConvite ?? (membro.Organizador ? "Organizador" : "Participante"),
                     membro.Organizador,
                     membro.PessoaId == pessoaId,
                     perfil.TipoDaFoto is not null,

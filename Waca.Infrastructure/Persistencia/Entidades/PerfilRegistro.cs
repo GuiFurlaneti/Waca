@@ -9,6 +9,9 @@ internal sealed class PerfilRegistro
 
     public string? Nome { get; set; }
 
+    /// <summary>Como a pessoa quer ser chamada; separado do nome completo.</summary>
+    public string? Apelido { get; set; }
+
     public string? Telefone { get; set; }
 
     /// <summary>Autorização da própria pessoa para quem divide grupos com ela ver o telefone.</summary>

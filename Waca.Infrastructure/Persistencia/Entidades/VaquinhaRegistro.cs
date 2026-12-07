@@ -22,4 +22,6 @@ internal sealed class VaquinhaRegistro
     public decimal? ValorProspectado { get; set; }
 
     public decimal? CotaPorParticipante { get; set; }
+
+    public string? Categoria { get; set; }
 }

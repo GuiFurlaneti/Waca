@@ -991,6 +991,11 @@ namespace Waca.Infrastructure.Persistencia.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("pessoa_id");
 
+                    b.Property<string>("Apelido")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("apelido");
+
                     b.Property<string>("CpfCifrado")
                         .HasColumnType("text")
                         .HasColumnName("cpf_cifrado");
@@ -1143,6 +1148,11 @@ namespace Waca.Infrastructure.Persistencia.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid")
                         .HasColumnName("id");
+
+                    b.Property<string>("Categoria")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("categoria");
 
                     b.Property<decimal?>("CotaPorParticipante")
                         .HasColumnType("numeric(18,2)")

@@ -183,7 +183,8 @@ public sealed class GruposCasosDeUso(
             dados.TipoDaFoto is not null,
             souEu || dados.MostrarTelefone ? dados.Telefone : null,
             await perfis.ListarChavesAsync(pessoaId, ct),
-            souEu ? [] : await grupos.EmComumAsync(p.Eu, pessoaId, ct));
+            souEu ? [] : await grupos.EmComumAsync(p.Eu, pessoaId, ct),
+            dados.Nome);
     }
 
     /// <summary>Quem não é membro ativo recebe o mesmo erro de grupo inexistente.</summary>
@@ -217,7 +218,7 @@ public sealed class GruposCasosDeUso(
 
     private async Task<string> NomeAsync(Guid pessoaId, string? noConvite, CancellationToken ct)
     {
-        var nome = (await perfis.ObterAsync(pessoaId, ct)).Nome ?? noConvite ?? (await contas.EmailAsync(pessoaId, ct))?.Split('@')[0] ?? "Membro";
+        var nome = (await perfis.ObterAsync(pessoaId, ct)).NomeExibido ?? noConvite ?? (await contas.EmailAsync(pessoaId, ct))?.Split('@')[0] ?? "Membro";
         return nome.Length > 80 ? nome[..80] : nome;
     }
 
@@ -344,7 +345,7 @@ public sealed class LinksDeConviteCasosDeUso(
                 .FirstOrDefault(d => d.Convite.VaquinhaId == link.GrupoId && d.Convite.EstadoEm(agora) == EstadoDoConvite.Pendente)?.Convite;
             if (existente is null)
             {
-                var nome = Nomes.Capitalizar((await perfis.ObterAsync(eu, ct)).Nome ?? ContaSemEmail.Apelido(email));
+                var nome = Nomes.Capitalizar((await perfis.ObterAsync(eu, ct)).NomeExibido ?? ContaSemEmail.Apelido(email));
                 existente = Convite.Emitir(gerador.NovoId(), link.GrupoId, nome.Length > 80 ? nome[..80] : nome, email,
                     ValorMonetario.Criar(link.Cota!.Value), agora, Validade);
                 if (await convites.AdicionarSeNaoHouverPendenteAsync(existente, agora, ct) != ResultadoDaEmissao.Criado)

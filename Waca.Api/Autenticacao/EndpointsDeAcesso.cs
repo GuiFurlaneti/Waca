@@ -155,7 +155,7 @@ public static class EndpointsDeAcesso
 
         try
         {
-            await perfis.SalvarAsync(id, new DadosDoPerfil(Nomes.Capitalizar(nome), null, cpf, null), ct);
+            await perfis.SalvarAsync(id, new DadosDoPerfil(Nomes.Capitalizar(nome), null, cpf, null, Apelido: Nomes.Capitalizar(nome)), ct);
         }
         catch
         {

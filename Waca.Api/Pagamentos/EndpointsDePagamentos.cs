@@ -32,7 +32,7 @@ public sealed record RespostaDeVersaoAnterior(string Valor, string Titulo, DateO
 
 public sealed record RespostaDeDestino(Guid ParticipacaoId, string Nome, string Disponivel);
 
-public sealed record RespostaDosRegistros(bool SouCriador, bool SomenteCriadorRegistra, IReadOnlyList<RespostaDeDestino> PodeRegistrarPara, IReadOnlyList<RespostaDeRegistro> Itens, int Pagina, int Tamanho, int Total, int TotalDePaginas);
+public sealed record RespostaDosRegistros(bool SouCriador, bool SomenteCriadorRegistra, IReadOnlyList<RespostaDeDestino> PodeRegistrarPara, IReadOnlyList<RespostaDeRegistro> Itens, int Pagina, int Tamanho, int Total, int TotalDePaginas, string? Categoria);
 
 /// <summary>Nova cota do participante, como texto decimal com ponto (por exemplo, "150.00").</summary>
 public sealed record PedidoDeCota(string? Cota);
@@ -99,7 +99,7 @@ public static class EndpointsDePagamentos
                     i.Registro.SubstituiId is not null, i.Registro.EfetivadoPelaRegra, i.PossoAlterar,
                     [.. i.VersoesAnteriores.Select(a => new RespostaDeVersaoAnterior(Dinheiro(a.Valor), a.Titulo, a.Data, a.Categoria, a.RegistradoPorNome, a.RegistradoEm))],
                     i.Substituido))],
-                v.Pagina, v.Tamanho, v.Total, v.TotalDePaginas));
+                v.Pagina, v.Tamanho, v.Total, v.TotalDePaginas, v.Categoria));
         }));
         lancamentos.MapPost("", (Guid vaquinhaId, PedidoDeRegistro? p, HttpRequest http, RegistrosDePagamento casos, ILoggerFactory logs, CancellationToken ct) => Protegido(logs, async () =>
         {

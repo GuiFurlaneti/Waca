@@ -124,7 +124,7 @@ export async function criarVaquinha(
   nome: string,
   somenteCriadorRegistra: boolean,
   chave: string,
-  valores: { valorProspectado: string; cotaPorParticipante: string; minhaCota: string },
+  valores: { valorProspectado: string; cotaPorParticipante: string; minhaCota: string; categoria: string },
 ): Promise<Vaquinha> {
   const resposta = await enviar("/vaquinhas", { nome, somenteCriadorRegistra, ...valores }, { "Idempotency-Key": chave });
   return resposta.json();
@@ -273,6 +273,8 @@ export interface VisaoDosRegistros {
   souCriador: boolean;
   somenteCriadorRegistra: boolean;
   podeRegistrarPara: { participacaoId: string; nome: string; disponivel: string }[];
+  /** Categoria da Waquinha; nula nas antigas em que ninguém escolheu uma. */
+  categoria: string | null;
   itens: RegistroDePagamento[];
   pagina: number;
   tamanho: number;
@@ -285,7 +287,6 @@ export interface NovoPagamento {
   titulo: string;
   valor: string;
   data: string;
-  categoria: string;
 }
 
 const registrosDe = (vaquinhaId: string) => `/waquinhas/${encodeURIComponent(vaquinhaId)}/pagamentos`;
@@ -368,6 +369,8 @@ export interface ChavePix {
 export interface Perfil {
   email: string;
   nome: string | null;
+  /** Como a pessoa é chamada nas telas; vazio vale o nome completo. */
+  apelido: string | null;
   telefone: string | null;
   cpfMascarado: string | null;
   temFoto: boolean;
@@ -390,7 +393,7 @@ export async function obterPerfil(): Promise<Perfil> {
 }
 
 /** Campo ausente mantém o valor; texto vazio apaga. */
-export async function salvarPerfil(alteracao: { nome?: string; telefone?: string; cpf?: string; mostrarTelefone?: boolean; email?: string }): Promise<Perfil> {
+export async function salvarPerfil(alteracao: { nome?: string; apelido?: string; telefone?: string; cpf?: string; mostrarTelefone?: boolean; email?: string }): Promise<Perfil> {
   const resposta = await enviar("/perfil", alteracao);
   return resposta.json();
 }
@@ -724,6 +727,8 @@ export interface CabecalhoDoGrupo {
   descricao: string | null;
   temImagem: boolean;
   souCriador: boolean;
+  /** Só Waquinha; nula nas antigas em que ninguém escolheu uma. */
+  categoria: string | null;
   participantes: number;
   /** Soma das cotas ativas (Waquinha) ou das despesas vigentes (Rats). */
   total: string;
@@ -740,7 +745,7 @@ export async function editarGrupo(
   tipo: TipoDeGrupo,
   id: string,
   /** Meta e cota ausentes mantêm o valor; texto vazio apaga. */
-  dados: { nome: string; descricao: string; imagem: string | null; removerImagem: boolean; valorProspectado?: string; cotaPorParticipante?: string },
+  dados: { nome: string; descricao: string; imagem: string | null; removerImagem: boolean; valorProspectado?: string; cotaPorParticipante?: string; categoria?: string },
 ): Promise<void> {
   // A edição grava valores finais (não soma nada), então repetir o mesmo pedido é seguro.
   await repetirSeFalhar(() => enviar(`${doGrupo(tipo, id)}/edicao`, dados, {}, ESPERA_DA_IMAGEM));
@@ -760,7 +765,9 @@ export const listarEdicoes = (tipo: TipoDeGrupo, id: string, pagina = 1) =>
 
 export interface PerfilDoMembro {
   pessoaId: string;
+  /** Apelido, ou o nome completo quando não há apelido. */
   nome: string;
+  nomeCompleto: string | null;
   criador: boolean;
   souEu: boolean;
   temFoto: boolean;

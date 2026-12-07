@@ -8,7 +8,7 @@ using Waca.Api.Autenticacao;
 using Waca.Infrastructure.Identidade;
 
 /// <summary>Alteração parcial: campo ausente mantém; texto vazio apaga.</summary>
-public sealed record PedidoDePerfil(string? Nome, string? Telefone, string? Cpf, bool? MostrarTelefone = null, string? Email = null)
+public sealed record PedidoDePerfil(string? Nome, string? Telefone, string? Cpf, bool? MostrarTelefone = null, string? Email = null, string? Apelido = null)
 {
     public override string ToString() => nameof(PedidoDePerfil);
 }
@@ -29,7 +29,7 @@ public sealed record PedidoDeFoto(string? Conteudo)
 public sealed record RespostaDeChavePix(Guid Id, string Tipo, string Valor);
 
 public sealed record RespostaDoPerfil(string Email, string? Nome, string? Telefone, string? CpfMascarado, bool TemFoto, IReadOnlyList<RespostaDeChavePix> ChavesPix, bool MostrarTelefone,
-    bool EmailEditavel = false, bool CpfDeAcesso = false, string? Tema = null);
+    bool EmailEditavel = false, bool CpfDeAcesso = false, string? Tema = null, string? Apelido = null);
 
 /// <summary>Perfil da própria pessoa (<c>/api/perfil</c>). Não existe rota para o perfil de terceiros.</summary>
 public static class EndpointsDePerfil
@@ -57,7 +57,7 @@ public static class EndpointsDePerfil
                     return Results.Json(new { erro = "cpf_de_acesso" }, statusCode: StatusCodes.Status409Conflict);
                 }
 
-                var novo = await casos.AtualizarAsync(new AlteracaoDoPerfil(p?.Nome, p?.Telefone, p?.Cpf, p?.MostrarTelefone, p?.Email), ct);
+                var novo = await casos.AtualizarAsync(new AlteracaoDoPerfil(p?.Nome, p?.Telefone, p?.Cpf, p?.MostrarTelefone, p?.Email, p?.Apelido), ct);
                 return Results.Ok(await ResponderAsync(http, contas, novo, ct));
             }));
 
@@ -131,7 +131,7 @@ public static class EndpointsDePerfil
     }
 
     private static RespostaDoPerfil Converter(MeuPerfil p) =>
-        new(p.Email, p.Nome, p.Telefone, p.CpfMascarado, p.TemFoto, [.. p.ChavesPix.Select(Converter)], p.MostrarTelefone, Tema: p.Tema);
+        new(p.Email, p.Nome, p.Telefone, p.CpfMascarado, p.TemFoto, [.. p.ChavesPix.Select(Converter)], p.MostrarTelefone, Tema: p.Tema, Apelido: p.Apelido);
 
     private static async Task<IResult> ExecutarAsync(ILoggerFactory logs, Func<Task<IResult>> acao)
     {

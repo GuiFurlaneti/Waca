@@ -36,7 +36,7 @@ public sealed record NovoRegistro(
     ValorMonetario Valor,
     string Titulo,
     DateOnly Data,
-    string Categoria,
+    string? Categoria,
     Guid Autor,
     DateTimeOffset Agora,
     Guid? SubstituiId,
@@ -86,7 +86,8 @@ public sealed record VisaoDosRegistros(
     int Pagina = 1,
     int Tamanho = 10,
     int Total = 0,
-    int TotalDePaginas = 1);
+    int TotalDePaginas = 1,
+    string? Categoria = null);
 
 /// <summary>
 /// Lançamentos de pagamento de uma Waquinha, sem aprovação. O criador lança e altera o de qualquer participante nos
@@ -159,7 +160,8 @@ public sealed class RegistrosDePagamento(
             pagina.Numero,
             pagina.Tamanho,
             pagina.Total,
-            pagina.TotalDePaginas);
+            pagina.TotalDePaginas,
+            c.Vaquinha.Categoria);
     }
 
     public async Task RegistrarAsync(Guid vaquinhaId, DadosDoRegistro dados, string? chave, CancellationToken ct)
@@ -223,13 +225,15 @@ public sealed class RegistrosDePagamento(
             throw Invalido("Data");
         }
 
-        if (!CategoriaDePagamento.Existe(dados.Categoria))
+        // A categoria é da Waquinha; a do pagamento é aceita por compatibilidade com registros e telas antigas.
+        var categoria = string.IsNullOrEmpty(dados.Categoria) ? null : dados.Categoria;
+        if (categoria is not null && !CategoriaDePagamento.Existe(categoria))
         {
             throw Invalido("Categoria");
         }
 
         var valor = ConversaoDePagamentos.InterpretarValor(dados.Valor);
-        return new NovoRegistro(gerador.NovoId(), participacaoId, valor, titulo, data, dados.Categoria!, autor, agora, substitui, chave);
+        return new NovoRegistro(gerador.NovoId(), participacaoId, valor, titulo, data, categoria, autor, agora, substitui, chave);
     }
 
     private static EntradaInvalidaException Invalido(string campo) => new(campo, "Campo inválido.", new FormatException());

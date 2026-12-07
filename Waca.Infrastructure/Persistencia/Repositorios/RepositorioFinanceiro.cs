@@ -155,11 +155,12 @@ public sealed class RepositorioFinanceiro : IRepositorioFinanceiro, IRepositorio
             from convite in convites.DefaultIfEmpty()
             join f in _contexto.Perfis.AsNoTracking() on participacao.PessoaId equals f.PessoaId into perfis
             from perfil in perfis.DefaultIfEmpty()
+            join vaquinha in _contexto.Vaquinhas.AsNoTracking() on participacao.VaquinhaId equals vaquinha.Id
             where participacao.VaquinhaId == vaquinhaId && pagamento.Status == StatusPagamento.Confirmado
             orderby pagamento.DeclaradoEm descending, pagamento.Id descending
-            select new { Pagamento = pagamento, participacao.PessoaId, Nome = convite.Nome ?? perfil.Nome ?? "Organizador" }).ToListAsync(cancellationToken);
+            select new { Pagamento = pagamento, participacao.PessoaId, Nome = perfil.Apelido ?? convite.Nome ?? perfil.Nome ?? "Organizador", DaVaquinha = vaquinha.Categoria }).ToListAsync(cancellationToken);
 
-        return [.. linhas.Select(l => Converter(l.Pagamento, l.PessoaId, l.Nome))];
+        return [.. linhas.Select(l => Converter(l.Pagamento, l.PessoaId, l.Nome, l.DaVaquinha))];
     }
 
     public async Task<Pagina<RegistroDePagamento>> PaginarRegistrosAsync(Guid vaquinhaId, Guid? participanteId, string? busca, string? categoria, Paginacao paginacao, CancellationToken cancellationToken)
@@ -171,8 +172,9 @@ public sealed class RepositorioFinanceiro : IRepositorioFinanceiro, IRepositorio
             from convite in convites.DefaultIfEmpty()
             join f in _contexto.Perfis.AsNoTracking() on participacao.PessoaId equals f.PessoaId into perfis
             from perfil in perfis.DefaultIfEmpty()
+            join vaquinha in _contexto.Vaquinhas.AsNoTracking() on participacao.VaquinhaId equals vaquinha.Id
             where participacao.VaquinhaId == vaquinhaId && pagamento.Status == StatusPagamento.Confirmado
-            select new { Pagamento = pagamento, participacao.PessoaId, Nome = convite.Nome ?? perfil.Nome ?? "Organizador" };
+            select new { Pagamento = pagamento, participacao.PessoaId, Nome = perfil.Apelido ?? convite.Nome ?? perfil.Nome ?? "Organizador", DaVaquinha = vaquinha.Categoria };
         if (participanteId is { } pessoa)
         {
             consulta = consulta.Where(x => x.PessoaId == pessoa);
@@ -186,7 +188,7 @@ public sealed class RepositorioFinanceiro : IRepositorioFinanceiro, IRepositorio
 
         if (!string.IsNullOrEmpty(categoria))
         {
-            consulta = consulta.Where(x => (x.Pagamento.Categoria ?? CategoriaDePagamento.Outros) == categoria);
+            consulta = consulta.Where(x => (x.DaVaquinha ?? x.Pagamento.Categoria ?? CategoriaDePagamento.Outros) == categoria);
         }
 
         var total = await consulta.CountAsync(cancellationToken);
@@ -194,12 +196,12 @@ public sealed class RepositorioFinanceiro : IRepositorioFinanceiro, IRepositorio
             .OrderByDescending(x => x.Pagamento.DeclaradoEm).ThenByDescending(x => x.Pagamento.Id)
             .Skip(paginacao.Pular).Take(paginacao.Tamanho)
             .ToListAsync(cancellationToken);
-        return new Pagina<RegistroDePagamento>([.. linhas.Select(l => Converter(l.Pagamento, l.PessoaId, l.Nome))], paginacao.Pagina, paginacao.Tamanho, total);
+        return new Pagina<RegistroDePagamento>([.. linhas.Select(l => Converter(l.Pagamento, l.PessoaId, l.Nome, l.DaVaquinha))], paginacao.Pagina, paginacao.Tamanho, total);
     }
 
-    private static RegistroDePagamento Converter(PagamentoRegistro p, Guid pessoaId, string nome) =>
+    private static RegistroDePagamento Converter(PagamentoRegistro p, Guid pessoaId, string nome, string? categoriaDaVaquinha) =>
         new(p.Id, p.ParticipacaoId, pessoaId, nome, p.Valor, p.Titulo ?? "Pagamento", p.Data ?? Calendario.Dia(p.DeclaradoEm),
-            p.Categoria ?? CategoriaDePagamento.Outros, p.DeclaradoPor, p.DeclaradoEm, p.ExcluidoEm, p.ExcluidoPor, p.SubstituiId, p.EfetivadoPelaRegra);
+            categoriaDaVaquinha ?? p.Categoria ?? CategoriaDePagamento.Outros, p.DeclaradoPor, p.DeclaradoEm, p.ExcluidoEm, p.ExcluidoPor, p.SubstituiId, p.EfetivadoPelaRegra);
 
     public async Task LancarAsync(NovoRegistro novo, CancellationToken cancellationToken)
     {
@@ -230,6 +232,10 @@ public sealed class RepositorioFinanceiro : IRepositorioFinanceiro, IRepositorio
                 throw new ValorExcedeDisponivelException();
             }
 
+            // Uma correção sem categoria mantém a que o lançamento original tinha.
+            var categoriaGravada = novo.Categoria ?? (novo.SubstituiId is { } anterior
+                ? await _contexto.Pagamentos.AsNoTracking().Where(p => p.Id == anterior).Select(p => p.Categoria).SingleOrDefaultAsync(cancellationToken)
+                : null);
             _contexto.Pagamentos.Add(new PagamentoRegistro
             {
                 Id = pagamento.Id,
@@ -242,7 +248,7 @@ public sealed class RepositorioFinanceiro : IRepositorioFinanceiro, IRepositorio
                 DecididoEm = pagamento.DecididoEm,
                 Titulo = novo.Titulo,
                 Data = novo.Data,
-                Categoria = novo.Categoria,
+                Categoria = categoriaGravada,
                 Chave = novo.Chave,
                 SubstituiId = novo.SubstituiId,
             });
@@ -288,7 +294,7 @@ public sealed class RepositorioFinanceiro : IRepositorioFinanceiro, IRepositorio
         from convite in convites.DefaultIfEmpty()
         join f in _contexto.Perfis.AsNoTracking() on participacao.PessoaId equals f.PessoaId into perfis
         from perfil in perfis.DefaultIfEmpty()
-        select new LinhaDeParticipacao { Participacao = participacao, Cota = participacao.Cota, Nome = convite.Nome ?? perfil.Nome ?? "Organizador" };
+        select new LinhaDeParticipacao { Participacao = participacao, Cota = participacao.Cota, Nome = perfil.Apelido ?? convite.Nome ?? perfil.Nome ?? "Organizador" };
 
     private async Task<ParticipacaoFinanceira> ReconstituirAsync(LinhaDeParticipacao linha, CancellationToken cancellationToken)
     {

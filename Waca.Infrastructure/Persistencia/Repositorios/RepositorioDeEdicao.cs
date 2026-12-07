@@ -27,7 +27,7 @@ public sealed class RepositorioDeEdicao(WacaDbContext contexto) : IRepositorioDe
         }
 
         var vaquinha = await contexto.Vaquinhas.AsNoTracking().Where(v => v.Id == grupoId)
-            .Select(v => new { v.Nome, v.ValorProspectado, v.CotaPorParticipante }).SingleOrDefaultAsync(ct);
+            .Select(v => new { v.Nome, v.ValorProspectado, v.CotaPorParticipante, v.Categoria }).SingleOrDefaultAsync(ct);
         if (vaquinha is null)
         {
             return null;
@@ -44,11 +44,11 @@ public sealed class RepositorioDeEdicao(WacaDbContext contexto) : IRepositorioDe
             WHERE p.vaquinha_id = {0} AND x.status = 'Confirmado' AND x.excluido_em IS NULL
             """, grupoId).ToListAsync(ct))[0];
         return new CabecalhoDoGrupo(vaquinha.Nome, detalhes?.Descricao, detalhes?.TemImagem ?? false, ativos, combinado,
-            vaquinha.ValorProspectado, vaquinha.CotaPorParticipante, arrecadado);
+            vaquinha.ValorProspectado, vaquinha.CotaPorParticipante, arrecadado, vaquinha.Categoria);
     }
 
     public async Task SalvarAsync(string tipo, Guid grupoId, string nome, string? descricao, MudancaDeImagem? imagem, Guid autorId,
-        EdicaoRegistrada registro, CancellationToken ct, decimal? valorProspectado = null, decimal? cotaPorParticipante = null)
+        EdicaoRegistrada registro, CancellationToken ct, decimal? valorProspectado = null, decimal? cotaPorParticipante = null, string? categoria = null)
     {
         await using var transacao = await contexto.Database.BeginTransactionAsync(ct);
         try
@@ -76,7 +76,8 @@ public sealed class RepositorioDeEdicao(WacaDbContext contexto) : IRepositorioDe
             {
                 await contexto.Vaquinhas.Where(v => v.Id == grupoId).ExecuteUpdateAsync(s => s.SetProperty(v => v.Nome, nome)
                     .SetProperty(v => v.ValorProspectado, valorProspectado)
-                    .SetProperty(v => v.CotaPorParticipante, cotaPorParticipante), ct);
+                    .SetProperty(v => v.CotaPorParticipante, cotaPorParticipante)
+                    .SetProperty(v => v.Categoria, categoria), ct);
                 var d = await contexto.Detalhes.SingleOrDefaultAsync(x => x.VaquinhaId == grupoId, ct);
                 if (d is null)
                 {

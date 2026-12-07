@@ -25,7 +25,7 @@ public sealed class RepositorioParticipacoes : IRepositorioParticipacoes
             from perfil in perfis.DefaultIfEmpty()
             where participacao.VaquinhaId == vaquinhaId && participacao.SaiuEm == null
             orderby participacao.AtivadaEm, participacao.Id
-            select new { participacao.Id, Nome = convite.Nome ?? perfil.Nome ?? "Organizador", Email = convite.Email ?? "", participacao.Cota, participacao.AtivadaEm })
+            select new { participacao.Id, Nome = perfil.Apelido ?? convite.Nome ?? perfil.Nome ?? "Organizador", Email = convite.Email ?? "", participacao.Cota, participacao.AtivadaEm })
             .ToListAsync(cancellationToken);
 
         return linhas.Select(l => new ParticipanteResumo(l.Id, l.Nome, l.Email, l.Cota, l.AtivadaEm)).ToArray();

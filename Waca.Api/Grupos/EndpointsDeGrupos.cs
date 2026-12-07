@@ -43,17 +43,17 @@ public sealed record RespostaDeChaveCompartilhada(string Tipo, string Valor)
 }
 
 public sealed record RespostaDoPerfilDoMembro(Guid PessoaId, string Nome, bool Criador, bool SouEu, bool TemFoto, string? Telefone,
-    IReadOnlyList<RespostaDeChaveCompartilhada> ChavesPix, IReadOnlyList<GrupoEmComum> GruposEmComum)
+    IReadOnlyList<RespostaDeChaveCompartilhada> ChavesPix, IReadOnlyList<GrupoEmComum> GruposEmComum, string? NomeCompleto = null)
 {
     public override string ToString() => nameof(RespostaDoPerfilDoMembro);
 }
 
 public sealed record RespostaDoCabecalho(string Nome, string? Descricao, bool TemImagem, bool SouCriador, int Participantes, string Total,
-    string? ValorProspectado = null, string? CotaPorParticipante = null, string? Arrecadado = null);
+    string? ValorProspectado = null, string? CotaPorParticipante = null, string? Arrecadado = null, string? Categoria = null);
 
 /// <summary>Imagem em Base64; ausente mantém a atual, salvo se <see cref="RemoverImagem"/>.</summary>
 public sealed record PedidoDeEdicao(string? Nome, string? Descricao, string? Imagem, bool RemoverImagem,
-    string? ValorProspectado = null, string? CotaPorParticipante = null)
+    string? ValorProspectado = null, string? CotaPorParticipante = null, string? Categoria = null)
 {
     public override string ToString() => nameof(PedidoDeEdicao);
 }
@@ -162,20 +162,20 @@ public static class EndpointsDeGrupos
             var m = await c.PerfilDoMembroAsync(Tipo(tipo), id, pessoaId, ct);
             http.Response.Headers.CacheControl = "private, no-store";
             return Results.Ok(new RespostaDoPerfilDoMembro(m.PessoaId, m.Nome, m.Criador, m.SouEu, m.TemFoto, m.Telefone,
-                [.. m.ChavesPix.Select(k => new RespostaDeChaveCompartilhada(k.Tipo.ToString().ToLowerInvariant(), k.Valor))], m.GruposEmComum));
+                [.. m.ChavesPix.Select(k => new RespostaDeChaveCompartilhada(k.Tipo.ToString().ToLowerInvariant(), k.Valor))], m.GruposEmComum, m.NomeCompleto));
         }));
 
         g.MapGet("{tipo}/{id:guid}/cabecalho", (string tipo, Guid id, EdicaoDeGrupoCasosDeUso c, ILoggerFactory logs, CancellationToken ct) => Executar(logs, async () =>
         {
             var (d, souCriador) = await c.CabecalhoAsync(Tipo(tipo), id, ct);
             return Results.Ok(new RespostaDoCabecalho(d.Nome, d.Descricao, d.TemImagem, souCriador, d.Participantes, D(d.Total)!,
-                D(d.ValorProspectado), souCriador ? D(d.CotaPorParticipante) : null, tipo == TipoDeGrupo.Waquinha ? D(d.Arrecadado) : null));
+                D(d.ValorProspectado), souCriador ? D(d.CotaPorParticipante) : null, tipo == TipoDeGrupo.Waquinha ? D(d.Arrecadado) : null, d.Categoria));
         }));
 
         g.MapPost("{tipo}/{id:guid}/edicao", (string tipo, Guid id, PedidoDeEdicao? p, EdicaoDeGrupoCasosDeUso c, ILoggerFactory logs, CancellationToken ct) => Executar(logs, async () =>
         {
             await c.EditarAsync(Tipo(tipo), id, p?.Nome, p?.Descricao, Imagem(p?.Imagem), p?.RemoverImagem == true, ct,
-                new PlanoInformado(p?.ValorProspectado, p?.CotaPorParticipante));
+                new PlanoInformado(p?.ValorProspectado, p?.CotaPorParticipante, p?.Categoria));
             return Results.NoContent();
         }));
 

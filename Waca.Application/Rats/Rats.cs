@@ -154,7 +154,7 @@ public sealed class RatsCasosDeUso(
         foreach (var id in ids)
         {
             var perfil = await perfis.ObterAsync(id, ct);
-            var nome = perfil.Nome ?? (await contas.EmailAsync(id, ct))?.Split('@')[0] ?? "Membro";
+            var nome = perfil.NomeExibido ?? (await contas.EmailAsync(id, ct))?.Split('@')[0] ?? "Membro";
             membros.Add(new MembroDoRats(id, nome, id == eu, livro.SaldoDe(id), perfil.TipoDaFoto is not null, await perfis.ListarChavesAsync(id, ct)));
         }
 

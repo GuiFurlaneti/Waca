@@ -11,6 +11,7 @@ import {
 } from "../api";
 import { mensagemDe } from "../mensagens";
 import { lerComoBase64 } from "./Arquivo";
+import { categoria as dadosDaCategoria, SeletorDeCategoria } from "./Categorias";
 import { BotaoDeConvite } from "./ConviteDoGrupo";
 import { EnvioDeImagem } from "./EnvioDeImagem";
 import { ExcluirGrupo } from "./ExcluirGrupo";
@@ -68,6 +69,7 @@ export function CabecalhoDoGrupo({
           <span className="apoio">
             <IconeDoTipo tipo={tipo} /> {tipo === "rats" ? "Rats" : "Waquinha"}
             {dados.souCriador ? " · você criou" : ""}
+            {dados.categoria ? ` · ${dadosDaCategoria(dados.categoria).nome}` : ""}
           </span>
         </div>
         {dados.souCriador && (
@@ -136,6 +138,7 @@ export function CabecalhoDoGrupo({
 function Edicao({ tipo, id, dados, aoCancelar, aoSalvar }: { tipo: TipoDeGrupo; id: string; dados: Dados; aoCancelar: () => void; aoSalvar: () => Promise<void> }) {
   const [nome, setNome] = useState(dados.nome);
   const [descricao, setDescricao] = useState(dados.descricao ?? "");
+  const [categoria, setCategoria] = useState(dados.categoria ?? "");
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [remover, setRemover] = useState(false);
   const [participantes, setParticipantes] = useState<Participante[]>([]);
@@ -185,7 +188,7 @@ function Edicao({ tipo, id, dados, aoCancelar, aoSalvar }: { tipo: TipoDeGrupo; 
         descricao: descricao.trim(),
         imagem: arquivo ? await lerComoBase64(arquivo) : null,
         removerImagem: remover,
-        ...(tipo === "waquinha" ? { valorProspectado: valorEmReais(plano.meta)!, cotaPorParticipante: valorEmReais(plano.cota)! } : {}),
+        ...(tipo === "waquinha" ? { valorProspectado: valorEmReais(plano.meta)!, cotaPorParticipante: valorEmReais(plano.cota)!, categoria } : {}),
       });
       await aoSalvar();
     } catch (f) {
@@ -225,6 +228,12 @@ function Edicao({ tipo, id, dados, aoCancelar, aoSalvar }: { tipo: TipoDeGrupo; 
       <textarea id="g-descricao" rows={3} maxLength={500} value={descricao} onChange={(e) => setDescricao(e.target.value)} />
       {tipo === "waquinha" && (
         <>
+          <SeletorDeCategoria valor={categoria} aoMudar={setCategoria} />
+          <p className="apoio">
+            {dados.categoria
+              ? "Todos os pagamentos desta Waquinha contam nesta categoria. Mudar não altera valores nem o histórico."
+              : "Enquanto não houver categoria, cada pagamento antigo conta na própria. Ao escolher uma, todos passam a contar nela."}
+          </p>
           <CamposDoPlano id="g" plano={plano} aoMudar={setPlano} />
           <p className="apoio">Mudar a meta ou a cota sugerida não altera as cotas de quem já participa nem os pagamentos.</p>
         </>

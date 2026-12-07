@@ -88,7 +88,7 @@ internal sealed class RepositorioFinanceiroFalso : IRepositorioFinanceiro, IRepo
 
         Itens[Itens.FindIndex(i => i.Participacao.Id == atual.Id)] = (copia, nome);
         Registros.Add(new RegistroDePagamento(novo.Id, novo.ParticipacaoId, atual.ParticipanteId, nome, novo.Valor.Valor, novo.Titulo, novo.Data,
-            novo.Categoria, novo.Autor, novo.Agora, null, null, novo.SubstituiId, false));
+            novo.Categoria ?? "outros", novo.Autor, novo.Agora, null, null, novo.SubstituiId, false));
     }
 
     public Task ExcluirAsync(Guid participacaoId, Guid pagamentoId, Guid autor, DateTimeOffset agora, CancellationToken cancellationToken)
@@ -226,7 +226,7 @@ public class RegistrosDePagamentoTests
     [Theory]
     [InlineData("0", "Pizza", "alimento", 1, "Valor")]
     [InlineData("10", " ", "alimento", 1, "Titulo")]
-    [InlineData("10", "Pizza", "viagem", 1, "Categoria")]
+    [InlineData("10", "Pizza", "inexistente", 1, "Categoria")]
     [InlineData("10", "Pizza", "alimento", 3, "Data")]
     public async Task Entrada_invalida_nao_grava(string valor, string titulo, string categoria, int dia, string campo)
     {

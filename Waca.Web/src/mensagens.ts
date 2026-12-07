@@ -66,6 +66,7 @@ export function mensagemDe(erro: unknown): string {
         return (
           {
             nome: "Informe seu nome completo (de 2 a 120 caracteres).",
+            apelido: "O apelido pode ter até 120 caracteres.",
             email: "Informe um e-mail válido.",
             telefone: "Informe um telefone com DDD, como (11) 91234-5678.",
             cpf: "CPF inválido. Confira os números.",
@@ -112,6 +113,7 @@ export function mensagemDe(erro: unknown): string {
         return "O convite só pode ser enviado para usuários existentes. Esta pessoa ainda não tem conta no Waca.";
       case "waquinha_invalida":
         return {
+          categoria: "Escolha uma categoria da lista.",
           imagem: "A imagem deve ser PNG, JPEG ou WebP válida.",
           valorprospectado: "O valor prospectado deve ser maior que zero, com centavos exatos.",
           cotaporparticipante: "A cota deve ser maior que zero, com centavos exatos e de até R$ 10.000,00.",
@@ -160,6 +162,7 @@ export function mensagemDe(erro: unknown): string {
             imagem: "A imagem deve ser PNG, JPEG ou WebP válida.",
             nome: "Informe um nome de até 80 caracteres.",
             descricao: "A descrição pode ter até 500 caracteres.",
+            categoria: "Escolha uma categoria da lista.",
             valorprospectado: "O valor prospectado deve ser maior que zero, com centavos exatos.",
             cotaporparticipante: "A cota deve ser maior que zero, com centavos exatos e de até R$ 10.000,00.",
             cota: "Informe a cota de quem entrar pelo link, maior que zero e com centavos exatos.",

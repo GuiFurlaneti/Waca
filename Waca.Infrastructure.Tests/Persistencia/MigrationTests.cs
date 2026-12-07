@@ -99,10 +99,11 @@ public class MigrationTests(ServidorPostgres servidor)
                 ("somente_criador_registra", "boolean", "NO"),
                 ("cota_por_participante", "numeric", "YES"),
                 ("valor_prospectado", "numeric", "YES"),
+                ("categoria", "character varying", "YES"),
             ],
             colunas.Select(c => ((string)c[0]!, (string)c[1]!, (string)c[2]!)));
         Assert.All(colunas, c => Assert.Equal((string)c[0]! == "somente_criador_registra" ? "false" : null, c[3] as string));
-        Assert.All(colunas, c => Assert.Null(c[4]));
+        Assert.All(colunas, c => Assert.Equal((string)c[0]! == "categoria" ? 20 : (int?)null, c[4] as int?));
     }
 
     [Fact]

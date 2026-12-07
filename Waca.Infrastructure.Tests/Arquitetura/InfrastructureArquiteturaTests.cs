@@ -67,7 +67,7 @@ public class InfrastructureArquiteturaTests
         var entidade = contexto.Model.GetEntityTypes().Single(e => e.GetTableName() == "vaquinhas");
         Assert.Equal("vaquinhas", entidade.GetTableName());
         Assert.Equal(
-            ["cota_por_participante", "criada_em", "id", "nome", "organizador_id", "somente_criador_registra", "valor_prospectado"],
+            ["categoria", "cota_por_participante", "criada_em", "id", "nome", "organizador_id", "somente_criador_registra", "valor_prospectado"],
             entidade.GetProperties().Select(p => p.GetColumnName()).Order());
         Assert.Equal("id", Assert.Single(entidade.FindPrimaryKey()!.Properties).GetColumnName());
         Assert.Equal(Microsoft.EntityFrameworkCore.Metadata.ValueGenerated.Never, entidade.FindProperty("Id")!.ValueGenerated);

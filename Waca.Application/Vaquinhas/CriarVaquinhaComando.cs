@@ -8,4 +8,5 @@ namespace Waca.Application.Vaquinhas;
 /// vêm do ator atual, do gerador de identificadores e do relógio.
 /// </remarks>
 public sealed record CriarVaquinhaComando(string Nome, string? ChaveDeIdempotencia = null, bool SomenteCriadorRegistra = false,
-    decimal? ValorProspectado = null, decimal? CotaPorParticipante = null, decimal? CotaDoCriador = null);
+    decimal? ValorProspectado = null, decimal? CotaPorParticipante = null, decimal? CotaDoCriador = null,
+    string? Categoria = null);

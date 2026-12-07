@@ -55,7 +55,7 @@ public sealed record GrupoEmComum(string Tipo, Guid Id, string Nome, bool SouCri
 
 /// <summary>Resumo de um membro para outro do mesmo grupo. O telefone só vem quando a pessoa autorizou.</summary>
 public sealed record PerfilDoMembro(Guid PessoaId, string Nome, bool Criador, bool SouEu, bool TemFoto, string? Telefone,
-    IReadOnlyList<Waca.Application.Perfis.ChavePixDoPerfil> ChavesPix, IReadOnlyList<GrupoEmComum> GruposEmComum)
+    IReadOnlyList<Waca.Application.Perfis.ChavePixDoPerfil> ChavesPix, IReadOnlyList<GrupoEmComum> GruposEmComum, string? NomeCompleto = null)
 {
     public override string ToString() => nameof(PerfilDoMembro);
 }

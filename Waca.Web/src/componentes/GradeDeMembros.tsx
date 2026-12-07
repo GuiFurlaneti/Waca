@@ -103,6 +103,7 @@ function Resumo({
     <div className="resumo-membro">
       <Foto url={perfil.temFoto ? urlDaFoto(tipo, grupoId, perfil.pessoaId) : null} classe="foto-grande" />
       <strong className="nome-destaque">{nomeProprio(perfil.nome)}</strong>
+      {perfil.nomeCompleto && perfil.nomeCompleto !== perfil.nome && <span className="apoio">{nomeProprio(perfil.nomeCompleto)}</span>}
       <span className="apoio">
         {perfil.criador ? "Organizador" : "Participante"}
         {perfil.souEu ? " · você" : ""}

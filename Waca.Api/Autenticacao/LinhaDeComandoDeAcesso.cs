@@ -32,7 +32,7 @@ public static class LinhaDeComandoDeAcesso
             }
 
             await escopo.ServiceProvider.GetRequiredService<IRepositorioPerfis>()
-                .SalvarAsync(administrador, new DadosDoPerfil("Admin", null, null, null), CancellationToken.None);
+                .SalvarAsync(administrador, new DadosDoPerfil("Admin", null, null, null, Apelido: "Admin"), CancellationToken.None);
             Console.WriteLine("Administrador criado. A senha precisará ser trocada na primeira entrada.");
             return 0;
         }
@@ -77,7 +77,7 @@ public static class LinhaDeComandoDeAcesso
 
         var perfis = escopo.ServiceProvider.GetRequiredService<IRepositorioPerfis>();
         var atual = await perfis.ObterAsync(id, CancellationToken.None);
-        await perfis.SalvarAsync(id, atual with { Nome = atual.Nome ?? Nomes.Capitalizar(nome), Cpf = cpf }, CancellationToken.None);
+        await perfis.SalvarAsync(id, atual with { Nome = atual.Nome ?? Nomes.Capitalizar(nome), Apelido = atual.Apelido ?? atual.Nome ?? Nomes.Capitalizar(nome), Cpf = cpf }, CancellationToken.None);
         Console.WriteLine(admin ? "Acesso de administrador definido." : "Acesso definido.");
         return 0;
     }

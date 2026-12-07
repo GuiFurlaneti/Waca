@@ -18,6 +18,7 @@ internal sealed class PerfilRegistroConfiguracao : IEntityTypeConfiguration<Perf
         builder.HasKey(p => p.PessoaId).HasName("pk_perfis");
         builder.Property(p => p.PessoaId).HasColumnName("pessoa_id").HasColumnType("uuid").ValueGeneratedNever();
         builder.Property(p => p.Nome).HasColumnName("nome").HasColumnType("character varying(120)").HasMaxLength(120);
+        builder.Property(p => p.Apelido).HasColumnName("apelido").HasColumnType("character varying(120)").HasMaxLength(120);
         builder.Property(p => p.Telefone).HasColumnName("telefone").HasColumnType("character varying(20)").HasMaxLength(20);
         builder.Property(p => p.MostrarTelefone).HasColumnName("mostrar_telefone").HasDefaultValue(false);
         builder.Property(p => p.CpfCifrado).HasColumnName("cpf_cifrado").HasColumnType("text");

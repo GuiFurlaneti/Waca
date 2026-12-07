@@ -30,18 +30,19 @@ public sealed class RepositorioPerfis : IRepositorioPerfis
         var p = await _contexto.Perfis
             .AsNoTracking()
             .Where(x => x.PessoaId == pessoaId)
-            .Select(x => new { x.Nome, x.Telefone, x.MostrarTelefone, x.CpfCifrado, x.FotoTipo, x.EmailDeContato, x.Tema })
+            .Select(x => new { x.Nome, x.Telefone, x.MostrarTelefone, x.CpfCifrado, x.FotoTipo, x.EmailDeContato, x.Tema, x.Apelido })
             .SingleOrDefaultAsync(cancellationToken);
 
         return p is null
             ? DadosDoPerfil.Vazio
-            : new DadosDoPerfil(p.Nome, p.Telefone, p.CpfCifrado is null ? null : _protetor.Unprotect(p.CpfCifrado), p.FotoTipo, p.MostrarTelefone, p.EmailDeContato, p.Tema);
+            : new DadosDoPerfil(p.Nome, p.Telefone, p.CpfCifrado is null ? null : _protetor.Unprotect(p.CpfCifrado), p.FotoTipo, p.MostrarTelefone, p.EmailDeContato, p.Tema, p.Apelido);
     }
 
     public Task SalvarAsync(Guid pessoaId, DadosDoPerfil dados, CancellationToken cancellationToken) =>
         AlterarPerfilAsync(pessoaId, p =>
         {
             p.Nome = dados.Nome;
+            p.Apelido = dados.Apelido;
             p.Telefone = dados.Telefone;
             p.MostrarTelefone = dados.MostrarTelefone;
             p.EmailDeContato = dados.EmailDeContato;

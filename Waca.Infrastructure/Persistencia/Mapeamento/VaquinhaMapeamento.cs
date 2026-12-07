@@ -17,6 +17,7 @@ internal static class VaquinhaMapeamento
         SomenteCriadorRegistra = vaquinha.SomenteCriadorRegistra,
         ValorProspectado = vaquinha.ValorProspectado,
         CotaPorParticipante = vaquinha.CotaPorParticipante,
+        Categoria = vaquinha.Categoria,
     };
 
     /// <summary>
@@ -36,6 +37,7 @@ internal static class VaquinhaMapeamento
             {
                 ValorProspectado = registro.ValorProspectado,
                 CotaPorParticipante = registro.CotaPorParticipante,
+                Categoria = registro.Categoria,
             };
         }
         catch (ArgumentException excecao)

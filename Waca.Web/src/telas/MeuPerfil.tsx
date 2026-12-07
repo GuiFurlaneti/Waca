@@ -31,6 +31,7 @@ const TIPOS: Record<TipoDeChavePix, string> = { cpf: "CPF", cnpj: "CNPJ", email:
 export function MeuPerfil({ aoSair, administrador }: { aoSair: () => void; administrador: boolean }) {
   const [perfil, setPerfil] = useState<Perfil | null>(null);
   const [nome, setNome] = useState("");
+  const [apelido, setApelido] = useState("");
   const [telefone, setTelefone] = useState("");
   const [mostrarTelefone, setMostrarTelefone] = useState(false);
   const [cpf, setCpf] = useState("");
@@ -48,6 +49,7 @@ export function MeuPerfil({ aoSair, administrador }: { aoSair: () => void; admin
   function aplicar(p: Perfil) {
     setPerfil(p);
     setNome(p.nome ?? "");
+    setApelido(p.apelido ?? "");
     setTelefone(p.telefone ?? "");
     setMostrarTelefone(p.mostrarTelefone);
     setCpf("");
@@ -189,13 +191,18 @@ export function MeuPerfil({ aoSair, administrador }: { aoSair: () => void; admin
               e.preventDefault();
               void executar(
                 "dados",
-                async () => aplicar(await salvarPerfil({ nome, telefone, mostrarTelefone, ...(perfil.emailEditavel ? { email: email.trim() } : {}), ...(cpf.trim() ? { cpf: cpf.trim() } : {}) })),
+                async () => aplicar(await salvarPerfil({ nome, apelido, telefone, mostrarTelefone, ...(perfil.emailEditavel ? { email: email.trim() } : {}), ...(cpf.trim() ? { cpf: cpf.trim() } : {}) })),
                 "Dados salvos.",
               );
             }}
           >
             <label htmlFor="p-nome">Nome completo</label>
             <input id="p-nome" autoComplete="name" value={nome} maxLength={120} onChange={(e) => setNome(e.target.value)} />
+            <label htmlFor="p-apelido">Apelido</label>
+            <input id="p-apelido" autoComplete="nickname" value={apelido} maxLength={120} onChange={(e) => setApelido(e.target.value)} aria-describedby="p-apelido-ajuda" />
+            <p id="p-apelido-ajuda" className="apoio">
+              É como você aparece para quem divide grupos com você. Em branco, vale o nome completo.
+            </p>
             <label htmlFor="p-email">E-mail</label>
             <input
               id="p-email"

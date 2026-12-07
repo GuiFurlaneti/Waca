@@ -3,12 +3,12 @@ import { Modal } from "./Modal";
 import { editarRegistro, excluirRegistro, listarRegistros, registrarPagamento, type RegistroDePagamento, type VisaoDosRegistros } from "../api";
 import { mensagemDe } from "../mensagens";
 import { Calendario } from "./Calendario";
-import { CATEGORIAS, categoria, IconeDaCategoria, SeletorDeCategoria } from "./Categorias";
+import { CATEGORIAS, categoria, IconeDaCategoria } from "./Categorias";
 import { Paginacao } from "./Paginacao";
 import { decimal, dia, hoje, moeda, nomeProprio, registro } from "./Formato";
 
-type Formulario = { id: string | null; participacaoId: string; titulo: string; valor: string; data: string; categoria: string };
-const novo = (participacaoId: string): Formulario => ({ id: null, participacaoId, titulo: "", valor: "", data: hoje(), categoria: "" });
+type Formulario = { id: string | null; participacaoId: string; titulo: string; valor: string; data: string };
+const novo = (participacaoId: string): Formulario => ({ id: null, participacaoId, titulo: "", valor: "", data: hoje() });
 
 /** Pagamentos de uma Waquinha: lançamento direto (sem aprovação), correção e exclusão conforme a permissão. */
 export function Pagamentos({ vaquinhaId, aoMudar }: { vaquinhaId: string; aoMudar: () => void }) {
@@ -48,7 +48,7 @@ export function Pagamentos({ vaquinhaId, aoMudar }: { vaquinhaId: string; aoMuda
   }
 
   const editar = (r: RegistroDePagamento) =>
-    setForm({ id: r.id, participacaoId: r.participacaoId, titulo: r.titulo, valor: r.valor.replace(".", ","), data: r.data, categoria: r.categoria });
+    setForm({ id: r.id, participacaoId: r.participacaoId, titulo: r.titulo, valor: r.valor.replace(".", ","), data: r.data });
 
   return (
     <>
@@ -87,6 +87,7 @@ export function Pagamentos({ vaquinhaId, aoMudar }: { vaquinhaId: string; aoMuda
 
       <div className="filtros">
         <input type="search" aria-label="Buscar pagamento" placeholder="Buscar por título" maxLength={80} value={filtro.busca} onChange={(e) => setFiltro({ ...filtro, busca: e.target.value, pagina: 1 })} />
+        {dados && !dados.categoria && (
         <select aria-label="Filtrar por categoria" value={filtro.categoria} onChange={(e) => setFiltro({ ...filtro, categoria: e.target.value, pagina: 1 })}>
           <option value="">Todas as categorias</option>
           {CATEGORIAS.map((c) => (
@@ -95,6 +96,7 @@ export function Pagamentos({ vaquinhaId, aoMudar }: { vaquinhaId: string; aoMuda
             </option>
           ))}
         </select>
+        )}
       </div>
 
       {dados && dados.itens.length === 0 && <p className="vazio">{filtro.busca || filtro.categoria ? "Nenhum pagamento com esse filtro." : "Nenhum pagamento registrado."}</p>}
@@ -182,7 +184,7 @@ function FormularioDePagamento({
     e.preventDefault();
     setErro(null);
     setOcupado(true);
-    const pedido = { participacaoId: form.participacaoId, titulo: form.titulo.trim(), valor: decimal(form.valor), data: form.data, categoria: form.categoria };
+    const pedido = { participacaoId: form.participacaoId, titulo: form.titulo.trim(), valor: decimal(form.valor), data: form.data };
     try {
       if (form.id) await editarRegistro(vaquinhaId, form.id, pedido);
       else await registrarPagamento(vaquinhaId, pedido, chave.current);
@@ -214,13 +216,12 @@ function FormularioDePagamento({
       <input id="pg-valor" inputMode="decimal" autoComplete="off" value={form.valor} onChange={(e) => setForm({ ...form, valor: e.target.value })} />
       {destino && !form.id && <p className="apoio">Falta da cota: {moeda(destino.disponivel)}</p>}
       <Calendario rotulo="Data do pagamento" valor={form.data} aoMudar={(data) => setForm({ ...form, data })} />
-      <SeletorDeCategoria valor={form.categoria} aoMudar={(c) => setForm({ ...form, categoria: c })} />
       {erro && (
         <p className="erro" role="alert">
           {erro}
         </p>
       )}
-      <button className="principal" disabled={ocupado || !form.participacaoId || !form.titulo.trim() || !form.valor.trim() || !form.categoria}>
+      <button className="principal" disabled={ocupado || !form.participacaoId || !form.titulo.trim() || !form.valor.trim()}>
         {ocupado ? "Salvando…" : form.id ? "Salvar correção" : "Registrar"}
       </button>
       <button type="button" className="secundario" onClick={aoCancelar}>

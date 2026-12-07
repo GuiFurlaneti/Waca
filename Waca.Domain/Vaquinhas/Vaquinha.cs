@@ -71,6 +71,9 @@ public sealed class Vaquinha
     /// <summary>Valor que se pretende arrecadar. Planejamento: não é o arrecadado nem a soma das cotas.</summary>
     public decimal? ValorProspectado { get; init; }
 
+    /// <summary>Categoria principal; os pagamentos a herdam. Nula nas Waquinhas anteriores a este campo.</summary>
+    public string? Categoria { get; init; }
+
     /// <summary>Cota sugerida em convites novos. Cada participação guarda a própria cota.</summary>
     public decimal? CotaPorParticipante { get; init; }
 

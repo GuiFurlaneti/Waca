@@ -9,7 +9,7 @@ namespace Waca.Api.Vaquinhas;
 
 /// <summary>Pedido de criação. O organizador é sempre o ator autenticado: nada além do nome é aceito.</summary>
 public sealed record PedidoDeCriacaoDeVaquinha(string? Nome, bool SomenteCriadorRegistra = false,
-    string? ValorProspectado = null, string? CotaPorParticipante = null, string? MinhaCota = null);
+    string? ValorProspectado = null, string? CotaPorParticipante = null, string? MinhaCota = null, string? Categoria = null);
 
 /// <summary>Cota do próprio organizador, em texto decimal com ponto.</summary>
 public sealed record PedidoDeMinhaCota(string? Cota);
@@ -112,9 +112,15 @@ public static partial class EndpointsDeVaquinhas
             return Results.BadRequest(new { erro = "waquinha_invalida", campo = e.Campo });
         }
 
+        var categoria = string.IsNullOrEmpty(pedido.Categoria) ? null : pedido.Categoria;
+        if (categoria is not null && !Waca.Domain.ObjetosDeValor.CategoriaDePagamento.Existe(categoria))
+        {
+            return Results.BadRequest(new { erro = "waquinha_invalida", campo = "categoria" });
+        }
+
         try
         {
-            var criada = await criar.ExecutarAsync(new CriarVaquinhaComando(nome, chave, pedido.SomenteCriadorRegistra, meta, cota, minhaCota), cancellationToken);
+            var criada = await criar.ExecutarAsync(new CriarVaquinhaComando(nome, chave, pedido.SomenteCriadorRegistra, meta, cota, minhaCota, categoria), cancellationToken);
             return Results.Json(Converter(criada), statusCode: StatusCodes.Status201Created);
         }
         catch (Exception falha) when (falha is not OperationCanceledException)

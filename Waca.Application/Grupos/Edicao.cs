@@ -14,10 +14,10 @@ namespace Waca.Application.Grupos;
 /// já pagou e pendências em aberto, como na lista de grupos) e a soma das despesas vigentes no Rats.
 /// </summary>
 public sealed record CabecalhoDoGrupo(string Nome, string? Descricao, bool TemImagem, int Participantes, decimal Total,
-    decimal? ValorProspectado = null, decimal? CotaPorParticipante = null, decimal Arrecadado = 0m);
+    decimal? ValorProspectado = null, decimal? CotaPorParticipante = null, decimal Arrecadado = 0m, string? Categoria = null);
 
 /// <summary>Meta e cota enviadas na edição: nulo mantém o valor, texto vazio apaga.</summary>
-public sealed record PlanoInformado(string? ValorProspectado, string? CotaPorParticipante);
+public sealed record PlanoInformado(string? ValorProspectado, string? CotaPorParticipante, string? Categoria = null);
 
 public sealed record EdicaoRegistrada(Guid Id, string AutorNome, DateTimeOffset Em, string Detalhe);
 
@@ -30,7 +30,7 @@ public interface IRepositorioDeEdicao
 
     /// <summary>Em uma transação: grava os dados do grupo e o registro de auditoria.</summary>
     Task SalvarAsync(string tipo, Guid grupoId, string nome, string? descricao, MudancaDeImagem? imagem, Guid autorId, EdicaoRegistrada registro, CancellationToken ct,
-        decimal? valorProspectado = null, decimal? cotaPorParticipante = null);
+        decimal? valorProspectado = null, decimal? cotaPorParticipante = null, string? categoria = null);
 
     Task AnotarAsync(string tipo, Guid grupoId, Guid autorId, EdicaoRegistrada registro, CancellationToken ct);
 
@@ -133,6 +133,7 @@ public sealed class EdicaoDeGrupoCasosDeUso(
         // Só a Waquinha tem planejamento. Alterá-lo não mexe em participações nem em pagamentos.
         var meta = atual.ValorProspectado;
         var cota = atual.CotaPorParticipante;
+        var categoria = atual.Categoria;
         if (tipo == TipoDeGrupo.Waquinha && plano is not null)
         {
             if (plano.ValorProspectado is not null)
@@ -143,6 +144,12 @@ public sealed class EdicaoDeGrupoCasosDeUso(
             if (plano.CotaPorParticipante is not null)
             {
                 cota = ValoresPlanejados.Ler(plano.CotaPorParticipante, ValoresPlanejados.CotaMaxima, "CotaPorParticipante");
+            }
+
+            // Trocar a categoria muda só a classificação: valores, datas e histórico dos pagamentos ficam como estão.
+            if (!string.IsNullOrEmpty(plano.Categoria))
+            {
+                categoria = CategoriaDePagamento.Existe(plano.Categoria) ? plano.Categoria : throw Invalida("Categoria", "Categoria desconhecida.");
             }
         }
 
@@ -156,12 +163,17 @@ public sealed class EdicaoDeGrupoCasosDeUso(
             mudancas.Add($"Cota por participante: {Reais(atual.CotaPorParticipante)} → {Reais(cota)}");
         }
 
+        if (categoria != atual.Categoria)
+        {
+            mudancas.Add($"Categoria: {CategoriaDePagamento.Nome(atual.Categoria)} → {CategoriaDePagamento.Nome(categoria)}");
+        }
+
         if (mudancas.Count == 0)
         {
             return;
         }
 
-        await repositorio.SalvarAsync(tipo, grupoId, novoNome, novaDescricao, mudanca, p.Eu, await RegistroAsync(p.Eu, string.Join("; ", mudancas), ct), ct, meta, cota);
+        await repositorio.SalvarAsync(tipo, grupoId, novoNome, novaDescricao, mudanca, p.Eu, await RegistroAsync(p.Eu, string.Join("; ", mudancas), ct), ct, meta, cota, categoria);
     }
 
     /// <summary>Auditoria de alterações feitas por outros caminhos, já autorizados por quem chama.</summary>
@@ -185,7 +197,7 @@ public sealed class EdicaoDeGrupoCasosDeUso(
 
     private async Task<EdicaoRegistrada> RegistroAsync(Guid autorId, string detalhe, CancellationToken ct)
     {
-        var nome = (await perfis.ObterAsync(autorId, ct)).Nome ?? ContaSemEmail.Apelido(atorAtual.ExigirEmail());
+        var nome = (await perfis.ObterAsync(autorId, ct)).NomeExibido ?? ContaSemEmail.Apelido(atorAtual.ExigirEmail());
         return new EdicaoRegistrada(gerador.NovoId(), nome.Length > 80 ? nome[..80] : nome, relogio.GetUtcNow(), detalhe.Length > 500 ? detalhe[..500] : detalhe);
     }
 

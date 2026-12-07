@@ -28,6 +28,13 @@ public static partial class DadosPessoais
         return nome is { Length: >= 2 and <= TamanhoMaximoDoNome } && !nome.Any(char.IsControl) ? nome : null;
     }
 
+    /// <summary>Texto livre, com os espaços arrumados; nulo se vazio, longo demais ou com caracteres de controle.</summary>
+    public static string? NormalizarApelido(string? texto)
+    {
+        var apelido = texto is null ? null : Espacos().Replace(texto.Trim(), " ");
+        return apelido is { Length: >= 1 and <= TamanhoMaximoDoNome } && !apelido.Any(char.IsControl) ? apelido : null;
+    }
+
     /// <summary>11 dígitos com os dois dígitos verificadores corretos. Aceita a pontuação usual.</summary>
     public static string? NormalizarCpf(string? texto)
     {

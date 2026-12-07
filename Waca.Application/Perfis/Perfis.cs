@@ -5,9 +5,12 @@ using Waca.Domain.Perfis;
 namespace Waca.Application.Perfis;
 
 /// <summary>Dados do perfil como são guardados. CPF e valores PIX ficam em texto claro só na memória.</summary>
-public sealed record DadosDoPerfil(string? Nome, string? Telefone, string? Cpf, string? TipoDaFoto, bool MostrarTelefone = false, string? EmailDeContato = null, string? Tema = null)
+public sealed record DadosDoPerfil(string? Nome, string? Telefone, string? Cpf, string? TipoDaFoto, bool MostrarTelefone = false, string? EmailDeContato = null, string? Tema = null, string? Apelido = null)
 {
     public static DadosDoPerfil Vazio { get; } = new(null, null, null, null);
+
+    /// <summary>Como a pessoa aparece para os outros: o apelido, ou o nome completo se não houver apelido.</summary>
+    public string? NomeExibido => string.IsNullOrWhiteSpace(Apelido) ? Nome : Apelido;
 
     /// <summary>Não expõe dados pessoais em logs.</summary>
     public override string ToString() => nameof(DadosDoPerfil);
@@ -21,13 +24,13 @@ public sealed record ChavePixDoPerfil(Guid Id, TipoDeChavePix Tipo, string Valor
 public sealed record Foto(byte[] Conteudo, string Tipo);
 
 /// <summary>O que o próprio dono vê. O CPF sai sempre mascarado.</summary>
-public sealed record MeuPerfil(string Email, string? Nome, string? Telefone, string? CpfMascarado, bool TemFoto, IReadOnlyList<ChavePixDoPerfil> ChavesPix, bool MostrarTelefone = false, string? Tema = null)
+public sealed record MeuPerfil(string Email, string? Nome, string? Telefone, string? CpfMascarado, bool TemFoto, IReadOnlyList<ChavePixDoPerfil> ChavesPix, bool MostrarTelefone = false, string? Tema = null, string? Apelido = null)
 {
     public override string ToString() => nameof(MeuPerfil);
 }
 
 /// <summary>Alteração parcial: campo nulo mantém o valor atual; texto vazio apaga.</summary>
-public sealed record AlteracaoDoPerfil(string? Nome, string? Telefone, string? Cpf, bool? MostrarTelefone = null, string? Email = null)
+public sealed record AlteracaoDoPerfil(string? Nome, string? Telefone, string? Cpf, bool? MostrarTelefone = null, string? Email = null, string? Apelido = null)
 {
     public override string ToString() => nameof(AlteracaoDoPerfil);
 }
@@ -98,7 +101,8 @@ public sealed class MeuPerfilCasosDeUso(IAtorAtual atorAtual, IRepositorioPerfis
             dados.TipoDaFoto is not null,
             chaves,
             dados.MostrarTelefone,
-            dados.Tema);
+            dados.Tema,
+            dados.Apelido);
     }
 
     /// <exception cref="EntradaInvalidaException">Campo Nome, Telefone ou Cpf inválido; nada é gravado.</exception>
@@ -116,7 +120,14 @@ public sealed class MeuPerfilCasosDeUso(IAtorAtual atorAtual, IRepositorioPerfis
             MostrarTelefone = alteracao.MostrarTelefone ?? atual.MostrarTelefone,
             // Contato informado pela pessoa, sem confirmação: nunca vale para entrar nem para receber convites.
             EmailDeContato = Aplicar(alteracao.Email, atual.EmailDeContato, DadosPessoais.NormalizarEmail, "Email"),
+            Apelido = Aplicar(alteracao.Apelido, atual.Apelido, DadosPessoais.NormalizarApelido, "Apelido"),
         };
+
+        // No primeiro preenchimento do nome, o apelido começa igual a ele.
+        if (atual.Nome is null && novo.Apelido is null)
+        {
+            novo = novo with { Apelido = novo.Nome };
+        }
 
         await Repositorio(async () =>
         {

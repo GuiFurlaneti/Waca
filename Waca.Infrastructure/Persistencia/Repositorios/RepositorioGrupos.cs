@@ -347,7 +347,7 @@ public sealed class RepositorioGrupos(WacaDbContext contexto) : IRepositorioGrup
     private const string Eventos = """
         WITH c AS (SELECT * FROM convites WHERE vaquinha_id = @grupo),
         p AS (
-            SELECT p.id, p.pessoa_id, p.ativada_em, COALESCE(c.nome, f.nome, 'Organizador') AS nome,
+            SELECT p.id, p.pessoa_id, p.convite_id, p.ativada_em, COALESCE(f.apelido, c.nome, f.nome, 'Organizador') AS nome,
                 COALESCE(c.cota, (SELECT a.valor_anterior FROM alteracoes_cota a WHERE a.participacao_id = p.id ORDER BY a.alterado_em, a.id LIMIT 1), p.cota) AS cota_inicial
             FROM participacoes p LEFT JOIN c ON c.id = p.convite_id LEFT JOIN perfis f ON f.pessoa_id = p.pessoa_id
             WHERE p.vaquinha_id = @grupo
@@ -355,7 +355,7 @@ public sealed class RepositorioGrupos(WacaDbContext contexto) : IRepositorioGrup
         g AS (SELECT g.*, p.nome, p.pessoa_id FROM pagamentos g JOIN p ON p.id = g.participacao_id),
         eventos AS (
             SELECT 'conviteEmitido' AS tipo, criado_em AS quando, nome::text AS nome, cota AS valor, NULL::text AS motivo, NULL::numeric AS anterior, NULL::uuid AS pessoa FROM c
-            UNION ALL SELECT 'conviteAceito', aceito_em, nome, cota, NULL, NULL, NULL FROM c WHERE aceito_em IS NOT NULL
+            UNION ALL SELECT 'conviteAceito', aceito_em, COALESCE((SELECT p.nome FROM p WHERE p.convite_id = c.id LIMIT 1), nome), cota, NULL, NULL, NULL FROM c WHERE aceito_em IS NOT NULL
             UNION ALL SELECT 'conviteRecusado', recusado_em, nome, cota, NULL, NULL, NULL FROM c WHERE recusado_em IS NOT NULL
             UNION ALL SELECT 'conviteRevogado', revogado_em, nome, cota, NULL, NULL, NULL FROM c WHERE revogado_em IS NOT NULL
             UNION ALL SELECT 'participacaoAtivada', ativada_em, nome, cota_inicial, NULL, NULL, pessoa_id FROM p

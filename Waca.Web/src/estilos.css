@@ -277,14 +277,9 @@ h3 { margin: 12px 0 0; font-size: 18px; }
 
 .icone-categoria { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--mint-light); color: var(--focus); }
 .icone-categoria svg, .envio-icone svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.cat-alimento { background: #fdefd9; color: #8a5400; }
-.cat-bebida { background: #fde6ee; color: #9b2c55; }
-.cat-lazer { background: #ede8fb; color: #51359b; }
-.cat-transporte { background: #e3eefc; color: #1f5290; }
-.cat-esportes { background: #e2f3e6; color: #226438; }
-.cat-narguile { background: #e0f2f3; color: #14666c; }
-.cat-outros { background: var(--soft); color: var(--muted); }
 .grade-categorias { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; margin-top: 6px; }
+.lista-categorias { max-height: 300px; overflow-y: auto; padding: 4px; }
+.grupo-categorias { margin: 10px 0 0; }
 label.categoria { display: grid; justify-items: center; gap: 4px; margin: 0; padding: 10px 4px; position: relative; border: 2px solid var(--line); border-radius: 14px; font-weight: 400; font-size: 13px; cursor: pointer; }
 label.categoria.marcada { border-color: var(--focus); background: var(--mint-light); font-weight: 600; }
 label.categoria:focus-within, label.escolha:focus-within, .envio:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
@@ -349,7 +344,7 @@ label.envio.concluido { border-style: solid; background: var(--mint-light); }
 
 /* Identidade monocromática: uma cor por ícone, herdada do texto ou do destaque. */
 .bi { line-height: 1; }
-.icone-categoria, .cat-alimento, .cat-bebida, .cat-lazer, .cat-transporte, .cat-esportes, .cat-narguile, .cat-outros { background: var(--mint-light); color: var(--focus); font-size: 20px; }
+.icone-categoria { background: var(--mint-light); color: var(--focus); font-size: 20px; }
 .navegacao .bi { font-size: 22px; padding: 2px 14px; border-radius: 999px; }
 .navegacao a[aria-current="page"] .bi { background: var(--mint); }
 .envio-icone, .miniatura.vazio-avatar { font-size: 20px; }

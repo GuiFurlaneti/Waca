@@ -48,7 +48,8 @@ export function Inicio({ email }: { email: string }) {
     };
   }, [filtro, versao]);
 
-  const nome = perfil?.nome?.split(" ")[0];
+  // Apelido escolhido aparece inteiro; igual ao nome completo (o preenchimento inicial), a saudação usa o primeiro nome.
+  const nome = perfil?.apelido && perfil.apelido !== perfil.nome ? perfil.apelido : perfil?.nome?.split(" ")[0];
   const saldo = Number(painel?.saldo ?? 0);
   const s = situacao(saldo);
   const totalGasto = painel?.categorias.reduce((soma, c) => soma + Number(c.valor), 0) ?? 0;

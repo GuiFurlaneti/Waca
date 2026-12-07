@@ -66,6 +66,7 @@ public sealed class CriarVaquinha
                 ValorProspectado = comando.ValorProspectado,
                 CotaPorParticipante = comando.CotaPorParticipante,
                 CotaDoCriador = comando.CotaDoCriador ?? comando.CotaPorParticipante,
+                Categoria = comando.Categoria,
             };
         }
         catch (ArgumentException excecao) when (excecao.ParamName == "nome")
@@ -98,7 +99,8 @@ public sealed class CriarVaquinha
 
         // Repetição da mesma chave: devolve a vaquinha original, desde que o pedido (o nome) seja o mesmo.
         if (gravada.Id != vaquinha.Id && (gravada.Nome != vaquinha.Nome || gravada.SomenteCriadorRegistra != vaquinha.SomenteCriadorRegistra
-            || gravada.ValorProspectado != vaquinha.ValorProspectado || gravada.CotaPorParticipante != vaquinha.CotaPorParticipante))
+            || gravada.ValorProspectado != vaquinha.ValorProspectado || gravada.CotaPorParticipante != vaquinha.CotaPorParticipante
+            || gravada.Categoria != vaquinha.Categoria))
         {
             throw new ChaveDeIdempotenciaReutilizadaException();
         }
