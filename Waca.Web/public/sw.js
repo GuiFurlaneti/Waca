@@ -27,7 +27,7 @@ self.addEventListener("fetch", (evento) => {
   }
 
   // Arquivos do build têm o hash no nome, então podem ficar em cache; ícones e logos também.
-  if (!url.pathname.startsWith("/assets/") && !url.pathname.startsWith("/icones/") && !url.pathname.endsWith(".svg") && url.pathname !== "/rats-logo.png" && url.pathname !== "/acertos-logo.png") return;
+  if (!url.pathname.startsWith("/assets/") && !url.pathname.startsWith("/icones/") && !url.pathname.startsWith("/fontes/") && !url.pathname.endsWith(".svg") && url.pathname !== "/rats-logo.png" && url.pathname !== "/acertos-logo.png") return;
 
   evento.respondWith(
     caches.match(pedido).then(

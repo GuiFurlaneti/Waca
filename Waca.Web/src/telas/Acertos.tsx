@@ -64,11 +64,6 @@ export function Acertos() {
   return (
     <main className="pagina">
       <Cabecalho />
-      <p className="voltar">
-        <a href="#/waquinhas">
-          <Icone nome="arrow-left" /> Waquinhas
-        </a>
-      </p>
       <h1 className="titulo-acertos">
         <IconeAcertos /> Acertos
       </h1>

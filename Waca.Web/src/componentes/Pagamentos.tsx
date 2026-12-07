@@ -261,7 +261,7 @@ export function BotaoRegistrarPagamento({ vaquinhaId, versao, aoRegistrar }: { v
           void carregar().then((d) => d && setAberto(true));
         }}
       >
-        + Nova despesa
+        Registrar pagamento
       </button>
       {aviso && (
         <p className="dica" role="status">

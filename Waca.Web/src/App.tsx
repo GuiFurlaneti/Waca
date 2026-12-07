@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ErroDaApi, EVENTO_SESSAO_EXPIRADA, eu } from "./api";
-import { NavegacaoInferior } from "./componentes/NavegacaoInferior";
+import { NavegacaoInferior, type Secao } from "./componentes/NavegacaoInferior";
 import { BoasVindas } from "./telas/BoasVindas";
 import { Inicio } from "./telas/Inicio";
 import { MeuPerfil } from "./telas/MeuPerfil";
@@ -150,7 +150,7 @@ export function App() {
     );
 
   const email = sessao.email;
-  const comNavegacao = (secao: "inicio" | "waquinhas" | "perfil", tela: React.ReactNode) => (
+  const comNavegacao = (secao: Secao, tela: React.ReactNode) => (
     <div className="com-navegacao">
       {tela}
       <NavegacaoInferior atual={secao} />
@@ -162,7 +162,7 @@ export function App() {
     case "waquinhas":
       return comNavegacao("waquinhas", <Waquinhas />);
     case "acertos":
-      return comNavegacao("waquinhas", <Acertos />);
+      return comNavegacao("acertos", <Acertos />);
     case "convite":
       return comNavegacao("waquinhas", <ConviteRecebidoPorLink key={rota.token} token={rota.token} />);
     case "rats":

@@ -15,6 +15,8 @@ import {
 import { lerComoBase64 } from "../componentes/Arquivo";
 import { Cabecalho } from "../componentes/Cabecalho";
 import { EnvioDeImagem } from "../componentes/EnvioDeImagem";
+import { Icone } from "../componentes/Icone";
+import { Modal } from "../componentes/Modal";
 import { mensagemDe } from "../mensagens";
 import { GerenciarUsuarios } from "../componentes/GerenciarUsuarios";
 
@@ -32,7 +34,8 @@ export function MeuPerfil({ aoSair, administrador }: { aoSair: () => void; admin
   const [erro, setErro] = useState<{ onde: "foto" | "dados" | "pix" | "sessao" | "carga"; texto: string } | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [trabalhando, setTrabalhando] = useState(false);
-  const [confirmandoSaida, setConfirmandoSaida] = useState(false);
+  const [saida, setSaida] = useState<{ todos: boolean } | null>(null);
+  const [menuDaFoto, setMenuDaFoto] = useState<"opcoes" | "remover" | null>(null);
 
   function aplicar(p: Perfil) {
     setPerfil(p);
@@ -90,7 +93,7 @@ export function MeuPerfil({ aoSair, administrador }: { aoSair: () => void; admin
   return (
     <main className="pagina">
       <Cabecalho />
-      <h1>Meu Perfil</h1>
+      <h1>Meu perfil</h1>
       {aviso && (
         <p className="dica" role="status">
           {aviso}
@@ -102,37 +105,74 @@ export function MeuPerfil({ aoSair, administrador }: { aoSair: () => void; admin
         <>
           <section className="secao saudacao" aria-label="Foto de perfil">
             {perfil.temFoto ? (
-              <img className="avatar grande-avatar" src={urlDaFoto(versaoDaFoto)} alt="Sua foto de perfil" />
+              <button type="button" className="foto-de-perfil" onClick={() => setMenuDaFoto("opcoes")} aria-label="Trocar ou remover a foto">
+                <img className="avatar grande-avatar" src={urlDaFoto(versaoDaFoto)} alt="Sua foto de perfil" />
+                <span aria-hidden="true">
+                  <Icone nome="camera" />
+                </span>
+              </button>
             ) : (
-              <span className="avatar grande-avatar vazio-avatar" aria-hidden="true">
-                {(perfil.nome ?? (perfil.email || "?")).charAt(0).toUpperCase()}
-              </span>
+              <>
+                <span className="avatar grande-avatar vazio-avatar" aria-hidden="true">
+                  {(perfil.nome ?? (perfil.email || "?")).charAt(0).toUpperCase()}
+                </span>
+                <div className="acoes">
+                  <EnvioDeImagem
+                    rotulo="Importar foto"
+                    desabilitado={trabalhando}
+                    aoRecusar={(texto) => setErro({ onde: "foto", texto })}
+                    aoEscolher={enviarNovaFoto}
+                    textoConcluido="Imagem enviada"
+                  />
+                </div>
+              </>
             )}
-            <div className="acoes">
-              <EnvioDeImagem
-                rotulo={perfil.temFoto ? "Trocar foto" : "Importar foto"}
-                desabilitado={trabalhando}
-                aoRecusar={(texto) => setErro({ onde: "foto", texto })}
-                aoEscolher={enviarNovaFoto}
-                textoConcluido="Imagem enviada"
-              />
-              {perfil.temFoto && (
-                <button
-                  className="secundario"
-                  disabled={trabalhando}
-                  onClick={() =>
-                    void executar("foto", async () => {
-                      await removerFoto();
-                      await recarregar();
-                    }, "Foto removida.")
-                  }
-                >
-                  Remover
-                </button>
-              )}
-            </div>
           </section>
-          {mensagemDeErro("foto")}
+          {!menuDaFoto && mensagemDeErro("foto")}
+          {menuDaFoto && (
+            <Modal titulo={menuDaFoto === "remover" ? "Remover foto?" : "Foto de perfil"} aoFechar={() => setMenuDaFoto(null)}>
+              {menuDaFoto === "opcoes" ? (
+                <div className="menu-da-foto">
+                  <EnvioDeImagem
+                    rotulo="Trocar foto"
+                    desabilitado={trabalhando}
+                    aoRecusar={(texto) => setErro({ onde: "foto", texto })}
+                    aoEscolher={async (arquivo) => {
+                      const enviou = await enviarNovaFoto(arquivo);
+                      if (enviou) setMenuDaFoto(null);
+                      return enviou;
+                    }}
+                    textoConcluido="Imagem enviada"
+                  />
+                  <button type="button" className="secundario" disabled={trabalhando} onClick={() => setMenuDaFoto("remover")}>
+                    Remover foto
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <p>Seu perfil passa a mostrar o avatar padrão. Os outros dados continuam iguais.</p>
+                  <button
+                    type="button"
+                    className="perigo largo"
+                    disabled={trabalhando}
+                    onClick={() =>
+                      void executar("foto", async () => {
+                        await removerFoto();
+                        setMenuDaFoto(null);
+                        await recarregar();
+                      }, "Foto removida.")
+                    }
+                  >
+                    Remover foto
+                  </button>
+                  <button type="button" className="secundario" onClick={() => setMenuDaFoto("opcoes")}>
+                    Cancelar
+                  </button>
+                </>
+              )}
+              {mensagemDeErro("foto")}
+            </Modal>
+          )}
 
           <form
             className="cartao"
@@ -269,47 +309,36 @@ export function MeuPerfil({ aoSair, administrador }: { aoSair: () => void; admin
 
       {administrador && <GerenciarUsuarios />}
 
-      <section className="secao" aria-labelledby="sessoes">
-        <h2 id="sessoes">Sessões</h2>
-        {mensagemDeErro("sessao")}
-        <div className="acoes">
+      <div className="secao centro">
+        <button type="button" className="sair" onClick={() => setSaida({ todos: false })}>
+          <Icone nome="box-arrow-right" /> Sair
+        </button>
+      </div>
+      {saida && (
+        <Modal titulo="Sair" aoFechar={() => setSaida(null)}>
+          <p>Tem certeza de que deseja sair da sua conta?</p>
+          <label className="confirmacao">
+            <input type="checkbox" checked={saida.todos} onChange={(e) => setSaida({ todos: e.target.checked })} /> Sair de todos os dispositivos
+          </label>
+          {mensagemDeErro("sessao")}
           <button
-            className="secundario"
+            type="button"
+            className="perigo largo"
             disabled={trabalhando}
             onClick={() =>
               void executar("sessao", async () => {
-                await sair();
+                await (saida.todos ? sairDeTodos() : sair());
                 aoSair();
               })
             }
           >
-            Sair deste dispositivo
+            Confirmar saída
           </button>
-          {confirmandoSaida ? (
-            <>
-              <button
-                className="perigo"
-                disabled={trabalhando}
-                onClick={() =>
-                  void executar("sessao", async () => {
-                    await sairDeTodos();
-                    aoSair();
-                  })
-                }
-              >
-                Confirmar: sair de todos
-              </button>
-              <button className="secundario" onClick={() => setConfirmandoSaida(false)}>
-                Cancelar
-              </button>
-            </>
-          ) : (
-            <button className="secundario" onClick={() => setConfirmandoSaida(true)}>
-              Sair de todos os dispositivos
-            </button>
-          )}
-        </div>
-      </section>
+          <button type="button" className="secundario" onClick={() => setSaida(null)}>
+            Cancelar
+          </button>
+        </Modal>
+      )}
 
       <p className="versao">Versão do aplicativo: {__VERSAO__}</p>
     </main>

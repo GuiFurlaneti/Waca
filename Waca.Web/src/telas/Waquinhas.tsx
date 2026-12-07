@@ -4,7 +4,7 @@ import { Cabecalho } from "../componentes/Cabecalho";
 import { BotaoInfo } from "../componentes/BotaoInfo";
 import { BotaoDeConvite } from "../componentes/ConviteDoGrupo";
 import { dataCurta, moeda, titulo } from "../componentes/Formato";
-import { Icone, IconeAcertos, IconeDoTipo } from "../componentes/Icone";
+import { Icone, IconeDoTipo } from "../componentes/Icone";
 import { ConvitesDeRats, NovoRats, SaldoDoRats } from "../componentes/ListaDeRats";
 import { NovaWaquinha } from "../componentes/NovaWaquinha";
 import { Paginacao } from "../componentes/Paginacao";
@@ -18,9 +18,8 @@ const ORDENACOES: { valor: Ordenacao; texto: string }[] = [
 ];
 
 const CRIACOES = [
-  { tipo: "waquinha", nome: "Waquinha", subtitulo: "Vaquinha", explicacao: "Crie uma arrecadação com meta financeira e cotas individuais para organizar contribuições de um grupo." },
-  { tipo: "rats", nome: "Rats", subtitulo: "Rateio", explicacao: "Compartilhe despesas entre participantes, registrando quem pagou e calculando automaticamente os créditos e débitos de cada pessoa." },
-  { tipo: "acertos", nome: "Acertos", subtitulo: "Acertos", explicacao: "Organize valores que você tem a pagar ou receber, incluindo compromissos parcelados e controle de baixas." },
+  { tipo: "waquinha", nome: "Waquinha", subtitulo: "Juntar para um objetivo", explicacao: "Crie uma arrecadação com meta financeira e cotas individuais para organizar contribuições de um grupo." },
+  { tipo: "rats", nome: "Rats", subtitulo: "Dividir uma despesa", explicacao: "Compartilhe despesas entre participantes, registrando quem pagou e calculando automaticamente os créditos e débitos de cada pessoa." },
 ] as const;
 
 const enderecoDe = (g: GrupoNaLista) =>
@@ -57,18 +56,19 @@ export function Waquinhas() {
   return (
     <main className="pagina">
       <Cabecalho />
-      <h1>Waquinhas</h1>
+      <h1>Grupos</h1>
+      <p className="apoio">Um lugar para os planos que vocês fazem juntos.</p>
       {aviso && (
         <p className="dica" role="status">
           {aviso}
         </p>
       )}
-      <div className="criar tres">
+      <div className="criar">
         {CRIACOES.map((c) => (
           <div key={c.tipo} className="criar-item">
-            <button type="button" className="criar-card" onClick={() => (c.tipo === "acertos" ? (window.location.hash = "#/acertos") : setCriando(c.tipo))}>
-              {c.tipo === "acertos" ? <IconeAcertos /> : <IconeDoTipo tipo={c.tipo} />}
-              <strong>{c.nome}</strong>
+            <button type="button" className={`criar-card ${c.tipo}`} onClick={() => setCriando(c.tipo)}>
+              <IconeDoTipo tipo={c.tipo} />
+              <strong>Criar {c.nome}</strong>
               <small>{c.subtitulo}</small>
             </button>
             <BotaoInfo rotulo={`O que é ${c.nome}`} texto={c.explicacao} />
@@ -80,6 +80,7 @@ export function Waquinhas() {
 
       <ConvitesDeRats aoMudar={() => setRecarga((n) => n + 1)} />
 
+      <h2>Meus grupos</h2>
       <div className="filtros">
         <input
           type="search"
@@ -89,20 +90,6 @@ export function Waquinhas() {
           value={filtro.busca}
           onChange={(e) => setFiltro({ ...filtro, busca: e.target.value, pagina: 1 })}
         />
-        <select aria-label="Ordenar" value={filtro.ordenacao} onChange={(e) => setFiltro({ ...filtro, ordenacao: e.target.value as Ordenacao, pagina: 1 })}>
-          {ORDENACOES.map((o) => (
-            <option key={o.valor} value={o.valor}>
-              {o.texto}
-            </option>
-          ))}
-        </select>
-        <select aria-label="Itens por página" value={filtro.tamanho} onChange={(e) => setFiltro({ ...filtro, tamanho: Number(e.target.value), pagina: 1 })}>
-          {[10, 15, 20].map((n) => (
-            <option key={n} value={n}>
-              {n} por página
-            </option>
-          ))}
-        </select>
       </div>
 
       {erro ? (
@@ -173,6 +160,22 @@ export function Waquinhas() {
           ))}
         </ul>
       )}
+      <div className="filtros rodape">
+        <select aria-label="Ordenar" value={filtro.ordenacao} onChange={(e) => setFiltro({ ...filtro, ordenacao: e.target.value as Ordenacao, pagina: 1 })}>
+          {ORDENACOES.map((o) => (
+            <option key={o.valor} value={o.valor}>
+              {o.texto}
+            </option>
+          ))}
+        </select>
+        <select aria-label="Itens por página" value={filtro.tamanho} onChange={(e) => setFiltro({ ...filtro, tamanho: Number(e.target.value), pagina: 1 })}>
+          {[10, 15, 20].map((n) => (
+            <option key={n} value={n}>
+              {n} por página
+            </option>
+          ))}
+        </select>
+      </div>
       {dados && <Paginacao pagina={dados.pagina} total={dados.total} totalDePaginas={dados.totalDePaginas} aoMudar={(pagina) => setFiltro({ ...filtro, pagina })} />}
     </main>
   );

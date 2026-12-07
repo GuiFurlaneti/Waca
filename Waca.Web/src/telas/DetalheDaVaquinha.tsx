@@ -50,7 +50,7 @@ export function DetalheDaVaquinha({ id }: { id: string }) {
     <main className="pagina">
       <Cabecalho />
       <p className="voltar">
-        <a href="#/waquinhas"><Icone nome="arrow-left" /> Waquinhas</a>
+        <a href="#/waquinhas"><Icone nome="chevron-left" /> Grupos</a>
       </p>
 
       {estado.tipo === "carregando" && (

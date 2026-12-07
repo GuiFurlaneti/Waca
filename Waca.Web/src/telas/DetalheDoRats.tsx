@@ -126,7 +126,7 @@ export function DetalheDoRats({ id }: { id: string }) {
       <Cabecalho />
       <p className="voltar">
         <a href="#/waquinhas">
-          <Icone nome="arrow-left" /> Waquinhas
+          <Icone nome="chevron-left" /> Grupos
         </a>
       </p>
       {erro && (

@@ -1,4 +1,6 @@
-import { Icone } from "../componentes/Icone";
+import { Icone, IconeAcertos, IconeDoTipo } from "../componentes/Icone";
+import { NovaWaquinha } from "../componentes/NovaWaquinha";
+import { Recolhivel } from "../componentes/Recolhivel";
 import { useEffect, useState } from "react";
 import { obterPainel, obterPerfil, urlDaFoto, type GrupoNoPainel, type Painel, type Perfil } from "../api";
 import { Cabecalho } from "../componentes/Cabecalho";
@@ -6,7 +8,7 @@ import { categoria, IconeDaCategoria } from "../componentes/Categorias";
 import { ConvitesRecebidos } from "../componentes/ConvitesRecebidos";
 import { dia, moeda, registro, nomeProprio, titulo } from "../componentes/Formato";
 import { EvolucaoDoSaldo } from "../componentes/Graficos";
-import { ConvitesDeRats, SaldoDoRats } from "../componentes/ListaDeRats";
+import { ConvitesDeRats, NovoRats, SaldoDoRats } from "../componentes/ListaDeRats";
 import { MarcaDoGrupo, SeletorDeGrupo } from "../componentes/SeletorDeGrupo";
 import { mensagemDe } from "../mensagens";
 
@@ -25,6 +27,9 @@ export function Inicio({ email }: { email: string }) {
   const [filtro, setFiltro] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [versao, setVersao] = useState(0);
+  const [criando, setCriando] = useState<"waquinha" | "rats" | null>(null);
+  // Endereço novo a cada visita, para uma foto trocada aparecer na hora.
+  const [versaoDaFoto] = useState(() => Date.now());
 
   useEffect(() => {
     obterPerfil()
@@ -52,27 +57,55 @@ export function Inicio({ email }: { email: string }) {
     <main className="pagina">
       <Cabecalho />
 
-      <div className="saudacao-saldo">
-        {perfil?.temFoto ? (
-          <img className="avatar" src={urlDaFoto(0)} alt="Sua foto de perfil" />
-        ) : (
-          <span className="avatar avatar-menta" aria-hidden="true">
-            {(nome ?? email).charAt(0).toUpperCase()}
-          </span>
-        )}
-        <div>
-          <strong>Olá{nome ? `, ${nomeProprio(nome)}` : ""}</strong>
-          {perfil && !perfil.nome && <a href="#/perfil">Complete seu perfil</a>}
+      <section className="boas-vindas">
+        <div className="boas-vindas-topo">
+          {perfil?.temFoto ? (
+            <img className="avatar" src={urlDaFoto(versaoDaFoto)} alt="Sua foto de perfil" />
+          ) : (
+            <span className="avatar avatar-branco" aria-hidden="true">
+              {(nome ?? email).charAt(0).toUpperCase()}
+            </span>
+          )}
+          <div>
+            <span>Olá{nome ? `, ${nomeProprio(nome)}` : ""}!</span>
+            <h1>Qual é o próximo plano?</h1>
+          </div>
         </div>
+        {perfil && !perfil.nome && <a href="#/perfil">Complete seu perfil</a>}
+      </section>
+
+      <div className="atalhos">
+        <button type="button" className="atalho waquinha" onClick={() => setCriando("waquinha")}>
+          <IconeDoTipo tipo="waquinha" />
+          <strong>Waquinha</strong>
+          <small>Criar grupo</small>
+        </button>
+        <button type="button" className="atalho rats" onClick={() => setCriando("rats")}>
+          <IconeDoTipo tipo="rats" />
+          <strong>Rats</strong>
+          <small>Criar grupo</small>
+        </button>
+        <a className="atalho" href="#/acertos">
+          <IconeAcertos />
+          <strong>Acertos</strong>
+          <small>Consultar</small>
+        </a>
       </div>
+      <NovaWaquinha aberto={criando === "waquinha"} aoFechar={() => setCriando(null)} />
+      <NovoRats aberto={criando === "rats"} aoFechar={() => setCriando(null)} />
 
       {painel && (
-        <section className={`cartao-saldo ${s.classe}`} aria-label="Saldo consolidado" aria-live="polite">
+        <section className={`cartao-saldo compacto ${s.classe}`} aria-label="Saldo consolidado" aria-live="polite">
           <p className="saldo-titulo">
             <span className="saldo-icone"><Icone nome={s.icone} /></span> {s.texto}
           </p>
           <p className="saldo-valor">{moeda(String(Math.abs(saldo)))}</p>
-          <p className="saldo-detalhe">Resultado dos seus créditos e débitos. Um valor em crédito não é transferido automaticamente para a sua conta.</p>
+          <details className="saldo-explicacao">
+            <summary aria-label="Como este saldo é calculado">
+              <Icone nome="chevron-down" />
+            </summary>
+            <p className="saldo-detalhe">Resultado dos seus créditos e débitos. Um valor em crédito não é transferido automaticamente para a sua conta.</p>
+          </details>
         </section>
       )}
 
@@ -117,6 +150,33 @@ export function Inicio({ email }: { email: string }) {
           {painel.todosOsGrupos.length > 0 && <SeletorDeGrupo grupos={painel.todosOsGrupos} valor={filtro} aoMudar={setFiltro} />}
 
 
+          {painel.grupos.length > 0 && (
+          <section className="secao" aria-labelledby="ativas">
+            <h2 id="ativas">Meus planos</h2>
+            <ul className="grade-grupos">
+              {painel.grupos.map((g) => (
+                <li key={g.id}>
+                  <a className="cartao-grupo" href={rota(g)}>
+                    <div className="cartao-topo">
+                      <MarcaDoGrupo grupo={g} />
+                      <div>
+                        <strong>{titulo(g.nome)}</strong>
+                        <SaldoDoRats saldo={g.saldo} />
+                      </div>
+                      <Icone nome="chevron-right" />
+                    </div>
+                  </a>
+                </li>
+              ))}
+            </ul>
+            <a className="ver-todas" href="#/waquinhas">
+              <Icone nome="collection" />
+              <span>Ver todas, inclusive as que você organiza</span>
+              <Icone nome="arrow-right" />
+            </a>
+          </section>
+          )}
+          <Recolhivel titulo="Relatórios" icone="bar-chart">
           <section className="secao" aria-labelledby="categorias">
             <h2 id="categorias">Gastos por categoria</h2>
             {painel.categorias.length === 0 ? (
@@ -182,33 +242,7 @@ export function Inicio({ email }: { email: string }) {
               </ul>
             </section>
           )}
-
-          {painel.grupos.length > 0 && (
-          <section className="secao" aria-labelledby="ativas">
-            <h2 id="ativas">Meus grupos</h2>
-            <ul className="grade-grupos">
-              {painel.grupos.map((g) => (
-                <li key={g.id}>
-                  <a className="cartao-grupo" href={rota(g)}>
-                    <div className="cartao-topo">
-                      <MarcaDoGrupo grupo={g} />
-                      <div>
-                        <strong>{titulo(g.nome)}</strong>
-                        <SaldoDoRats saldo={g.saldo} />
-                      </div>
-                      <Icone nome="chevron-right" />
-                    </div>
-                  </a>
-                </li>
-              ))}
-            </ul>
-            <a className="ver-todas" href="#/waquinhas">
-              <Icone nome="collection" />
-              <span>Ver todas, inclusive as que você organiza</span>
-              <Icone nome="arrow-right" />
-            </a>
-          </section>
-          )}
+          </Recolhivel>
         </>
       )}
     </main>
