@@ -22,6 +22,7 @@ import { Icone } from "../componentes/Icone";
 import { SaldoDoRats } from "../componentes/ListaDeRats";
 import { GradeDeMembros } from "../componentes/GradeDeMembros";
 import { Modal } from "../componentes/Modal";
+import { Valor } from "../componentes/Movimento";
 import { Paginacao } from "../componentes/Paginacao";
 import { Pendencias } from "../componentes/Pendencias";
 import { Recolhivel } from "../componentes/Recolhivel";
@@ -169,7 +170,9 @@ export function DetalheDoRats({ id }: { id: string }) {
             <h2 id="minha-situacao">Minha situação</h2>
             <p>
               <span>{saldo > 0 ? "Você tem a receber" : saldo < 0 ? "Você tem a pagar" : "Você está em dia"}</span>
-              <strong>{moeda(String(Math.abs(saldo)))}</strong>
+              <strong>
+                <Valor chave={`saldo-${id}`} texto={moeda(String(Math.abs(saldo)))} />
+              </strong>
             </p>
             <small>Saldo entre participantes. O Waca não movimenta dinheiro.</small>
           </section>
@@ -188,6 +191,7 @@ export function DetalheDoRats({ id }: { id: string }) {
               membros={rats.membros.map((m) => ({
                 ...m,
                 indicador: <SaldoDoRats saldo={m.saldo} />,
+                saldo: m.saldo,
                 podeSair: m.pessoaId !== rats.criadorId && (m.souEu || souCriador),
               }))}
             />

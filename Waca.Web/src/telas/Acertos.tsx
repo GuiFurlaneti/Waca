@@ -7,6 +7,7 @@ import { dia, hoje, moeda, registro, valorEmReais } from "../componentes/Formato
 import { Icone, IconeAcertos } from "../componentes/Icone";
 import { Modal } from "../componentes/Modal";
 import { Ilustracao, PainelDoModo } from "../componentes/Modos";
+import { Barra, consumirOrigem, Valor, type Origem } from "../componentes/Movimento";
 import { Paginacao } from "../componentes/Paginacao";
 import { Revisao } from "../componentes/Revisao";
 import { mensagemDe } from "../mensagens";
@@ -115,7 +116,7 @@ function CartaoDoCompromisso({ acerto: a, aoVer, aoAbrir }: { acerto: Acerto; ao
         <span className={`selo-acerto ${a.tipo}`}>{rotuloDoTipo(a)}</span>
       </p>
       <span className="compromisso-rotulo">Valor original {moeda(total)}</span>
-      <progress max={100} value={parte} aria-label={`${parte}% quitado`} />
+      <Barra chave={`cartao-${a.parcelamentoId ?? a.id}`} valor={parte} rotulo={`${parte}% quitado`} />
       <p className="compromisso-situacao">
         <span>{a.compromisso ? progresso(a).replace("/", " de ") : quitado ? "Pagamento à vista quitado" : `${jaPago(a)} ${moeda(pago)}`}</span>
         {quitado ? <span className="selo-situacao quitado">Quitado</span> : vencido ? <span className="selo-situacao vencido">Vencido</span> : null}
@@ -136,6 +137,10 @@ export function Acertos({ abrir }: { abrir?: string }) {
   const [aviso, setAviso] = useState<string | null>(null);
   const [janela, setJanela] = useState<Janela | null>(null);
   const [versao, setVersao] = useState(0);
+  // Parcela aberta a partir de outra tela: fica destacada, e fechar volta ao Início quando veio de lá.
+  const [veioDe, setVeioDe] = useState<{ origem: Origem | null; parcela: string } | null>(null);
+  // Compromisso em que a pessoa acabou de registrar um valor: só ele comemora a quitação.
+  const [acabouDeRegistrar, setAcabouDeRegistrar] = useState<string | null>(null);
 
   // Veio da lista de grupos ou do Início: abre o formulário de um acerto novo ou os detalhes deste acerto.
   useEffect(() => {
@@ -148,7 +153,11 @@ export function Acertos({ abrir }: { abrir?: string }) {
     }
     let atual = true;
     obterAcerto(abrir)
-      .then((acerto) => atual && setJanela({ tipo: "detalhes", acerto }))
+      .then((acerto) => {
+        if (!atual) return;
+        setVeioDe({ origem: consumirOrigem(), parcela: acerto.id });
+        setJanela({ tipo: "detalhes", acerto });
+      })
       .catch((f) => atual && setAviso(mensagemDe(f)));
     return () => {
       atual = false;
@@ -181,6 +190,20 @@ export function Acertos({ abrir }: { abrir?: string }) {
     setOrigem(null);
   };
 
+  /** Baixa ou pagamento parcial: se o compromisso ficou quitado, os detalhes mostram a comemoração. */
+  async function registrado(acerto: Acerto, mensagem: string) {
+    setAcabouDeRegistrar(acerto.parcelamentoId ?? acerto.id);
+    const deFora = origem === null;
+    concluir(mensagem);
+    if (!deFora) return;
+    try {
+      const quitou = acerto.parcelamentoId ? (await listarParcelas(acerto.parcelamentoId)).every((p) => p.baixadoEm) : Boolean((await obterAcerto(acerto.id)).baixadoEm);
+      if (quitou) setJanela({ tipo: "detalhes", acerto });
+    } catch {
+      // A gravação já deu certo; sem a conferência, só não há comemoração.
+    }
+  }
+
   function concluir(mensagem: string) {
     fechar();
     setAviso(mensagem);
@@ -190,6 +213,7 @@ export function Acertos({ abrir }: { abrir?: string }) {
   /** Depois de editar ou excluir, o que os detalhes mostravam deixa de valer: volta para a lista. */
   function encerrar(mensagem: string) {
     setOrigem(null);
+    setVeioDe(null);
     setJanela(null);
     setAviso(mensagem);
     setVersao((v) => v + 1);
@@ -197,6 +221,7 @@ export function Acertos({ abrir }: { abrir?: string }) {
 
   function verDetalhes(acerto: Acerto) {
     setAviso(null);
+    setVeioDe(null);
     setJanela({ tipo: "detalhes", acerto });
   }
 
@@ -310,10 +335,21 @@ export function Acertos({ abrir }: { abrir?: string }) {
           Carregando…
         </p>
       ) : dados.itens.length === 0 ? (
-        filtro.busca.trim() ? (
-          <p className="vazio">Nenhum acerto com “{filtro.busca.trim()}”.</p>
-        ) : filtro.aba !== "todos" ? (
-          <p className="vazio">{filtro.aba === "baixados" ? "Nenhum acerto quitado." : "Nenhum acerto aqui."}</p>
+        filtro.busca.trim() || filtro.aba !== "todos" ? (
+          <div className="vazio-busca">
+            <strong>Nenhum acerto encontrado</strong>
+            <p>{filtro.busca.trim() ? "Tente outro nome, outra descrição ou mude o filtro." : "Mude o filtro para ver outros acertos."}</p>
+            <button
+              type="button"
+              className="secundario"
+              onClick={() => {
+                setDados(null);
+                setFiltro({ ...filtro, busca: "", aba: "todos", pagina: 1 });
+              }}
+            >
+              Limpar busca e filtros
+            </button>
+          </div>
         ) : (
           <div className="vazio-ilustrado">
             <Ilustracao nome="EMPTY-02-sem-acertos" largura={640} altura={364} />
@@ -349,8 +385,12 @@ export function Acertos({ abrir }: { abrir?: string }) {
           titulo="Detalhes do acerto"
           aoFechar={() => {
             setJanela(null);
+            setAcabouDeRegistrar(null);
+            const voltar = veioDe?.origem === "Início";
+            setVeioDe(null);
+            if (voltar) window.history.back();
             // Fechado, recarregar a página não deve reabrir o mesmo acerto.
-            if (abrir) window.history.replaceState(null, "", "#/acertos");
+            else if (abrir) window.history.replaceState(null, "", "#/acertos");
           }}
         >
           {aviso && (
@@ -361,6 +401,8 @@ export function Acertos({ abrir }: { abrir?: string }) {
           <Detalhes
             acerto={janela.acerto}
             versao={versao}
+            destaque={veioDe?.origem ? veioDe : null}
+            celebrar={acabouDeRegistrar === (janela.acerto.parcelamentoId ?? janela.acerto.id)}
             abrir={(proxima) => {
               setOrigem(janela.acerto);
               setJanela(proxima);
@@ -379,7 +421,7 @@ export function Acertos({ abrir }: { abrir?: string }) {
       )}
       {janela?.tipo === "parcial" && (
         <Modal titulo="Registrar pagamento parcial" aoFechar={fechar}>
-          <PagamentoParcial acerto={janela.acerto} aoSalvar={() => concluir("Pagamento registrado.")} aoCancelar={fechar} />
+          <PagamentoParcial acerto={janela.acerto} aoSalvar={() => void registrado(janela.acerto, "Pagamento registrado.")} aoCancelar={fechar} />
         </Modal>
       )}
       {janela?.tipo === "cancelar" && (
@@ -409,7 +451,7 @@ export function Acertos({ abrir }: { abrir?: string }) {
             acao={async () => {
               if (janela.tipo === "baixar") await baixarAcerto(janela.acerto.id);
               else await excluirAcerto(janela.acerto.id);
-              if (janela.tipo === "baixar") concluir("Baixa registrada.");
+              if (janela.tipo === "baixar") await registrado(janela.acerto, "Baixa registrada.");
               else encerrar("Acerto excluído.");
             }}
             aoCancelar={fechar}
@@ -420,8 +462,26 @@ export function Acertos({ abrir }: { abrir?: string }) {
   );
 }
 
+/** Referência estável: o foco vai à parcela uma vez, quando ela aparece. */
+function focarParcela(linha: HTMLLIElement | null) {
+  linha?.focus({ preventScroll: true });
+  linha?.scrollIntoView({ block: "center" });
+}
+
 /** Um acerto avulso, ou o carnê inteiro com cada parcela e seus movimentos. */
-function Detalhes({ acerto: a, versao, abrir }: { acerto: Acerto; versao: number; abrir: (janela: Janela) => void }) {
+function Detalhes({
+  acerto: a,
+  versao,
+  abrir,
+  destaque,
+  celebrar,
+}: {
+  acerto: Acerto;
+  versao: number;
+  abrir: (janela: Janela) => void;
+  destaque: { origem: Origem | null; parcela: string } | null;
+  celebrar: boolean;
+}) {
   const [parcelas, setParcelas] = useState<Acerto[] | null>(null);
   const [atual, setAtual] = useState(a);
   const [erro, setErro] = useState<string | null>(null);
@@ -482,8 +542,10 @@ function Detalhes({ acerto: a, versao, abrir }: { acerto: Acerto; versao: number
         <>
           <div className={quitado || a.tipo === "receber" ? "detalhe-progresso receber" : "detalhe-progresso pagar"}>
             <span>Valor restante</span>
-            <strong>{moeda(falta)}</strong>
-            <progress max={100} value={parte} aria-label={`${parte}% quitado`} />
+            <strong>
+              <Valor chave={`restante-${a.parcelamentoId ?? a.id}`} texto={moeda(falta)} />
+            </strong>
+            <Barra chave={`detalhe-${a.parcelamentoId ?? a.id}`} valor={parte} rotulo={`${parte}% quitado`} />
             <p>
               <span>
                 {parcelas ? `${parcelas.filter((p) => p.baixadoEm).length} de ${parcelas.length} parcelas quitadas` : quitado ? "Pagamento à vista quitado" : "Pagamento à vista"}
@@ -504,11 +566,11 @@ function Detalhes({ acerto: a, versao, abrir }: { acerto: Acerto; versao: number
         </>
       )}
       {quitado && (
-        <div className="comemoracao">
+        <div className={celebrar ? "comemoracao nova" : "comemoracao"}>
           <div>
             <strong>Acerto quitado!</strong>
             <p>Todas as parcelas estão registradas no histórico.</p>
-            <b>Uma conta a menos!</b>
+            {celebrar && <b>Uma conta a menos!</b>}
           </div>
           <Ilustracao nome="SUCCESS-03-compromisso-quitado" largura={640} altura={640} />
         </div>
@@ -534,7 +596,8 @@ function Detalhes({ acerto: a, versao, abrir }: { acerto: Acerto; versao: number
           {!parcelas && !erro && <p className="apoio">Carregando…</p>}
           <ul className="parcelas">
             {parcelas?.map((p) => (
-              <li key={p.id}>
+              <li key={p.id} className={destaque?.parcela === p.id ? "parcela-destacada" : undefined} ref={destaque?.parcela === p.id ? focarParcela : undefined} tabIndex={destaque?.parcela === p.id ? -1 : undefined}>
+                {destaque?.parcela === p.id && <span className="selo-situacao quitado">{destaque.origem === "Notificações" ? "Aberta por Notificações" : "Aberta pelo Início"}</span>}
                 <div className="parcela-topo">
                   <strong>
                     Parcela {p.parcela} de {p.parcelas} · {moeda(p.valor)}

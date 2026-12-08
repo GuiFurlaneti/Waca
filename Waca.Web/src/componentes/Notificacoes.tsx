@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { marcarAvisoLido, obterAvisos, obterPreferenciasDeAvisos, salvarPreferenciasDeAvisos, type Aviso, type CentralDeAvisos, type TipoDeAviso } from "../api";
 import { mensagemDe } from "../mensagens";
 import { Icone, IconeAcertos, IconeDoTipo } from "./Icone";
+import { marcarOrigem, useMudou } from "./Movimento";
 
 const MODOS: Record<Aviso["modo"], string> = { acertos: "Acertos", waquinha: "Waquinha", rats: "Rats" };
 const CATEGORIAS: Record<Aviso["categoria"], string> = { lembretes: "Lembretes", grupos: "Atividades dos grupos", pagamentos: "Pagamentos", conquistas: "Conquistas" };
@@ -36,6 +37,8 @@ export function Sino() {
   }, [carregar]);
 
   const naoLidas = central?.naoLidas ?? 0;
+  // Um realce só quando o número muda, não a cada tela.
+  const contagemMudou = useMudou("sino", central ? naoLidas : "");
   const abrir = (estado: { filtro: Filtro; posicao: number }) => {
     setAberta(estado);
     void carregar();
@@ -52,7 +55,7 @@ export function Sino() {
       >
         <Icone nome="bell" />
         {naoLidas > 0 && (
-          <span className="sino-contagem" aria-hidden="true">
+          <span key={naoLidas} className={contagemMudou ? "sino-contagem realce" : "sino-contagem"} aria-hidden="true">
             {naoLidas > 99 ? "99+" : naoLidas}
           </span>
         )}
@@ -114,6 +117,7 @@ function CentralDeNotificacoes({
     retorno = { filtro, posicao: lista.current?.scrollTop ?? 0 };
     if (!aviso.lido) ler(aviso.id);
     aoFechar();
+    if (aviso.destino.startsWith("#/acertos/")) marcarOrigem("Notificações");
     window.location.hash = aviso.destino;
   }
 
@@ -157,7 +161,7 @@ function CentralDeNotificacoes({
         )}
         {!central && !erro && <p className="apoio">Carregando…</p>}
         {visiveis.length > 0 && (
-          <ul>
+          <ul key={filtro}>
             {visiveis.map((a) => (
               <li key={a.id} className={a.lido ? "aviso" : "aviso nao-lido"}>
                 <span className="aviso-icone">{a.modo === "acertos" ? <IconeAcertos /> : <IconeDoTipo tipo={a.modo} />}</span>

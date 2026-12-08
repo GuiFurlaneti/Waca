@@ -9,8 +9,15 @@ import { Icone, IconeAcertos, IconeDoTipo } from "../componentes/Icone";
 import { ConvitesDeRats, NovoRats } from "../componentes/ListaDeRats";
 import { NovaWaquinha } from "../componentes/NovaWaquinha";
 import { mensagemDe } from "../mensagens";
+import { marcarOrigem } from "../componentes/Movimento";
 
 const PLANOS_NA_TELA = 3;
+
+/** Abrir uma parcela guarda onde a pessoa estava, para voltar ao mesmo ponto. */
+function abrirParcela() {
+  marcarOrigem("Início");
+  window.sessionStorage.setItem("waca:inicio-posicao", String(window.scrollY));
+}
 
 const rota = (g: GrupoNaLista) => (g.tipo === "rats" ? `#/rats/${g.id}` : g.souCriador ? `#/vaquinhas/${g.id}` : `#/participo/${g.id}`);
 const direcao = (v: Vencimento) => (v.tipo === "pagar" ? "A pagar" : "A receber");
@@ -221,6 +228,14 @@ export function Inicio() {
 
   const pronto = painel !== null && planos !== null;
   const primeiroUso = pronto && planos.length === 0 && !painel.acertos.tem;
+
+  useEffect(() => {
+    if (!pronto) return;
+    const posicao = window.sessionStorage.getItem("waca:inicio-posicao");
+    if (posicao === null) return;
+    window.sessionStorage.removeItem("waca:inicio-posicao");
+    window.scrollTo(0, Number(posicao));
+  }, [pronto]);
   const acertos = painel?.acertos;
   const urgente = acertos?.vencimentos[0];
   const outros = (acertos?.vencimentos.length ?? 0) - 1;
@@ -303,7 +318,7 @@ export function Inicio() {
               ) : (
                 <div>
                   {urgente && (
-                    <a className={`r071-attention${urgente.data < acertos.hoje ? " is-overdue" : ""}`} href={`#/acertos/${urgente.id}`}>
+                    <a className={`r071-attention${urgente.data < acertos.hoje ? " is-overdue" : ""}`} href={`#/acertos/${urgente.id}`} onClick={abrirParcela}>
                       <span className="r071-attention-icon">
                         <Icone nome="hourglass-split" />
                       </span>
@@ -373,7 +388,7 @@ export function Inicio() {
                   <ul className="card r03-due-list">
                     {acertos.vencimentos.map((v) => (
                       <li key={v.id}>
-                        <a className="r03-due-card" href={`#/acertos/${v.id}`}>
+                        <a className="r03-due-card" href={`#/acertos/${v.id}`} onClick={abrirParcela}>
                           <span className="r03-due-info">
                             <strong>{v.descricao}</strong>
                             <span className="r03-due-person">{nomeProprio(v.nome)}</span>

@@ -1019,3 +1019,35 @@ form[hidden] { display: none; }
 /* Telas muito estreitas: o valor dos totais não pode quebrar no meio do número. */
 .totais-acertos > div { min-width: 0; container-type: inline-size; }
 .totais-acertos strong { font-size: min(1.25rem, 15cqw); white-space: nowrap; }
+
+/* Busca sem resultado e divisão do Rats (FINAL-02) */
+.vazio-busca { display: grid; justify-items: center; gap: 6px; padding: 24px 16px; text-align: center; }
+.vazio-busca p { margin: 0; color: var(--muted); }
+.vazio-busca .secundario { width: auto; }
+.lista-divisao { margin: 8px 0 0; padding: 0; list-style: none; border-radius: 16px; background: var(--paper); }
+.lista-divisao li + li { border-top: 1px solid var(--line); }
+.lista-divisao button { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; min-height: 52px; margin: 0; padding: 8px 12px; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.lista-divisao .foto-membro { flex: none; width: 32px; height: 32px; font-size: 1rem; }
+.lista-divisao .nome-membro { flex: 1; min-width: 7ch; overflow-wrap: anywhere; white-space: normal; text-align: left; font-weight: 650; }
+.situacao-da-parte { display: grid; justify-items: end; gap: 2px; margin-left: auto; }
+.parcelas li.parcela-destacada { background: var(--soft); outline: 2px solid var(--green); outline-offset: -2px; scroll-margin-block: 64px 16px; }
+.parcela-destacada > .selo-situacao { display: inline-block; margin-bottom: 4px; }
+
+/* Movimentos (R11): só para quem não pediu movimento reduzido. */
+.contribuicao .barra-cota { appearance: none; border: 0; border-radius: 8px; overflow: hidden; background: var(--soft); }
+.contribuicao .barra-cota::-webkit-progress-bar { background: var(--soft); }
+.contribuicao .barra-cota::-webkit-progress-value { background: var(--green); }
+.contribuicao .barra-cota::-moz-progress-bar { background: var(--green); }
+@keyframes conteudo-entra { from { opacity: 0.9; } to { opacity: 1; } }
+@keyframes realce { 50% { transform: scale(1.25); } }
+@keyframes comemora { from { opacity: 0.72; transform: translateY(4px) scale(0.96); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  main.pagina, details[open] > :not(summary), .vazio, .vazio-ilustrado, .vazio-busca, .central-vazia, .central-lista ul, .aviso-leitura, .erro, .revisao, .dica, .valor-novo { animation: conteudo-entra 0.16s cubic-bezier(0.2, 0.72, 0.28, 1); }
+  .valor-novo { display: inline-block; }
+  .sino-contagem.realce { animation: realce 0.16s cubic-bezier(0.2, 0.72, 0.28, 1); }
+  progress::-webkit-progress-value { transition: width 0.32s cubic-bezier(0.35, 0, 0.2, 1); }
+  .comemoracao.nova img { animation: comemora 0.4s cubic-bezier(0.2, 0.72, 0.28, 1); }
+}
+.parcelas li.parcela-destacada button { background: var(--paper); }
+.parcela-destacada > .selo-situacao { background: var(--paper); }
+.lista-divisao .nome-membro { color: var(--ink); }

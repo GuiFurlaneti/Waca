@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { obterPerfilDoMembro, urlDaFotoDoMembro, urlDaFotoNoRats, type PerfilDoMembro, type TipoDeGrupo } from "../api";
 import { mensagemDe } from "../mensagens";
-import { nomeProprio, titulo } from "./Formato";
+import { moeda, nomeProprio, titulo } from "./Formato";
 import { Icone, IconeDoTipo } from "./Icone";
 import { Modal } from "./Modal";
 import { BotaoDeSaida } from "./Pendencias";
@@ -13,6 +13,8 @@ export interface MembroNaGrade {
   temFoto: boolean;
   /** Indicador curto abaixo do nome (saldo, no Rats). */
   indicador?: React.ReactNode;
+  /** Com saldo (Rats), a pessoa aparece em uma linha com a situação e o valor. */
+  saldo?: string;
   /** Quem pode sair ou ser removido por quem está vendo. */
   podeSair: boolean;
 }
@@ -29,19 +31,36 @@ export const Foto = ({ url, classe }: { url: string | null; classe: string }) =>
     </span>
   );
 
-/** "Quem faz parte": só foto e nome; o resumo de cada pessoa é buscado quando a modal abre. */
+/** Quem faz parte, em grade ou em lista; o resumo de cada pessoa é buscado quando a modal abre. */
 export function GradeDeMembros({ tipo, grupoId, membros, aoMudar }: { tipo: TipoDeGrupo; grupoId: string; membros: MembroNaGrade[]; aoMudar: () => void }) {
   const [escolhido, setEscolhido] = useState<MembroNaGrade | null>(null);
 
   return (
     <>
-      <ul className="grade-membros">
+      <ul className={membros.some((m) => m.saldo !== undefined) ? "lista-divisao" : "grade-membros"}>
         {membros.map((m) => (
           <li key={m.pessoaId}>
             <button type="button" onClick={() => setEscolhido(m)}>
               <Foto url={m.temFoto ? urlDaFoto(tipo, grupoId, m.pessoaId) : null} classe="foto-membro" />
-              <span className="nome-membro">{m.souEu ? "Você" : nomeProprio(m.nome)}</span>
-              {m.indicador}
+              {m.saldo === undefined ? (
+                <>
+                  <span className="nome-membro">{m.souEu ? "Você" : nomeProprio(m.nome)}</span>
+                  {m.indicador}
+                </>
+              ) : (
+                <>
+                  <span className="nome-membro">
+                    {nomeProprio(m.nome)}
+                    {m.souEu ? " · você" : ""}
+                  </span>
+                  <span className="situacao-da-parte">
+                    <span className={`selo-situacao ${Number(m.saldo) > 0 ? "quitado" : Number(m.saldo) < 0 ? "vencido" : "pendente"}`}>
+                      {Number(m.saldo) > 0 ? "Tem a receber" : Number(m.saldo) < 0 ? "Precisa pagar" : "Saldo zerado"}
+                    </span>
+                    <strong>{moeda(String(Math.abs(Number(m.saldo))))}</strong>
+                  </span>
+                </>
+              )}
             </button>
           </li>
         ))}

@@ -181,7 +181,13 @@ export function Waquinhas({ criar }: { criar?: "waquinha" | "rats" }) {
         </p>
       ) : dados.itens.length === 0 ? (
         filtro.busca.trim() || filtro.tipo ? (
-          <p className="vazio">{filtro.busca.trim() ? `Nenhum grupo com “${filtro.busca.trim()}”. Tente outro nome.` : "Nenhum grupo deste tipo ainda."}</p>
+          <div className="vazio-busca">
+            <strong>Nenhum grupo encontrado</strong>
+            <p>Tente outro nome ou ajuste os filtros.</p>
+            <button type="button" className="secundario" onClick={() => setFiltro({ ...filtro, busca: "", tipo: "", pagina: 1 })}>
+              Limpar busca e filtros
+            </button>
+          </div>
         ) : (
           <div className="vazio-ilustrado">
             <img src="/ilustracoes/EMPTY-01-sem-grupos.webp" alt="" width={640} height={364} />

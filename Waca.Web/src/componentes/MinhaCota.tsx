@@ -3,6 +3,7 @@ import { entrarComMinhaCota, obterCabecalho, obterParticipacao, type VisaoDoPart
 import { mensagemDe } from "../mensagens";
 import { BotaoInfo } from "./BotaoInfo";
 import { dataCurta, moeda, valorEmReais } from "./Formato";
+import { Barra, Valor } from "./Movimento";
 
 const centavos = (valor: string) => Math.round(Number(valor) * 100);
 const reais = (c: number) => moeda((c / 100).toFixed(2));
@@ -61,14 +62,16 @@ export function MinhaCota({ vaquinhaId, versao, aoEntrar, acao }: { vaquinhaId: 
       <div className="detalhe-totais">
         <p>
           <span>Já contribuí</span>
-          <strong>{reais(pago)}</strong>
+          <strong>
+            <Valor chave={`pago-${vaquinhaId}`} texto={reais(pago)} />
+          </strong>
         </p>
         <p>
           <span>Falta contribuir</span>
           <strong>{reais(falta)}</strong>
         </p>
       </div>
-      <progress className="barra-cota" max={100} value={Math.min(percentual, 100)} aria-label="Percentual quitado da minha cota" />
+      <Barra chave={`cota-${vaquinhaId}`} className="barra-cota" valor={Math.min(percentual, 100)} rotulo="Percentual quitado da minha cota" />
       <p className="contribuicao-linha">
         <span>{percentual}% da sua cota</span>
         <span>Desde {dataCurta(visao.ativadaEm)}</span>

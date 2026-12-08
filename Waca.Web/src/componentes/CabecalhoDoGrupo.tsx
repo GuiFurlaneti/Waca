@@ -18,6 +18,7 @@ import { ExcluirGrupo } from "./ExcluirGrupo";
 import { decimal, moeda, nomeProprio, titulo, valorEmReais } from "./Formato";
 import { Icone, IconeDoTipo } from "./Icone";
 import { Modal } from "./Modal";
+import { Barra, Valor } from "./Movimento";
 import { ModalDoResumo } from "./ResumoDaWaquinha";
 import { CamposDoPlano, faltaConfirmar, planoInvalido, type Plano } from "./PlanoDaWaquinha";
 
@@ -97,7 +98,7 @@ export function CabecalhoDoGrupo({
       </div>
       {dados.descricao && <p className="descricao">{dados.descricao}</p>}
       {dados.temImagem && <img className="capa" src={urlDaImagemDoGrupo(tipo, id, imagem)} alt="" />}
-      {tipo === "waquinha" && <Arrecadacao dados={dados} />}
+      {tipo === "waquinha" && <Arrecadacao id={id} dados={dados} />}
       {dados.cotaPorParticipante && <p className="apoio">Cota por participante: {moeda(dados.cotaPorParticipante)}</p>}
       {janela === "convite" && <ModalDeConvite tipo={tipo} id={id} nome={nome} aoFechar={() => setJanela(null)} />}
       {janela === "resumo" && <ModalDoResumo id={id} dados={dados} imagem={imagem} aoFechar={() => setJanela(null)} />}
@@ -122,7 +123,7 @@ export function CabecalhoDoGrupo({
 }
 
 /** Quanto o grupo já juntou em relação à soma das cotas, e o valor estimado quando informado. */
-function Arrecadacao({ dados }: { dados: Dados }) {
+function Arrecadacao({ id, dados }: { id: string; dados: Dados }) {
   const arrecadado = Math.round(Number(dados.arrecadado ?? 0) * 100);
   const combinado = Math.round(Number(dados.total) * 100);
   // Arredonda para baixo: 100% só aparece quando não falta nada.
@@ -135,14 +136,16 @@ function Arrecadacao({ dados }: { dados: Dados }) {
       <div className="arrecadacao-valores">
         <p>
           <span>Arrecadado</span>
-          <strong className="grande">{moeda(dados.arrecadado ?? "0")}</strong>
+          <strong className="grande">
+            <Valor chave={`arrecadado-${id}`} texto={moeda(dados.arrecadado ?? "0")} />
+          </strong>
         </p>
         <p>
           <span>Total combinado</span>
           <strong>{moeda(dados.total)}</strong>
         </p>
       </div>
-      <progress max={100} value={Math.min(parte, 100)} aria-label={`${parte}% do total combinado`} />
+      <Barra chave={`arrecadacao-${id}`} valor={Math.min(parte, 100)} rotulo={`${parte}% do total combinado`} />
       <p className="arrecadacao-linha">
         <span>{parte}% do total</span>
         <span>{arrecadado > combinado ? `${diferenca} além do combinado` : `Faltam ${diferenca}`}</span>
