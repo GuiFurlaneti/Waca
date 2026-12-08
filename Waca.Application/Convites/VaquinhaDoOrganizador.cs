@@ -1,11 +1,12 @@
 using Waca.Application.Comum;
 using Waca.Application.Vaquinhas;
+using Waca.Domain.Vaquinhas;
 
 namespace Waca.Application.Convites;
 
 internal static class VaquinhaDoOrganizador
 {
-    /// <exception cref="VaquinhaNaoEncontradaException">Não existe ou é de outro organizador (indistinguíveis).</exception>
+    /// <exception cref="VaquinhaNaoEncontradaException">Não existe ou a pessoa não a administra (indistinguíveis).</exception>
     /// <exception cref="FalhaNoRepositorioException">A consulta não foi concluída.</exception>
     public static async Task ExigirAsync(IRepositorioVaquinhas vaquinhas, Guid vaquinhaId, Guid organizadorId, CancellationToken cancellationToken)
     {
@@ -19,7 +20,7 @@ internal static class VaquinhaDoOrganizador
             throw new FalhaNoRepositorioException("Não foi possível consultar a vaquinha.", excecao);
         }
 
-        if (vaquinha is null || vaquinha.OrganizadorId != organizadorId)
+        if (vaquinha is null || !vaquinha.Administra(organizadorId))
         {
             throw new VaquinhaNaoEncontradaException();
         }

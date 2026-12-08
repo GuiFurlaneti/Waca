@@ -11,7 +11,7 @@ export interface DadosDoGrupo {
 
 const PERMISSOES = [
   { somente: false, icone: "people", titulo: "Todos os participantes", texto: "Cada pessoa registra os próprios pagamentos. Você pode corrigir qualquer um." },
-  { somente: true, icone: "person", titulo: "Somente o criador", texto: "Só você registra, edita e exclui os pagamentos." },
+  { somente: true, icone: "person", titulo: "Somente administradores", texto: "Só você e quem você nomear administrador registram, editam e excluem os pagamentos." },
 ];
 
 /** Modal de criação compartilhado por Waquinha e Rats; `children` recebe os campos específicos. */

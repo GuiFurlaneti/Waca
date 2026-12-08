@@ -67,6 +67,7 @@ public sealed class CriarVaquinha
                 CotaPorParticipante = comando.CotaPorParticipante,
                 CotaDoCriador = comando.CotaDoCriador ?? comando.CotaPorParticipante,
                 Categoria = comando.Categoria,
+                ExibirFaltantes = comando.ExibirFaltantes,
             };
         }
         catch (ArgumentException excecao) when (excecao.ParamName == "nome")

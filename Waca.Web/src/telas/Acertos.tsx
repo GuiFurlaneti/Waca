@@ -265,7 +265,7 @@ export function Acertos({ abrir }: { abrir?: string }) {
             </div>
           </div>
           <p className="diferenca-aberta">
-            <span>Diferença em aberto</span>
+            <span>Diferença em aberto{Number(dados.liquido) < 0 ? " · Saldo devedor" : ""}</span>
             <strong>{moeda(dados.liquido)}</strong>
             <small>É o valor a receber menos o valor a pagar. O resumo não compensa os acertos.</small>
           </p>

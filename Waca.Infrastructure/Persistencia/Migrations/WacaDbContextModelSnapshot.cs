@@ -134,6 +134,33 @@ namespace Waca.Infrastructure.Persistencia.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Waca.Infrastructure.Persistencia.Entidades.AdministradorDeGrupoRegistro", b =>
+                {
+                    b.Property<Guid>("GrupoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("grupo_id");
+
+                    b.Property<Guid>("PessoaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pessoa_id");
+
+                    b.Property<DateTimeOffset>("ConcedidoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("concedido_em");
+
+                    b.Property<Guid>("ConcedidoPor")
+                        .HasColumnType("uuid")
+                        .HasColumnName("concedido_por");
+
+                    b.HasKey("GrupoId", "PessoaId")
+                        .HasName("pk_administradores_de_grupo");
+
+                    b.HasIndex("PessoaId")
+                        .HasDatabaseName("ix_administradores_de_grupo_pessoa_id");
+
+                    b.ToTable("administradores_de_grupo", (string)null);
+                });
+
             modelBuilder.Entity("Waca.Infrastructure.Persistencia.Entidades.AlteracaoCotaRegistro", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1318,6 +1345,12 @@ namespace Waca.Infrastructure.Persistencia.Migrations
                     b.Property<DateTimeOffset>("CriadaEm")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("criada_em");
+
+                    b.Property<bool>("ExibirFaltantes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("exibir_faltantes");
 
                     b.Property<string>("Nome")
                         .IsRequired()

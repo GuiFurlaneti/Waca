@@ -53,7 +53,7 @@ public class InicioHttpTests(ServidorPostgres servidor)
     }
 
     [Fact]
-    public async Task Lista_so_de_grupos_deixa_os_acertos_de_fora()
+    public async Task Lista_de_grupos_nunca_traz_acertos()
     {
         await using var ambiente = await AmbienteHttp.CriarAsync(servidor);
         var api = ambiente.CriarApi();
@@ -63,14 +63,13 @@ public class InicioHttpTests(ServidorPostgres servidor)
         Assert.Equal(HttpStatusCode.Created, (await ana.PostJsonAsync("/api/vaquinhas", new { nome = "Viagem" })).StatusCode);
 
         var todos = await GruposAsync(ana, "");
-        var somente = await GruposAsync(ana, "?somenteGrupos=true");
 
-        Assert.Equal(2, todos.Total);
-        Assert.Equal("Viagem", Assert.Single(somente.Itens).Nome);
-        Assert.Equal(1, somente.Total);
+        Assert.Equal("Viagem", Assert.Single(todos.Itens).Nome);
+        Assert.Equal(1, todos.Total);
         Assert.Equal("Viagem", Assert.Single((await GruposAsync(ana, "?tipo=waquinha")).Itens).Nome);
         Assert.Empty((await GruposAsync(ana, "?tipo=rats")).Itens);
-        Assert.Equal(2, (await GruposAsync(ana, "?tipo=outro")).Total);
+        Assert.Equal(1, (await GruposAsync(ana, "?tipo=acerto")).Total);
+        Assert.Empty((await GruposAsync(ana, "?busca=jo")).Itens);
     }
 
     [Fact]

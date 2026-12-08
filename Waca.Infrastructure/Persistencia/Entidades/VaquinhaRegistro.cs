@@ -15,6 +15,8 @@ internal sealed class VaquinhaRegistro
 
     public Guid OrganizadorId { get; set; }
 
+    public bool ExibirFaltantes { get; set; }
+
     public DateTimeOffset CriadaEm { get; set; }
 
     public bool SomenteCriadorRegistra { get; set; }

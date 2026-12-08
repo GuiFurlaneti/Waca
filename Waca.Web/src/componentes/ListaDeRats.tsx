@@ -10,8 +10,8 @@ import { moeda } from "./Formato";
 export function SaldoDoRats({ saldo }: { saldo: string }) {
   const v = Number(saldo);
   if (v > 0) return <span className="em-dia"><Icone nome="arrow-up" /> A receber {moeda(saldo)}</span>;
-  if (v < 0) return <span className="devendo"><Icone nome="arrow-down" /> Deve {moeda(String(-v))}</span>;
-  return <span className="apoio">Zerado</span>;
+  if (v < 0) return <span className="devendo"><Icone nome="arrow-down" /> Saldo devedor {moeda(String(-v))}</span>;
+  return <span className="apoio">Saldo zerado</span>;
 }
 
 /** Convites de Rats recebidos pela pessoa. */

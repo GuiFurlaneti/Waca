@@ -75,10 +75,10 @@ function Plano({ grupo }: { grupo: GrupoNaLista }) {
             {saldo === null ? (
               "Você organiza"
             ) : saldo === 0 ? (
-              "Zerado"
+              "Saldo zerado"
             ) : (
               <span className={saldo > 0 ? "positive" : "negative"}>
-                {saldo > 0 ? "↑ A receber " : "↓ Você deve "}
+                {saldo > 0 ? "↑ A receber " : "↓ Saldo devedor "}
                 <span className="money">{moeda(String(Math.abs(saldo)))}</span>
               </span>
             )}
@@ -466,7 +466,7 @@ export function Inicio() {
                       <div>
                         <span className="r03-balance-heading">Saldo nos grupos</span>
                         <span className="r03-balance-status">
-                          <Icone nome={saldo < 0 ? "arrow-down" : saldo > 0 ? "arrow-up" : "check-lg"} /> {saldo < 0 ? "Débito acumulado" : saldo > 0 ? "Crédito acumulado" : "Zerado"}
+                          <Icone nome={saldo < 0 ? "arrow-down" : saldo > 0 ? "arrow-up" : "check-lg"} /> {saldo < 0 ? "Saldo devedor" : saldo > 0 ? "Crédito acumulado" : "Saldo zerado"}
                         </span>
                       </div>
                       <strong>

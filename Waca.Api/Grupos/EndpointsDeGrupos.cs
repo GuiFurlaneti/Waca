@@ -10,10 +10,7 @@ using Waca.Infrastructure.Persistencia.Repositorios;
 namespace Waca.Api.Grupos;
 
 public sealed record RespostaDeGrupo(string Tipo, Guid Id, string Nome, bool SouCriador, bool TemImagem, DateTimeOffset AtualizadoEm, int Participantes,
-    string? Arrecadado, string? Combinado, string? APagar, string? Saldo, string? Despesas, int Pendencias, RespostaDeAcertoNaLista? Acerto);
-
-/// <summary>O que o cartão de um Acerto mostra; `Parcelas` e `Quitadas` só existem no parcelamento.</summary>
-public sealed record RespostaDeAcertoNaLista(string Tipo, string Descricao, DateOnly Vencimento, string Total, string Restante, int? Parcelas, int? Quitadas);
+    string? Arrecadado, string? Combinado, string? APagar, string? Saldo, string? Despesas, int Pendencias);
 
 public sealed record RespostaPaginada<T>(IReadOnlyList<T> Itens, int Pagina, int Tamanho, int Total, int TotalDePaginas);
 
@@ -52,14 +49,17 @@ public sealed record RespostaDoPerfilDoMembro(Guid PessoaId, string Nome, bool C
 }
 
 public sealed record RespostaDoCabecalho(string Nome, string? Descricao, bool TemImagem, bool SouCriador, int Participantes, string Total,
-    string? ValorProspectado = null, string? CotaPorParticipante = null, string? Arrecadado = null, string? Categoria = null);
+    string? ValorProspectado = null, string? CotaPorParticipante = null, string? Arrecadado = null, string? Categoria = null, bool SouDono = false, bool ExibirFaltantes = false);
 
 /// <summary>Imagem em Base64; ausente mantém a atual, salvo se <see cref="RemoverImagem"/>.</summary>
 public sealed record PedidoDeEdicao(string? Nome, string? Descricao, string? Imagem, bool RemoverImagem,
-    string? ValorProspectado = null, string? CotaPorParticipante = null, string? Categoria = null)
+    string? ValorProspectado = null, string? CotaPorParticipante = null, string? Categoria = null, bool? ExibirFaltantes = null)
 {
     public override string ToString() => nameof(PedidoDeEdicao);
 }
+
+/// <summary>Quem administra além do criador; a lista substitui a anterior.</summary>
+public sealed record PedidoDeAdministradores(IReadOnlyList<Guid>? Pessoas);
 
 /// <summary>Lista única paginada, membros e pendências (<c>/api/grupos</c>) e links de convite (<c>/api/links</c>).</summary>
 public static class EndpointsDeGrupos
@@ -101,7 +101,7 @@ public static class EndpointsDeGrupos
     {
         var g = rotas.MapGroup("/api/grupos").RequireAuthorization();
 
-        g.MapGet("", (string? busca, string? ordem, string? direcao, int? pagina, int? tamanho, bool? somenteGrupos, string? tipo, GruposCasosDeUso c, ILoggerFactory logs, CancellationToken ct) => Executar(logs, async () =>
+        g.MapGet("", (string? busca, string? ordem, string? direcao, int? pagina, int? tamanho, string? tipo, GruposCasosDeUso c, ILoggerFactory logs, CancellationToken ct) => Executar(logs, async () =>
         {
             var criterio = (ordem, direcao) switch
             {
@@ -110,10 +110,9 @@ public static class EndpointsDeGrupos
                 (_, "asc") => OrdemDeGrupos.Antigos,
                 _ => OrdemDeGrupos.Recentes,
             };
-            var r = await c.ListarAsync(busca, criterio, Paginacao.De(pagina, tamanho), somenteGrupos ?? false, ct, tipo is "waquinha" or "rats" ? tipo : null);
+            var r = await c.ListarAsync(busca, criterio, Paginacao.De(pagina, tamanho), ct, tipo is "waquinha" or "rats" ? tipo : null);
             return Results.Ok(Paginada(r, x => new RespostaDeGrupo(x.Tipo, x.Id, x.Nome, x.SouCriador, x.TemImagem, x.AtualizadoEm, x.Participantes,
-                D(x.Arrecadado), D(x.Combinado), D(x.APagar), D(x.Saldo), D(x.Despesas), x.Pendencias,
-                x.AcertoTipo is null ? null : new RespostaDeAcertoNaLista(x.AcertoTipo, x.Descricao!, x.Vencimento!.Value, D(x.Total)!, D(x.Restante)!, x.Parcelas, x.Quitadas))));
+                D(x.Arrecadado), D(x.Combinado), D(x.APagar), D(x.Saldo), D(x.Despesas), x.Pendencias)));
         }));
 
         g.MapGet("{tipo}/{id:guid}/situacao", (string tipo, Guid id, GruposCasosDeUso c, ILoggerFactory logs, CancellationToken ct) => Executar(logs, async () =>
@@ -123,6 +122,17 @@ public static class EndpointsDeGrupos
                 [.. s.Pendencias.Select(p => new RespostaDePendencia(p.Id, p.Nome, D(p.Valor)!, p.CriadaEm, p.Voluntaria, p.ObservacaoDaSaida, p.Decisao,
                     p.DecididaEm, p.DecididaPorNome, p.ObservacaoDaDecisao, [.. p.Partes.Select(x => new RespostaDeParte(x.Nome, D(x.Valor)!))]))],
                 s.Saidas));
+        }));
+
+        g.MapPost("{tipo}/{id:guid}/administradores", (string tipo, Guid id, PedidoDeAdministradores? p, GruposCasosDeUso c, ILoggerFactory logs, CancellationToken ct) => Executar(logs, async () =>
+        {
+            if (p?.Pessoas is not { Count: <= 200 } pessoas)
+            {
+                return Results.BadRequest(new { erro = "dados_invalidos" });
+            }
+
+            await c.DefinirAdministradoresAsync(Tipo(tipo), id, pessoas, ct);
+            return Results.NoContent();
         }));
 
         g.MapPost("{tipo}/{id:guid}/saidas", (string tipo, Guid id, PedidoDeSaida? p, GruposCasosDeUso c, ILoggerFactory logs, CancellationToken ct) => Executar(logs, async () =>
@@ -171,15 +181,15 @@ public static class EndpointsDeGrupos
 
         g.MapGet("{tipo}/{id:guid}/cabecalho", (string tipo, Guid id, EdicaoDeGrupoCasosDeUso c, ILoggerFactory logs, CancellationToken ct) => Executar(logs, async () =>
         {
-            var (d, souCriador) = await c.CabecalhoAsync(Tipo(tipo), id, ct);
+            var (d, souCriador, souDono) = await c.CabecalhoAsync(Tipo(tipo), id, ct);
             return Results.Ok(new RespostaDoCabecalho(d.Nome, d.Descricao, d.TemImagem, souCriador, d.Participantes, D(d.Total)!,
-                D(d.ValorProspectado), souCriador ? D(d.CotaPorParticipante) : null, tipo == TipoDeGrupo.Waquinha ? D(d.Arrecadado) : null, d.Categoria));
+                D(d.ValorProspectado), souCriador ? D(d.CotaPorParticipante) : null, tipo == TipoDeGrupo.Waquinha ? D(d.Arrecadado) : null, d.Categoria, souDono, d.ExibirFaltantes));
         }));
 
         g.MapPost("{tipo}/{id:guid}/edicao", (string tipo, Guid id, PedidoDeEdicao? p, EdicaoDeGrupoCasosDeUso c, ILoggerFactory logs, CancellationToken ct) => Executar(logs, async () =>
         {
             await c.EditarAsync(Tipo(tipo), id, p?.Nome, p?.Descricao, Imagem(p?.Imagem), p?.RemoverImagem == true, ct,
-                new PlanoInformado(p?.ValorProspectado, p?.CotaPorParticipante, p?.Categoria));
+                new PlanoInformado(p?.ValorProspectado, p?.CotaPorParticipante, p?.Categoria, p?.ExibirFaltantes));
             return Results.NoContent();
         }));
 

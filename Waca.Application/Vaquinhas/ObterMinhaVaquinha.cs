@@ -1,4 +1,5 @@
 using Waca.Application.Comum;
+using Waca.Domain.Vaquinhas;
 
 namespace Waca.Application.Vaquinhas;
 
@@ -46,7 +47,7 @@ public sealed class ObterMinhaVaquinha
         }
 
         // Defesa adicional: nunca devolve vaquinha de outro organizador, mesmo que o repositório erre.
-        return vaquinha is null || vaquinha.OrganizadorId != organizadorId
+        return vaquinha is null || !vaquinha.Administra(organizadorId)
             ? null
             : new VaquinhaResumo(vaquinha.Id, vaquinha.Nome, vaquinha.CriadaEm);
     }

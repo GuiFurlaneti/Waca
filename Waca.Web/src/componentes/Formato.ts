@@ -45,3 +45,6 @@ export const nomeProprio = (nome: string) =>
     .split(" ")
     .map((p) => (/^\p{L}/u.test(p) && p === p.toLowerCase() ? p.charAt(0).toUpperCase() + p.slice(1) : p))
     .join(" ");
+
+/** Saldo em texto: o negativo é dito por extenso, sem depender do sinal nem da cor. */
+export const saldoEmTexto = (texto: string) => (Number(texto) < 0 ? `devedor ${moeda(String(-Number(texto)))}` : moeda(texto));

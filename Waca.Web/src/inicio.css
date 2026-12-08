@@ -271,6 +271,12 @@
 .inicio .r071-plan-copy { padding-inline:8px; }
 .inicio .r071-plan-money { font-size:.75rem; }
 }
+/* Cartão com capa sem par ocupa a linha inteira; em telas bem estreitas, um cartão por linha */
+.inicio .r071-plan.has-cover:not(.has-cover ~ .has-cover):not(:has(~ .has-cover)) { grid-column: 1/-1; }
+@media (max-width: 360px) {
+.inicio .r071-plans { grid-template-columns: minmax(0,1fr); }
+}
+.inicio .r071-plan-name { overflow-wrap: anywhere; }
 .inicio .bi { line-height: 1; }
 .inicio .r071-plan > .entry > .bi, .inicio .r071-attention > .bi { font-size: 14px; }
 .inicio .r03-text-link .bi, .inicio .r08-home-links .bi { font-size: 12px; }

@@ -10,6 +10,17 @@ internal static class GruposConfiguracoes
 
     public static void Aplicar(ModelBuilder modelo)
     {
+        modelo.Entity<AdministradorDeGrupoRegistro>(b =>
+        {
+            b.ToTable("administradores_de_grupo");
+            b.HasKey(x => new { x.GrupoId, x.PessoaId }).HasName("pk_administradores_de_grupo");
+            b.Property(x => x.GrupoId).HasColumnName("grupo_id");
+            b.Property(x => x.PessoaId).HasColumnName("pessoa_id");
+            b.Property(x => x.ConcedidoPor).HasColumnName("concedido_por");
+            b.Property(x => x.ConcedidoEm).HasColumnName("concedido_em").HasColumnType(Instante);
+            b.HasIndex(x => x.PessoaId).HasDatabaseName("ix_administradores_de_grupo_pessoa_id");
+        });
+
         modelo.Entity<SaidaRegistro>(b =>
         {
             b.ToTable("saidas");

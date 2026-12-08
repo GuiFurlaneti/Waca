@@ -14,3 +14,9 @@ export function SituacaoCurtaDaCota({ cota }: { cota: Cota }) {
   if (cotaQuitada(cota)) return <span className="situacao-cota quitada">Quitado</span>;
   return <span className="situacao-cota">{Number(cota.pago) > 0 ? `Pago ${curto(cota.pago)} de ${curto(cota.cota)}` : `Falta ${moeda(cota.restante)}`}</span>;
 }
+
+/** Com a opção "Exibir para todos os pagamentos faltantes": só o que falta, inclusive zero para quem quitou. */
+export function FaltaDaCota({ falta }: { falta: string }) {
+  const quitada = Number(falta) <= 0;
+  return <span className={quitada ? "situacao-cota quitada" : "situacao-cota"}>Falta {moeda(falta)}</span>;
+}

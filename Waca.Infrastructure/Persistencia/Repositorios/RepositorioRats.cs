@@ -18,7 +18,12 @@ public sealed class RepositorioRats(WacaDbContext contexto) : IRepositorioRats
     public async Task<GrupoRats?> ObterAsync(Guid ratsId, CancellationToken ct)
     {
         var r = await contexto.Rats.AsNoTracking().SingleOrDefaultAsync(x => x.Id == ratsId, ct);
-        return r is null ? null : new GrupoRats(r.Id, r.Nome, r.Descricao, r.CriadoPor, r.CriadoEm, r.SomenteCriadorRegistra);
+        return r is null ? null : new GrupoRats(r.Id, r.Nome, r.Descricao, r.CriadoPor, r.CriadoEm, r.SomenteCriadorRegistra)
+        {
+            Administradores = await contexto.Administradores.AsNoTracking()
+                .Where(a => a.GrupoId == ratsId && contexto.MembrosDeRats.Any(m => m.RatsId == ratsId && m.PessoaId == a.PessoaId && m.SaiuEm == null))
+                .Select(a => a.PessoaId).ToListAsync(ct),
+        };
     }
 
     public async Task<IReadOnlyList<GrupoRats>> ListarDaPessoaAsync(Guid pessoaId, CancellationToken ct)

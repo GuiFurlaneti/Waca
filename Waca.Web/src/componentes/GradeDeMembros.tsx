@@ -15,6 +15,8 @@ export interface MembroNaGrade {
   indicador?: React.ReactNode;
   /** Com saldo (Rats), a pessoa aparece em uma linha com a situação e o valor. */
   saldo?: string;
+  /** Administrador nomeado (quem criou aparece como organizador). */
+  administrador?: boolean;
   /** Quem pode sair ou ser removido por quem está vendo. */
   podeSair: boolean;
 }
@@ -55,7 +57,7 @@ export function GradeDeMembros({ tipo, grupoId, membros, aoMudar }: { tipo: Tipo
                   </span>
                   <span className="situacao-da-parte">
                     <span className={`selo-situacao ${Number(m.saldo) > 0 ? "quitado" : Number(m.saldo) < 0 ? "vencido" : "pendente"}`}>
-                      {Number(m.saldo) > 0 ? "Tem a receber" : Number(m.saldo) < 0 ? "Precisa pagar" : "Saldo zerado"}
+                      <Icone nome={Number(m.saldo) > 0 ? "arrow-up" : Number(m.saldo) < 0 ? "arrow-down" : "check-lg"} /> {Number(m.saldo) > 0 ? "Tem a receber" : Number(m.saldo) < 0 ? "Saldo devedor" : "Saldo zerado"}
                     </span>
                     <strong>{moeda(String(Math.abs(Number(m.saldo))))}</strong>
                   </span>
@@ -124,7 +126,7 @@ function Resumo({
       <strong className="nome-destaque">{nomeProprio(perfil.nome)}</strong>
       {perfil.nomeCompleto && perfil.nomeCompleto !== perfil.nome && <span className="apoio">{nomeProprio(perfil.nomeCompleto)}</span>}
       <span className="apoio">
-        {perfil.criador ? "Organizador" : "Participante"}
+        {perfil.criador ? "Organizador" : membro.administrador ? "Administrador" : "Participante"}
         {perfil.souEu ? " · você" : ""}
       </span>
       {membro.indicador}

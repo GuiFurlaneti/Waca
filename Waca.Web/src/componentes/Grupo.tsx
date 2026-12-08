@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { listarMembros, type Membro } from "../api";
 import { mensagemDe } from "../mensagens";
 import { GradeDeMembros } from "./GradeDeMembros";
-import { SituacaoCurtaDaCota } from "./SituacaoDaCota";
+import { FaltaDaCota, SituacaoCurtaDaCota } from "./SituacaoDaCota";
 
 /** Quem faz parte da Waquinha. Chaves PIX, telefone e saída ficam no resumo de cada pessoa. */
 export function MembrosDoGrupo({ id, versao, aoMudar }: { id: string; versao: number; aoMudar: () => void }) {
@@ -16,7 +16,7 @@ export function MembrosDoGrupo({ id, versao, aoMudar }: { id: string; versao: nu
     // `versao` muda a cada pagamento ou cota alterada: a situação de cada pessoa é buscada de novo.
   }, [id, versao]);
 
-  const souOrganizador = membros?.some((m) => m.souEu && m.organizador) ?? false;
+  const souOrganizador = membros?.some((m) => m.souEu && m.administrador) ?? false;
 
   return (
     <section className="secao" aria-labelledby="membros">
@@ -27,7 +27,7 @@ export function MembrosDoGrupo({ id, versao, aoMudar }: { id: string; versao: nu
           tipo="waquinha"
           grupoId={id}
           aoMudar={aoMudar}
-          membros={membros.map((m) => ({ ...m, indicador: m.cota && <SituacaoCurtaDaCota cota={m.cota} />, podeSair: !m.organizador && (m.souEu || souOrganizador) }))}
+          membros={membros.map((m) => ({ ...m, indicador: m.falta !== null ? <FaltaDaCota falta={m.falta} /> : m.cota && <SituacaoCurtaDaCota cota={m.cota} />, podeSair: !m.organizador && (m.souEu || souOrganizador) }))}
         />
       )}
     </section>

@@ -1,16 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { Modal } from "./Modal";
 import { Icone } from "./Icone";
-import { editarRegistro, excluirRegistro, listarRegistros, registrarPagamento, type RegistroDePagamento, type VisaoDosRegistros } from "../api";
+import { editarRegistro, entrarComMinhaCota, excluirRegistro, listarRegistros, obterCabecalho, registrarPagamento, type RegistroDePagamento, type VisaoDosRegistros } from "../api";
 import { Revisao } from "./Revisao";
 import { mensagemDe } from "../mensagens";
 import { Calendario } from "./Calendario";
 import { CATEGORIAS, categoria, IconeDaCategoria } from "./Categorias";
 import { Paginacao } from "./Paginacao";
-import { decimal, dia, hoje, moeda, nomeProprio, registro } from "./Formato";
+import { decimal, dia, hoje, moeda, nomeProprio, registro, valorEmReais } from "./Formato";
 
 type Formulario = { id: string | null; participacaoId: string; titulo: string; valor: string; data: string };
 const novo = (participacaoId: string): Formulario => ({ id: null, participacaoId, titulo: "", valor: "", data: hoje() });
+
+/** Opção "eu" de quem criou a Waquinha e ainda não tem cota. */
+const EU_SEM_COTA = "eu-sem-cota";
+const criadorSemCota = (d: VisaoDosRegistros) => d.souCriador && !d.minhaParticipacaoId;
 
 /** Pagamentos de uma Waquinha: lançamento direto (sem aprovação), correção e exclusão conforme a permissão. */
 export function Pagamentos({ vaquinhaId, aoMudar }: { vaquinhaId: string; aoMudar: () => void }) {
@@ -59,9 +63,9 @@ export function Pagamentos({ vaquinhaId, aoMudar }: { vaquinhaId: string; aoMuda
           {aviso}
         </p>
       )}
-      {dados && dados.podeRegistrarPara.length === 0 && (
+      {dados && dados.podeRegistrarPara.length === 0 && !dados.souCriador && (
         <p className="apoio">
-          {dados.somenteCriadorRegistra ? "Só o criador registra pagamentos nesta Waquinha." : "Cada participante registra os próprios pagamentos."}
+          {dados.somenteCriadorRegistra ? "Só administradores registram pagamentos nesta Waquinha." : "Cada participante registra os próprios pagamentos."}
         </p>
       )}
 
@@ -135,7 +139,7 @@ export function Pagamentos({ vaquinhaId, aoMudar }: { vaquinhaId: string; aoMuda
               )}
               {r.possoAlterar &&
                 (excluindo === r.id ? (
-                  <div className="acoes">
+                  <div className="acoes acoes-do-registro">
                     <button className="perigo" disabled={ocupado} onClick={() => void executar(() => excluirRegistro(vaquinhaId, r.id), "Pagamento excluído. Ele continua no histórico.")}>
                       Confirmar exclusão
                     </button>
@@ -144,12 +148,12 @@ export function Pagamentos({ vaquinhaId, aoMudar }: { vaquinhaId: string; aoMuda
                     </button>
                   </div>
                 ) : (
-                  <div className="acoes">
+                  <div className="acoes acoes-do-registro">
                     <button className="secundario" onClick={() => editar(r)}>
-                      Editar
+                      <Icone nome="pencil" /> Editar
                     </button>
                     <button className="secundario" onClick={() => setExcluindo(r.id)}>
-                      Excluir
+                      <Icone nome="trash" /> Excluir
                     </button>
                   </div>
                 ))}
@@ -169,12 +173,15 @@ function FormularioDePagamento({
   inicial,
   aoSalvar,
   aoCancelar,
+  aoEntrar,
 }: {
   vaquinhaId: string;
   dados: VisaoDosRegistros;
   inicial: Formulario;
   aoSalvar: (mensagem: string) => Promise<void>;
   aoCancelar: () => void;
+  /** Chamado quando a cota do criador é gravada, mesmo que o pagamento falhe depois. */
+  aoEntrar?: () => void;
 }) {
   const [form, setForm] = useState(inicial);
   const [erro, setErro] = useState<string | null>(null);
@@ -183,6 +190,30 @@ function FormularioDePagamento({
   const destino = dados.podeRegistrarPara.find((p) => p.participacaoId === form.participacaoId);
 
   const [revisando, setRevisando] = useState(false);
+
+  const entrando = form.participacaoId === EU_SEM_COTA;
+  const [cota, setCota] = useState("");
+  const minhaNova = useRef<string | null>(null);
+  const cotaEmReais = valorEmReais(cota);
+  const passaDaCota = entrando && !!cotaEmReais && Number(decimal(form.valor)) > Number(cotaEmReais);
+
+  // Sugere a cota por participante, se houver; a pessoa pode trocar.
+  useEffect(() => {
+    if (!entrando) return;
+    obterCabecalho("waquinha", vaquinhaId)
+      .then((c) => setCota((atual) => atual || (c.cotaPorParticipante?.replace(".", ",") ?? "")))
+      .catch(() => {});
+  }, [entrando, vaquinhaId]);
+
+  /** Grava a cota uma vez só e devolve a participação criada; repetir o envio reaproveita a mesma. */
+  async function participacaoDoCriador(): Promise<string> {
+    if (!minhaNova.current) {
+      await entrarComMinhaCota(vaquinhaId, cotaEmReais!);
+      aoEntrar?.();
+      minhaNova.current = (await listarRegistros(vaquinhaId, { tamanho: 1 })).minhaParticipacaoId;
+    }
+    return minhaNova.current!;
+  }
 
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
@@ -195,8 +226,9 @@ function FormularioDePagamento({
   async function gravar() {
     setErro(null);
     setOcupado(true);
-    const pedido = { participacaoId: form.participacaoId, titulo: form.titulo.trim(), valor: decimal(form.valor), data: form.data };
     try {
+      const participacaoId = entrando ? await participacaoDoCriador() : form.participacaoId;
+      const pedido = { participacaoId, titulo: form.titulo.trim(), valor: decimal(form.valor), data: form.data };
       if (form.id) await editarRegistro(vaquinhaId, form.id, pedido);
       else await registrarPagamento(vaquinhaId, pedido, chave.current);
       await aoSalvar(form.id ? "Pagamento corrigido. O anterior continua no histórico." : "Pagamento registrado.");
@@ -211,12 +243,13 @@ function FormularioDePagamento({
       <Revisao
         titulo="Revisar contribuição"
         linhas={[
-          ["Quem pagou", destino ? nomeProprio(destino.nome) : "Você"],
+          ["Quem pagou", destino && destino.participacaoId !== dados.minhaParticipacaoId ? nomeProprio(destino.nome) : "Você"],
+          ...(entrando ? [["Sua cota", moeda(cotaEmReais!)] as [string, string]] : []),
           ["Título", form.titulo.trim()],
           ["Valor", moeda(decimal(form.valor))],
           ["Data do pagamento", dia(form.data)],
         ]}
-        nota="Ao confirmar, a contribuição conta no total do grupo. Nenhum dinheiro é transferido."
+        nota={`Ao confirmar, a contribuição conta no total do grupo.${entrando ? " Sua cota entra no total combinado." : ""} Nenhum dinheiro é transferido.`}
         confirmar="Confirmar contribuição"
         ocupado={ocupado}
         erro={erro}
@@ -235,12 +268,22 @@ function FormularioDePagamento({
           <label htmlFor="pg-quem">Quem pagou</label>
           <select id="pg-quem" value={form.participacaoId} onChange={(e) => setForm({ ...form, participacaoId: e.target.value })}>
             <option value="">Escolha…</option>
+            {criadorSemCota(dados) && <option value={EU_SEM_COTA}>Você (definir sua cota)</option>}
             {dados.podeRegistrarPara.map((p) => (
               <option key={p.participacaoId} value={p.participacaoId}>
                 {nomeProprio(p.nome)}
+                {p.participacaoId === dados.minhaParticipacaoId ? " (você)" : ""}
               </option>
             ))}
           </select>
+          {entrando && (
+            <>
+              <label htmlFor="pg-cota">Sua cota (R$)</label>
+              <input id="pg-cota" inputMode="decimal" autoComplete="off" placeholder="Ex.: 120,00" value={cota} onChange={(e) => setCota(e.target.value)} />
+              <p className="apoio">Quanto você combinou de pagar. Esse valor entra no total combinado.</p>
+              {cotaEmReais === null && <p className="erro">Use um valor positivo em reais, como 1.200,50.</p>}
+            </>
+          )}
         </>
       )}
       <label htmlFor="pg-titulo">Título</label>
@@ -248,13 +291,14 @@ function FormularioDePagamento({
       <label htmlFor="pg-valor">Valor (R$)</label>
       <input id="pg-valor" inputMode="decimal" autoComplete="off" value={form.valor} onChange={(e) => setForm({ ...form, valor: e.target.value })} />
       {destino && !form.id && <p className="apoio">Falta da cota: {moeda(destino.disponivel)}</p>}
+      {passaDaCota && <p className="erro">O pagamento não pode passar da sua cota.</p>}
       <Calendario rotulo="Data do pagamento" valor={form.data} aoMudar={(data) => setForm({ ...form, data })} />
       {erro && (
         <p className="erro" role="alert">
           {erro}
         </p>
       )}
-      <button className="principal" disabled={ocupado || !form.participacaoId || !form.titulo.trim() || !form.valor.trim()}>
+      <button className="principal" disabled={ocupado || !form.participacaoId || !form.titulo.trim() || !form.valor.trim() || (entrando && (!cotaEmReais || passaDaCota))}>
         {ocupado ? "Salvando…" : form.id ? "Salvar correção" : "Revisar contribuição"}
       </button>
       <button type="button" className="secundario" onClick={aoCancelar}>
@@ -269,6 +313,7 @@ export function BotaoRegistrarPagamento({ vaquinhaId, versao, aoRegistrar }: { v
   const [dados, setDados] = useState<VisaoDosRegistros | null>(null);
   const [aberto, setAberto] = useState(false);
   const [aviso, setAviso] = useState<string | null>(null);
+  const entrou = useRef(false);
 
   const carregar = () =>
     listarRegistros(vaquinhaId, { tamanho: 1 })
@@ -280,15 +325,23 @@ export function BotaoRegistrarPagamento({ vaquinhaId, versao, aoRegistrar }: { v
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vaquinhaId, versao]);
 
-  if (dados?.souCriador && dados.podeRegistrarPara.length === 0)
-    return <p className="apoio sem-pagador">Para registrar pagamentos, convide ao menos um participante.</p>;
-  if (!dados || dados.podeRegistrarPara.length === 0) return aviso ? <p className="apoio">{aviso}</p> : null;
+  if (!dados || (dados.podeRegistrarPara.length === 0 && !criadorSemCota(dados))) return aviso ? <p className="apoio">{aviso}</p> : null;
+
+  // Se a cota foi gravada mas o pagamento não, a tela precisa mostrar a cota ao fechar.
+  const fechar = () => {
+    setAberto(false);
+    if (entrou.current) aoRegistrar();
+    entrou.current = false;
+  };
+  const unico = criadorSemCota(dados)
+    ? dados.podeRegistrarPara.length === 0 ? EU_SEM_COTA : ""
+    : dados.podeRegistrarPara.length === 1 ? dados.podeRegistrarPara[0]!.participacaoId : "";
 
   return (
     <>
       <button
         type="button"
-        className="principal"
+        className="principal acao-do-grupo"
         onClick={() => {
           setAviso(null);
           // Busca de novo para mostrar o que falta da cota neste momento.
@@ -303,13 +356,15 @@ export function BotaoRegistrarPagamento({ vaquinhaId, versao, aoRegistrar }: { v
         </p>
       )}
       {aberto && (
-        <Modal titulo="Registrar contribuição" aoFechar={() => setAberto(false)}>
+        <Modal titulo="Registrar contribuição" aoFechar={fechar}>
           <FormularioDePagamento
             vaquinhaId={vaquinhaId}
             dados={dados}
-            inicial={novo(dados.podeRegistrarPara.length === 1 ? dados.podeRegistrarPara[0]!.participacaoId : "")}
-            aoCancelar={() => setAberto(false)}
+            inicial={novo(unico)}
+            aoCancelar={fechar}
+            aoEntrar={() => (entrou.current = true)}
             aoSalvar={async (mensagem) => {
+              entrou.current = false;
               setAberto(false);
               setAviso(mensagem);
               aoRegistrar();

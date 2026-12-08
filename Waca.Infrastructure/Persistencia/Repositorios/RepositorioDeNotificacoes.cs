@@ -58,7 +58,7 @@ public sealed class RepositorioDeNotificacoes : IRepositorioDeNotificacoes
             join part in _contexto.Participacoes.AsNoTracking() on p.ParticipacaoId equals part.Id
             join v in _contexto.Vaquinhas.AsNoTracking() on part.VaquinhaId equals v.Id
             where part.PessoaId == pessoaId && p.Status == StatusPagamento.Confirmado && p.ExcluidoEm == null && p.SubstituiId == null && p.DeclaradoEm >= desde
-            select new ContribuicaoFeita(p.Id, v.Id, v.Nome, p.Valor, v.OrganizadorId == pessoaId)).ToListAsync(ct);
+            select new ContribuicaoFeita(p.Id, v.Id, v.Nome, p.Valor, v.OrganizadorId == pessoaId || _contexto.Administradores.Any(a => a.GrupoId == v.Id && a.PessoaId == pessoaId))).ToListAsync(ct);
 
         return new FatosRecentes(
             [.. parcelas.Select(a => new ParcelaAberta(a.Id, a.Tipo, a.Descricao, a.Data, Calendario.Dia(a.CriadoEm)))],

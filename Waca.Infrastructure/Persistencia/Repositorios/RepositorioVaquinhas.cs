@@ -157,7 +157,9 @@ public sealed class RepositorioVaquinhas : IRepositorioVaquinhas, IRepositorioDa
             .AsNoTracking()
             .SingleOrDefaultAsync(v => v.Id == id, cancellationToken);
 
-        return registro is null ? null : VaquinhaMapeamento.ParaDominio(registro);
+        return registro is null ? null : VaquinhaMapeamento.ParaDominio(registro, await _contexto.Administradores.AsNoTracking()
+            .Where(a => a.GrupoId == id && _contexto.Participacoes.Any(p => p.VaquinhaId == id && p.PessoaId == a.PessoaId && p.SaiuEm == null))
+            .Select(a => a.PessoaId).ToListAsync(cancellationToken));
     }
 
     /// <summary>
@@ -173,6 +175,6 @@ public sealed class RepositorioVaquinhas : IRepositorioVaquinhas, IRepositorioDa
             .ThenByDescending(v => v.Id)
             .ToListAsync(cancellationToken);
 
-        return registros.Select(VaquinhaMapeamento.ParaDominio).ToArray();
+        return registros.Select(r => VaquinhaMapeamento.ParaDominio(r)).ToArray();
     }
 }

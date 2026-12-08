@@ -90,7 +90,8 @@ public class WaquinhasTests
         var cartao = Assert.Single(await new Cenario().Como(Ana).ListarAsync(CancellationToken.None));
 
         Assert.True(cartao.SouOrganizador);
-        Assert.Equal((40m, 100m, 1, SituacaoDaWaquinha.EmAndamento), (cartao.Arrecadado, cartao.TotalCombinado, cartao.Participantes, cartao.Situacao));
+        // O criador conta como participante mesmo sem cota própria; os totais não mudam por isso.
+        Assert.Equal((40m, 100m, 2, SituacaoDaWaquinha.EmAndamento), (cartao.Arrecadado, cartao.TotalCombinado, cartao.Participantes, cartao.Situacao));
         Assert.Null(cartao.MinhaCota);
         Assert.Null(cartao.APagar);
     }

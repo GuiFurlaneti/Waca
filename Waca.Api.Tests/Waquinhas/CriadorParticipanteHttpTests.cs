@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Waca.Api.Convites;
+using Waca.Api.Grupos;
 using Waca.Api.Pagamentos;
 using Waca.Api.Painel;
 using Waca.Api.Tests.Infraestrutura;
@@ -97,6 +98,51 @@ public class CriadorParticipanteHttpTests(ServidorPostgres servidor)
 
         var visao = await LerAsync<RespostaDaVisaoDoParticipante>(ana, $"/api/participacoes/{id}");
         Assert.Equal(("70.00", "70.00"), (visao.MinhaCota, visao.TotalCombinado));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Criador_sem_cota_conta_como_participante_e_depois_registra_o_proprio_pagamento(bool somenteCriadorRegistra)
+    {
+        await using var ambiente = await AmbienteHttp.CriarAsync(servidor);
+        var api = ambiente.CriarApi();
+        using var ana = api.CriarCliente();
+        using var davi = api.CriarCliente();
+        await ana.EntrarAsync("ana@exemplo.com");
+        await davi.EntrarAsync("davi@exemplo.com");
+        var id = (await (await ana.PostJsonAsync("/api/vaquinhas", new { nome = "Antiga", somenteCriadorRegistra }))
+            .Content.ReadFromJsonAsync<RespostaDeVaquinha>(Ct))!.Id;
+        var convite = (await (await ana.PostJsonAsync($"/api/vaquinhas/{id}/convites", new { nome = "Davi", email = "davi@exemplo.com", cota = "80.00" }))
+            .Content.ReadFromJsonAsync<RespostaDeConvite>(Ct))!;
+        await davi.PostJsonAsync($"/api/convites/{convite.Id}/aceitar", new { });
+        var rota = $"/api/waquinhas/{id}/pagamentos";
+        var cabecalho = $"/api/grupos/waquinha/{id}/cabecalho";
+        Assert.Equal(HttpStatusCode.Created, (await ana.PostJsonAsync(rota, Lancamento("10.00", "Do Davi"))).StatusCode);
+
+        var antes = await LerAsync<RespostaDosRegistros>(ana, rota);
+        Assert.Null(antes.MinhaParticipacaoId);
+        Assert.Single(antes.PodeRegistrarPara);
+        var topo = await LerAsync<RespostaDoCabecalho>(ana, cabecalho);
+        Assert.Equal((2, "80.00", "10.00"), (topo.Participantes, topo.Total, topo.Arrecadado));
+
+        Assert.Equal(HttpStatusCode.NoContent, (await ana.PostJsonAsync($"/api/vaquinhas/{id}/minha-cota", new { cota = "50.00" })).StatusCode);
+        var depois = await LerAsync<RespostaDosRegistros>(ana, rota);
+        var minha = Assert.Single(depois.PodeRegistrarPara, p => p.ParticipacaoId == depois.MinhaParticipacaoId);
+        Assert.Equal(2, depois.PodeRegistrarPara.Count);
+        Assert.Equal(HttpStatusCode.Created, (await ana.PostJsonAsync(rota,
+            new { participacaoId = minha.ParticipacaoId, valor = "30.00", titulo = "Meu", data = "2024-01-10" })).StatusCode);
+
+        // O pagamento anterior continua, o criador conta uma vez só e a meta não recebe pagamentos.
+        topo = await LerAsync<RespostaDoCabecalho>(ana, cabecalho);
+        Assert.Equal((2, "130.00", "40.00", (string?)null), (topo.Participantes, topo.Total, topo.Arrecadado, topo.ValorProspectado));
+        var visao = await LerAsync<RespostaDaVisaoDoParticipante>(ana, $"/api/participacoes/{id}");
+        Assert.Equal(("50.00", "30.00"), (visao.MinhaCota, visao.MeuPago));
+        Assert.Equal(2, (await LerAsync<RespostaDosRegistros>(ana, rota)).Itens.Count);
+
+        // O convidado segue a configuração da Waquinha para o próprio pagamento.
+        Assert.Equal(somenteCriadorRegistra ? HttpStatusCode.Forbidden : HttpStatusCode.Created,
+            (await davi.PostJsonAsync(rota, Lancamento("5.00", "Gelo"))).StatusCode);
     }
 
     [Fact]

@@ -19,7 +19,13 @@ public enum TipoDeOperacao
     Rateio = 6,
 }
 
-public sealed record GrupoRats(Guid Id, string Nome, string? Descricao, Guid CriadoPor, DateTimeOffset CriadoEm, bool SomenteCriadorRegistra = false);
+public sealed record GrupoRats(Guid Id, string Nome, string? Descricao, Guid CriadoPor, DateTimeOffset CriadoEm, bool SomenteCriadorRegistra = false)
+{
+    /// <summary>Administradores nomeados, além de quem criou, que administra sempre.</summary>
+    public IReadOnlyCollection<Guid> Administradores { get; init; } = [];
+
+    public bool Administra(Guid pessoaId) => pessoaId == CriadoPor || Administradores.Contains(pessoaId);
+}
 
 /// <summary>
 /// Operação imutável do livro-razão. Em despesa, <see cref="De"/> é quem pagou; em acerto, quem pagou a
@@ -193,7 +199,7 @@ public sealed class RatsCasosDeUso(
     {
         var (grupo, ids, eu) = await ExigirMembroAsync(ratsId, ct);
         var nova = MontarDespesa(ratsId, dados, ids, eu, chave);
-        ExigirPermissao(grupo.CriadoPor == eu || (!grupo.SomenteCriadorRegistra && dados.PagadorId == eu));
+        ExigirPermissao(grupo.Administra(eu) || (!grupo.SomenteCriadorRegistra && dados.PagadorId == eu));
         await repositorio.RegistrarAsync(ratsId, livro => Repetida(livro, eu, chave) ? [] : [nova], ct);
     }
 
@@ -208,7 +214,7 @@ public sealed class RatsCasosDeUso(
             var original = ExigirEstornavel(livro, despesaId, ids);
             ExigirPodeAlterar(grupo, original, eu);
             // No modo "todos", o pagador só pode ser quem edita ou o que já constava no lançamento.
-            ExigirPermissao(grupo.SomenteCriadorRegistra || dados.PagadorId == eu || (grupo.CriadoPor == eu && dados.PagadorId == original.De));
+            ExigirPermissao(grupo.SomenteCriadorRegistra || dados.PagadorId == eu || (grupo.Administra(eu) && dados.PagadorId == original.De));
             return original.Tipo == TipoDeOperacao.Despesa
                 ? [MontarEstorno(ratsId, livro, original, eu, motivo), nova]
                 : throw new OperacaoRecusadaException("nao_e_despesa");
@@ -242,7 +248,7 @@ public sealed class RatsCasosDeUso(
             throw new EntradaInvalidaException("Pessoas", "Escolha dois membros diferentes.", new FormatException());
         }
 
-        ExigirPermissao(grupo.CriadoPor == eu || (tipo == TipoDeOperacao.Acerto && !grupo.SomenteCriadorRegistra && origem == eu));
+        ExigirPermissao(grupo.Administra(eu) || (tipo == TipoDeOperacao.Acerto && !grupo.SomenteCriadorRegistra && origem == eu));
         var valor = Valor(valorTexto);
         var motivo = tipo == TipoDeOperacao.Ajuste ? Texto(justificativa, 500, "Justificativa") : Opcional(justificativa, 500, "Justificativa");
         var agora = relogio.GetUtcNow();
@@ -317,7 +323,7 @@ public sealed class RatsCasosDeUso(
     }
 
     private static void ExigirPodeAlterar(GrupoRats grupo, Operacao original, Guid eu) =>
-        ExigirPermissao(grupo.CriadoPor == eu || (!grupo.SomenteCriadorRegistra && original.AutorId == eu));
+        ExigirPermissao(grupo.Administra(eu) || (!grupo.SomenteCriadorRegistra && original.AutorId == eu));
 
     private static Operacao ExigirEstornavel(LivroRazao livro, Guid operacaoId, IReadOnlyList<Guid> membros)
     {

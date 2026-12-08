@@ -14,11 +14,16 @@ namespace Waca.Application.Grupos;
 /// <summary>Persistência da lista única, das saídas, das pendências e das páginas de histórico.</summary>
 public interface IRepositorioGrupos
 {
-    /// <param name="somenteGrupos">Deixa os Acertos de fora, para quem só quer Waquinhas e Rats.</param>
-    Task<Pagina<GrupoNaLista>> ListarAsync(Guid pessoaId, string? busca, OrdemDeGrupos ordem, Paginacao paginacao, bool somenteGrupos, CancellationToken ct, string? tipo = null);
+    Task<Pagina<GrupoNaLista>> ListarAsync(Guid pessoaId, string? busca, OrdemDeGrupos ordem, Paginacao paginacao, CancellationToken ct, string? tipo = null);
 
     /// <summary>Nome do grupo e id de quem o criou; nulo se não existe.</summary>
     Task<(string Nome, Guid CriadorId)?> ObterAsync(string tipo, Guid grupoId, CancellationToken ct);
+
+    /// <summary>Administradores nomeados que continuam no grupo (o criador não entra: administra sempre).</summary>
+    Task<IReadOnlyList<Guid>> ListarAdministradoresAsync(string tipo, Guid grupoId, CancellationToken ct);
+
+    /// <summary>Em uma transação: os nomeados passam a ser exatamente estes, com o registro de auditoria.</summary>
+    Task DefinirAdministradoresAsync(string tipo, Guid grupoId, IReadOnlyCollection<Guid> pessoas, Guid autorId, EdicaoRegistrada registro, CancellationToken ct);
 
     /// <summary>Em uma transação: marca a saída, registra quem fez e quando e abre a pendência se houver dívida.</summary>
     /// <exception cref="GrupoRecusadoException">Não é membro ativo ou, no Rats, ainda tem a receber.</exception>
@@ -62,7 +67,12 @@ public interface IRepositorioDeLinks
     Task ContarUsoAsync(Guid linkId, CancellationToken ct);
 }
 
-public sealed record Participante(Guid Eu, Guid Criador, IReadOnlyList<Guid> Membros, IReadOnlyDictionary<Guid, string?> NomesNoConvite);
+public sealed record Participante(Guid Eu, Guid Criador, IReadOnlyList<Guid> Membros, IReadOnlyDictionary<Guid, string?> NomesNoConvite, IReadOnlyList<Guid> Administradores)
+{
+    public bool EhAdministrador(Guid pessoaId) => pessoaId == Criador || Administradores.Contains(pessoaId);
+
+    public bool Administra => EhAdministrador(Eu);
+}
 
 public sealed class GruposCasosDeUso(
     IAtorAtual atorAtual,
@@ -73,8 +83,8 @@ public sealed class GruposCasosDeUso(
     ILocalizadorDeContas contas,
     TimeProvider relogio)
 {
-    public Task<Pagina<GrupoNaLista>> ListarAsync(string? busca, OrdemDeGrupos ordem, Paginacao paginacao, bool somenteGrupos, CancellationToken ct, string? tipo = null) =>
-        grupos.ListarAsync(atorAtual.ExigirPessoaId(), busca, ordem, paginacao, somenteGrupos, ct, tipo);
+    public Task<Pagina<GrupoNaLista>> ListarAsync(string? busca, OrdemDeGrupos ordem, Paginacao paginacao, CancellationToken ct, string? tipo = null) =>
+        grupos.ListarAsync(atorAtual.ExigirPessoaId(), busca, ordem, paginacao, ct, tipo);
 
     /// <summary>
     /// Membros, pendências e saídas. Na Waquinha, pendências e saídas são só do criador (DEC-018: cada participante vê
@@ -86,22 +96,22 @@ public sealed class GruposCasosDeUso(
         var membros = new List<MembroAtivo>();
         foreach (var id in p.Membros)
         {
-            membros.Add(new MembroAtivo(id, await NomeAsync(id, p.NomesNoConvite.GetValueOrDefault(id), ct), id == p.Criador, id == p.Eu));
+            membros.Add(new MembroAtivo(id, await NomeAsync(id, p.NomesNoConvite.GetValueOrDefault(id), ct), id == p.Criador, id == p.Eu, p.EhAdministrador(id)));
         }
 
-        var veTudo = tipo == TipoDeGrupo.Rats || p.Eu == p.Criador;
+        var veTudo = tipo == TipoDeGrupo.Rats || p.Administra;
         return new SituacaoDoGrupo(
-            p.Eu == p.Criador,
+            p.Administra,
             membros,
             veTudo ? await grupos.ListarPendenciasAsync(grupoId, ct) : [],
             veTudo ? await grupos.ListarSaidasAsync(grupoId, ct) : []);
     }
 
-    /// <summary>A própria pessoa sai, ou o criador remove outra. O criador não sai do próprio grupo.</summary>
+    /// <summary>A própria pessoa sai, ou um administrador remove outra. O criador não sai do próprio grupo.</summary>
     public async Task RemoverAsync(string tipo, Guid grupoId, Guid pessoaId, string? observacao, CancellationToken ct)
     {
         var p = await ExigirMembroAsync(tipo, grupoId, ct);
-        if (pessoaId != p.Eu && p.Eu != p.Criador)
+        if (pessoaId != p.Eu && !p.Administra)
         {
             throw new SemPermissaoException();
         }
@@ -126,11 +136,45 @@ public sealed class GruposCasosDeUso(
         await grupos.SairAsync(tipo, grupoId, saida, pessoaId, p.Eu, ct);
     }
 
-    /// <summary>Só o criador decide.</summary>
+    /// <summary>
+    /// Só quem administra altera a lista. O criador permanece administrador sempre, então o grupo nunca fica sem um.
+    /// </summary>
+    public async Task DefinirAdministradoresAsync(string tipo, Guid grupoId, IReadOnlyList<Guid> pessoas, CancellationToken ct)
+    {
+        var p = await ExigirMembroAsync(tipo, grupoId, ct);
+        if (!p.Administra)
+        {
+            throw new SemPermissaoException();
+        }
+
+        var nomeados = pessoas.Where(id => id != p.Criador).Distinct().ToList();
+        if (nomeados.Any(id => !p.Membros.Contains(id)))
+        {
+            throw new GrupoRecusadoException("nao_e_membro");
+        }
+
+        if (nomeados.ToHashSet().SetEquals(p.Administradores))
+        {
+            return;
+        }
+
+        var nomes = new List<string>();
+        foreach (var id in nomeados)
+        {
+            nomes.Add(await NomeAsync(id, p.NomesNoConvite.GetValueOrDefault(id), ct));
+        }
+
+        var detalhe = nomes.Count == 0 ? "Administradores: somente o criador" : $"Administradores além do criador: {string.Join(", ", nomes)}";
+        var registro = new EdicaoRegistrada(Guid.CreateVersion7(), await NomeAsync(p.Eu, p.NomesNoConvite.GetValueOrDefault(p.Eu), ct), relogio.GetUtcNow(),
+            detalhe.Length > 500 ? detalhe[..500] : detalhe);
+        await grupos.DefinirAdministradoresAsync(tipo, grupoId, nomeados, p.Eu, registro, ct);
+    }
+
+    /// <summary>Só administradores decidem.</summary>
     public async Task DecidirAsync(string tipo, Guid grupoId, Guid pendenciaId, string? decisao, string? observacao, CancellationToken ct)
     {
         var p = await ExigirMembroAsync(tipo, grupoId, ct);
-        if (p.Eu != p.Criador)
+        if (!p.Administra)
         {
             throw new SemPermissaoException();
         }
@@ -154,7 +198,7 @@ public sealed class GruposCasosDeUso(
     public async Task<Pagina<EventoDoHistorico>> HistoricoAsync(Guid vaquinhaId, bool comoOrganizador, Paginacao paginacao, CancellationToken ct)
     {
         var p = await ExigirMembroAsync(TipoDeGrupo.Waquinha, vaquinhaId, ct);
-        return comoOrganizador == (p.Eu == p.Criador)
+        return (comoOrganizador ? p.Administra : p.Eu != p.Criador)
             ? await grupos.HistoricoDaWaquinhaAsync(vaquinhaId, comoOrganizador ? null : p.Eu, paginacao, ct)
             : throw new VaquinhaNaoEncontradaException();
     }
@@ -211,7 +255,7 @@ public sealed class GruposCasosDeUso(
 
         if (grupo is { } g && ids.Contains(eu))
         {
-            return new Participante(eu, g.CriadorId, ids, nomes);
+            return new Participante(eu, g.CriadorId, ids, nomes, await grupos.ListarAdministradoresAsync(tipo, grupoId, ct));
         }
 
         throw tipo == TipoDeGrupo.Rats ? new RatsNaoEncontradoException() : new VaquinhaNaoEncontradaException();
@@ -280,7 +324,7 @@ public sealed class LinksDeConviteCasosDeUso(
     public async Task RevogarAsync(string tipo, Guid grupoId, CancellationToken ct)
     {
         var p = await grupos.ExigirMembroAsync(tipo, grupoId, ct);
-        await links.RevogarAsync(tipo, grupoId, p.Eu == p.Criador ? null : p.Eu, relogio.GetUtcNow(), ct);
+        await links.RevogarAsync(tipo, grupoId, p.Administra ? null : p.Eu, relogio.GetUtcNow(), ct);
     }
 
     /// <summary>Confere se o e-mail é de uma conta antes de a pessoa enviar o link por e-mail.</summary>
@@ -302,7 +346,7 @@ public sealed class LinksDeConviteCasosDeUso(
         // O link só vale enquanto quem o criou ainda puder convidar.
         var criadorPodeConvidar = link.Tipo == TipoDeGrupo.Rats
             ? (await rats.ListarMembrosAsync(link.GrupoId, ct)).Contains(link.CriadoPor)
-            : grupo.CriadorId == link.CriadoPor;
+            : grupo.CriadorId == link.CriadoPor || (await repositorio.ListarAdministradoresAsync(link.Tipo, link.GrupoId, ct)).Contains(link.CriadoPor);
         if (!criadorPodeConvidar)
         {
             throw new GrupoRecusadoException("link_invalido");
@@ -378,6 +422,6 @@ public sealed class LinksDeConviteCasosDeUso(
     private async Task<Guid> ExigirPodeConvidarAsync(string tipo, Guid grupoId, CancellationToken ct)
     {
         var p = await grupos.ExigirMembroAsync(tipo, grupoId, ct);
-        return tipo == TipoDeGrupo.Rats || p.Eu == p.Criador ? p.Eu : throw new SemPermissaoException();
+        return tipo == TipoDeGrupo.Rats || p.Administra ? p.Eu : throw new SemPermissaoException();
     }
 }

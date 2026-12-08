@@ -18,13 +18,15 @@ import { ExcluirGrupo } from "./ExcluirGrupo";
 import { decimal, moeda, nomeProprio, titulo, valorEmReais } from "./Formato";
 import { Icone, IconeDoTipo } from "./Icone";
 import { Modal } from "./Modal";
+import { Administradores } from "./Administradores";
+import { OpcaoDeFaltantes } from "./OpcaoDeFaltantes";
 import { Barra, Valor } from "./Movimento";
 import { ModalDoResumo } from "./ResumoDaWaquinha";
 import { CamposDoPlano, faltaConfirmar, planoInvalido, type Plano } from "./PlanoDaWaquinha";
 
 /**
- * Topo das telas de detalhe, igual para Waquinha e Rats: nome, participantes, papel, menu de ações (edição só para o
- * criador), descrição, capa e, na Waquinha, a arrecadação do grupo. `versao` muda quando algo do grupo muda.
+ * Topo das telas de detalhe, igual para Waquinha e Rats: nome, participantes, papel, menu de ações (edição só para
+ * administradores), descrição, capa e, na Waquinha, a arrecadação do grupo. `versao` muda quando algo do grupo muda.
  */
 export function CabecalhoDoGrupo({
   tipo,
@@ -73,7 +75,7 @@ export function CabecalhoDoGrupo({
               {tipo === "rats" ? "Rats" : "Waquinha"} · {dados.participantes} {dados.participantes === 1 ? "participante" : "participantes"}
               {dados.categoria ? ` · ${dadosDaCategoria(dados.categoria).nome}` : ""}
             </span>
-            <span className="selo-situacao pendente">{dados.souCriador ? "Organizador" : "Participante"}</span>
+            <span className="selo-situacao pendente">{dados.souDono ? "Organizador" : dados.souCriador ? "Administrador" : "Participante"}</span>
           </p>
         </div>
         <details className="menu-acoes menu-grupo" onKeyDown={(e) => e.key === "Escape" && (e.currentTarget.open = false)}>
@@ -109,6 +111,16 @@ export function CabecalhoDoGrupo({
             id={id}
             dados={dados}
             aoCancelar={() => setJanela(null)}
+            aoMudarAdministradores={async (continuo) => {
+              setJanela(null);
+              // Quem deixou de administrar a própria Waquinha vai para a visão de participante.
+              if (!continuo && tipo === "waquinha") {
+                window.location.hash = `#/participo/${id}`;
+                return;
+              }
+              await carregar();
+              aoEditar();
+            }}
             aoSalvar={async () => {
               setJanela(null);
               setImagem(Date.now());
@@ -161,7 +173,22 @@ function Arrecadacao({ id, dados }: { id: string; dados: Dados }) {
 }
 
 /** Nada é gravado antes de "Salvar"; fechar ou cancelar descarta tudo. */
-function Edicao({ tipo, id, dados, aoCancelar, aoSalvar }: { tipo: TipoDeGrupo; id: string; dados: Dados; aoCancelar: () => void; aoSalvar: () => Promise<void> }) {
+function Edicao({
+  tipo,
+  id,
+  dados,
+  aoCancelar,
+  aoSalvar,
+  aoMudarAdministradores,
+}: {
+  tipo: TipoDeGrupo;
+  id: string;
+  dados: Dados;
+  aoCancelar: () => void;
+  aoSalvar: () => Promise<void>;
+  aoMudarAdministradores: (continuoAdministrando: boolean) => void;
+}) {
+  const [exibirFaltantes, setExibirFaltantes] = useState(dados.exibirFaltantes);
   const [nome, setNome] = useState(dados.nome);
   const [descricao, setDescricao] = useState(dados.descricao ?? "");
   const [categoria, setCategoria] = useState(dados.categoria ?? "");
@@ -214,7 +241,7 @@ function Edicao({ tipo, id, dados, aoCancelar, aoSalvar }: { tipo: TipoDeGrupo; 
         descricao: descricao.trim(),
         imagem: arquivo ? await lerComoBase64(arquivo) : null,
         removerImagem: remover,
-        ...(tipo === "waquinha" ? { valorProspectado: valorEmReais(plano.meta)!, cotaPorParticipante: valorEmReais(plano.cota)!, categoria } : {}),
+        ...(tipo === "waquinha" ? { valorProspectado: valorEmReais(plano.meta)!, cotaPorParticipante: valorEmReais(plano.cota)!, categoria, exibirFaltantes } : {}),
       });
       await aoSalvar();
     } catch (f) {
@@ -262,6 +289,7 @@ function Edicao({ tipo, id, dados, aoCancelar, aoSalvar }: { tipo: TipoDeGrupo; 
           </p>
           <CamposDoPlano id="g" plano={plano} aoMudar={setPlano} />
           <p className="apoio">Mudar a meta ou a cota sugerida não altera as cotas de quem já participa nem os pagamentos.</p>
+          <OpcaoDeFaltantes marcada={exibirFaltantes} aoMudar={setExibirFaltantes} />
         </>
       )}
       {participantes.length > 0 && (
@@ -287,7 +315,8 @@ function Edicao({ tipo, id, dados, aoCancelar, aoSalvar }: { tipo: TipoDeGrupo; 
       <button type="button" className="secundario" onClick={aoCancelar}>
         Cancelar
       </button>
-      <ExcluirGrupo tipo={tipo} id={id} nome={titulo(dados.nome)} />
+      <Administradores tipo={tipo} id={id} aoSalvar={aoMudarAdministradores} />
+      {dados.souDono && <ExcluirGrupo tipo={tipo} id={id} nome={titulo(dados.nome)} />}
     </form>
   );
 }

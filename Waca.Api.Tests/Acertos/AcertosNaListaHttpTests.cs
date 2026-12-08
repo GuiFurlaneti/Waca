@@ -14,7 +14,7 @@ public class AcertosNaListaHttpTests(ServidorPostgres servidor)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task Acertos_em_aberto_entram_na_lista_unica_uma_vez_por_compromisso_so_para_o_dono()
+    public async Task Acertos_ficam_fora_da_lista_de_grupos_e_continuam_na_area_propria()
     {
         await using var ambiente = await AmbienteHttp.CriarAsync(servidor);
         var api = ambiente.CriarApi();
@@ -38,38 +38,18 @@ public class AcertosNaListaHttpTests(ServidorPostgres servidor)
         Passar();
         Assert.Equal(HttpStatusCode.Created, (await ana.PostJsonAsync("/api/vaquinhas", new { nome = "Viagem" })).StatusCode);
 
-        // A mais recente é a Waquinha; baixados e excluídos não aparecem; o parcelamento é um item só.
+        // Só a Waquinha: Acertos não entram em itens, contagem, busca nem paginação.
         var lista = await GruposAsync(ana);
-        Assert.Equal(["waquinha", "acerto", "acerto"], lista.Itens.Select(i => i.Tipo));
-        Assert.Equal(["Viagem", "Maria", "João"], lista.Itens.Select(i => i.Nome));
-        Assert.Equal(3, lista.Total);
-        Assert.Null(lista.Itens[0].Acerto);
-        var maria = lista.Itens[1];
-        Assert.Equal(new RespostaDeAcertoNaLista("receber", "Venda", new DateOnly(2027, 1, 10), "90.00", "90.00", 3, 0), maria.Acerto);
-        Assert.Equal(new RespostaDeAcertoNaLista("receber", "Venda", new DateOnly(2027, 1, 10), "90.00", "90.00", null, null), lista.Itens[2].Acerto);
+        Assert.Equal("Viagem", Assert.Single(lista.Itens).Nome);
+        Assert.Equal((1, 1), (lista.Total, lista.TotalDePaginas));
+        Assert.Empty((await GruposAsync(ana, "?busca=mari")).Itens);
         Assert.Empty((await GruposAsync(davi)).Itens);
-        Assert.Equal(HttpStatusCode.NotFound, (await davi.GetAsync($"/api/acertos/{maria.Id}")).StatusCode);
 
-        // Um pagamento conta como atividade recente e abate o restante.
-        var joao = lista.Itens[2].Id;
-        Passar();
-        Assert.Equal(HttpStatusCode.Created, (await ana.PostJsonAsync($"/api/acertos/{joao}/pagamentos", new { valor = "40.00", data = "2024-01-10" })).StatusCode);
-        var depois = await GruposAsync(ana);
-        Assert.Equal("João", depois.Itens[0].Nome);
-        Assert.Equal("50.00", depois.Itens[0].Acerto!.Restante);
-
-        // Quitar a primeira parcela passa o cartão para a próxima, sem duplicar.
-        Passar();
-        Assert.Equal(HttpStatusCode.NoContent, (await ana.PostJsonAsync($"/api/acertos/{maria.Id}/baixar", new { })).StatusCode);
-        var proxima = (await GruposAsync(ana)).Itens[0];
-        Assert.NotEqual(maria.Id, proxima.Id);
-        Assert.Equal(new RespostaDeAcertoNaLista("receber", "Venda", new DateOnly(2027, 2, 10), "90.00", "60.00", 3, 1), proxima.Acerto);
-
-        // Busca e paginação continuam valendo.
-        var busca = await GruposAsync(ana, "?busca=mari");
-        Assert.Equal("Maria", Assert.Single(busca.Itens).Nome);
-        var pagina = await GruposAsync(ana, "?tamanho=10&pagina=1&ordem=nome&direcao=asc");
-        Assert.Equal(["João", "Maria", "Viagem"], pagina.Itens.Select(i => i.Nome));
+        // Eles continuam intactos na própria consulta, só para o dono.
+        var depois = (await (await ana.GetAsync("/api/acertos")).Content.ReadFromJsonAsync<RespostaDosAcertos>(Ct))!.Itens;
+        Assert.Contains(depois, a => a.Nome == "Maria");
+        Assert.Contains(depois, a => a.Nome == "João");
+        Assert.Equal(HttpStatusCode.NotFound, (await davi.GetAsync($"/api/acertos/{Id("Maria")}")).StatusCode);
     }
 
     private static async Task CriarAsync(ClienteWaca cliente, string nome, int parcelas)

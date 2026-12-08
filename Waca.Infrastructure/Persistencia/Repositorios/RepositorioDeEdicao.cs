@@ -27,7 +27,7 @@ public sealed class RepositorioDeEdicao(WacaDbContext contexto) : IRepositorioDe
         }
 
         var vaquinha = await contexto.Vaquinhas.AsNoTracking().Where(v => v.Id == grupoId)
-            .Select(v => new { v.Nome, v.ValorProspectado, v.CotaPorParticipante, v.Categoria }).SingleOrDefaultAsync(ct);
+            .Select(v => new { v.Nome, v.OrganizadorId, v.ValorProspectado, v.CotaPorParticipante, v.Categoria, v.ExibirFaltantes }).SingleOrDefaultAsync(ct);
         if (vaquinha is null)
         {
             return null;
@@ -35,7 +35,8 @@ public sealed class RepositorioDeEdicao(WacaDbContext contexto) : IRepositorioDe
 
         var detalhes = await contexto.Detalhes.Where(d => d.VaquinhaId == grupoId)
             .Select(d => new { d.Descricao, TemImagem = d.Imagem != null }).SingleOrDefaultAsync(ct);
-        var ativos = await contexto.Participacoes.CountAsync(p => p.VaquinhaId == grupoId && p.SaiuEm == null, ct);
+        // O criador conta como participante mesmo antes de definir a própria cota, uma vez só.
+        var ativos = 1 + await contexto.Participacoes.CountAsync(p => p.VaquinhaId == grupoId && p.SaiuEm == null && p.PessoaId != vaquinha.OrganizadorId, ct);
         var combinado = (await contexto.Database.SqlQueryRaw<decimal>(
             $"SELECT {RepositorioGrupos.CombinadoDaWaquinha} AS \"Value\" FROM vaquinhas g WHERE g.id = {{0}}", grupoId).ToListAsync(ct))[0];
         var arrecadado = (await contexto.Database.SqlQueryRaw<decimal>(
@@ -44,11 +45,11 @@ public sealed class RepositorioDeEdicao(WacaDbContext contexto) : IRepositorioDe
             WHERE p.vaquinha_id = {0} AND x.status = 'Confirmado' AND x.excluido_em IS NULL
             """, grupoId).ToListAsync(ct))[0];
         return new CabecalhoDoGrupo(vaquinha.Nome, detalhes?.Descricao, detalhes?.TemImagem ?? false, ativos, combinado,
-            vaquinha.ValorProspectado, vaquinha.CotaPorParticipante, arrecadado, vaquinha.Categoria);
+            vaquinha.ValorProspectado, vaquinha.CotaPorParticipante, arrecadado, vaquinha.Categoria, vaquinha.ExibirFaltantes);
     }
 
     public async Task SalvarAsync(string tipo, Guid grupoId, string nome, string? descricao, MudancaDeImagem? imagem, Guid autorId,
-        EdicaoRegistrada registro, CancellationToken ct, decimal? valorProspectado = null, decimal? cotaPorParticipante = null, string? categoria = null)
+        EdicaoRegistrada registro, CancellationToken ct, decimal? valorProspectado = null, decimal? cotaPorParticipante = null, string? categoria = null, bool exibirFaltantes = false)
     {
         await using var transacao = await contexto.Database.BeginTransactionAsync(ct);
         try
@@ -77,7 +78,8 @@ public sealed class RepositorioDeEdicao(WacaDbContext contexto) : IRepositorioDe
                 await contexto.Vaquinhas.Where(v => v.Id == grupoId).ExecuteUpdateAsync(s => s.SetProperty(v => v.Nome, nome)
                     .SetProperty(v => v.ValorProspectado, valorProspectado)
                     .SetProperty(v => v.CotaPorParticipante, cotaPorParticipante)
-                    .SetProperty(v => v.Categoria, categoria), ct);
+                    .SetProperty(v => v.Categoria, categoria)
+                    .SetProperty(v => v.ExibirFaltantes, exibirFaltantes), ct);
                 var d = await contexto.Detalhes.SingleOrDefaultAsync(x => x.VaquinhaId == grupoId, ct);
                 if (d is null)
                 {

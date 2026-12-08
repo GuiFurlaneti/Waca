@@ -124,7 +124,7 @@ export async function criarVaquinha(
   nome: string,
   somenteCriadorRegistra: boolean,
   chave: string,
-  valores: { valorProspectado: string; cotaPorParticipante: string; minhaCota: string; categoria: string },
+  valores: { valorProspectado: string; cotaPorParticipante: string; minhaCota: string; categoria: string; exibirFaltantes: boolean },
 ): Promise<Vaquinha> {
   const resposta = await enviar("/vaquinhas", { nome, somenteCriadorRegistra, ...valores }, { "Idempotency-Key": chave });
   return resposta.json();
@@ -273,6 +273,8 @@ export interface VisaoDosRegistros {
   souCriador: boolean;
   somenteCriadorRegistra: boolean;
   podeRegistrarPara: { participacaoId: string; nome: string; disponivel: string }[];
+  /** Nula para o criador que ainda não definiu a própria cota. */
+  minhaParticipacaoId: string | null;
   /** Categoria da Waquinha; nula nas antigas em que ninguém escolheu uma. */
   categoria: string | null;
   itens: RegistroDePagamento[];
@@ -488,8 +490,11 @@ export interface Membro {
   souEu: boolean;
   temFoto: boolean;
   chavesPix: { tipo: TipoDeChavePix; valor: string }[];
-  /** O organizador recebe a de todos; cada participante, só a própria (DEC-018). */
+  /** Administradores recebem a de todos; cada participante, só a própria (DEC-018). */
   cota: { cota: string; pago: string; restante: string } | null;
+  administrador: boolean;
+  /** Só quando a Waquinha exibe os pagamentos faltantes para todos. */
+  falta: string | null;
 }
 
 const grupo = (id: string) => `/waquinhas/${encodeURIComponent(id)}`;
@@ -535,6 +540,7 @@ export interface MembroDoRats {
   saldo: string;
   temFoto: boolean;
   chavesPix: { tipo: TipoDeChavePix; valor: string }[];
+  administrador: boolean;
 }
 
 export interface OperacaoDoRats {
@@ -688,8 +694,7 @@ export type TipoDeGrupo = "waquinha" | "rats";
 
 /** Linha da lista única; valores que não se aplicam vêm nulos. */
 export interface GrupoNaLista {
-  /** Os Acertos entram na mesma lista, só para o dono. */
-  tipo: TipoDeGrupo | "acerto";
+  tipo: TipoDeGrupo;
   id: string;
   nome: string;
   souCriador: boolean;
@@ -702,7 +707,6 @@ export interface GrupoNaLista {
   saldo: string | null;
   despesas: string | null;
   pendencias: number;
-  acerto: { tipo: TipoDeAcerto; descricao: string; vencimento: string; total: string; restante: string; parcelas: number | null; quitadas: number | null } | null;
 }
 
 export type Ordenacao = "recentes" | "antigos" | "az" | "za";
@@ -717,8 +721,8 @@ const ORDENS: Record<Ordenacao, { ordem: string; direcao: string }> = {
 export const listarGrupos = (filtro: { busca: string; ordenacao: Ordenacao; pagina: number; tamanho: number; tipo?: "" | "waquinha" | "rats" }) =>
   buscar<Pagina<GrupoNaLista>>(`/grupos${consulta({ busca: filtro.busca, tipo: filtro.tipo, ...ORDENS[filtro.ordenacao], pagina: filtro.pagina, tamanho: filtro.tamanho })}`);
 
-/** Waquinhas e Rats mais recentes, sem os Acertos. */
-export const listarPlanos = (busca: string) => buscar<Pagina<GrupoNaLista>>(`/grupos${consulta({ somenteGrupos: "true", busca, ordem: "atualizacao", direcao: "desc", pagina: 1, tamanho: 20 })}`);
+/** Waquinhas e Rats mais recentes. */
+export const listarPlanos = (busca: string) => buscar<Pagina<GrupoNaLista>>(`/grupos${consulta({ busca, ordem: "atualizacao", direcao: "desc", pagina: 1, tamanho: 20 })}`);
 
 export interface Pendencia {
   id: string;
@@ -746,7 +750,7 @@ export interface Saida {
 
 export interface SituacaoDoGrupo {
   souCriador: boolean;
-  membros: { pessoaId: string; nome: string; criador: boolean; souEu: boolean }[];
+  membros: { pessoaId: string; nome: string; criador: boolean; souEu: boolean; administrador: boolean }[];
   pendencias: Pendencia[];
   saidas: Saida[];
 }
@@ -754,6 +758,10 @@ export interface SituacaoDoGrupo {
 const doGrupo = (tipo: TipoDeGrupo, id: string) => `/grupos/${tipo}/${encodeURIComponent(id)}`;
 
 export const obterSituacao = (tipo: TipoDeGrupo, id: string) => buscar<SituacaoDoGrupo>(`${doGrupo(tipo, id)}/situacao`);
+
+export async function definirAdministradores(tipo: TipoDeGrupo, id: string, pessoas: string[]): Promise<void> {
+  await enviar(`${doGrupo(tipo, id)}/administradores`, { pessoas });
+}
 
 export async function registrarSaida(tipo: TipoDeGrupo, id: string, pessoaId: string, observacao: string): Promise<void> {
   await enviar(`${doGrupo(tipo, id)}/saidas`, { pessoaId, observacao });
@@ -816,6 +824,9 @@ export interface CabecalhoDoGrupo {
   /** Cota sugerida em convites novos; só o criador recebe. */
   cotaPorParticipante: string | null;
   arrecadado: string | null;
+  /** `souCriador` vale para quem administra; `souDono`, só para quem criou o grupo. */
+  souDono: boolean;
+  exibirFaltantes: boolean;
 }
 
 export const obterCabecalho = (tipo: TipoDeGrupo, id: string) => buscar<CabecalhoDoGrupo>(`${doGrupo(tipo, id)}/cabecalho`);
@@ -824,7 +835,7 @@ export async function editarGrupo(
   tipo: TipoDeGrupo,
   id: string,
   /** Meta e cota ausentes mantêm o valor; texto vazio apaga. */
-  dados: { nome: string; descricao: string; imagem: string | null; removerImagem: boolean; valorProspectado?: string; cotaPorParticipante?: string; categoria?: string },
+  dados: { nome: string; descricao: string; imagem: string | null; removerImagem: boolean; valorProspectado?: string; cotaPorParticipante?: string; categoria?: string; exibirFaltantes?: boolean },
 ): Promise<void> {
   // A edição grava valores finais (não soma nada), então repetir o mesmo pedido é seguro.
   await repetirSeFalhar(() => enviar(`${doGrupo(tipo, id)}/edicao`, dados, {}, ESPERA_DA_IMAGEM));

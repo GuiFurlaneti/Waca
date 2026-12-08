@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { moeda } from "./Formato";
+import { moeda, saldoEmTexto } from "./Formato";
 
 const diaCurto = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
 
@@ -60,7 +60,7 @@ export function EvolucaoDoSaldo({ pontos: movimentos }: { pontos: { data: string
         )}
       </svg>
       <figcaption aria-live="polite">
-        {ativo === null ? "Toque ou passe o cursor para ver o valor de cada dia." : `${diaCurto(pontos[ativo]!.data)}: ${moeda(pontos[ativo]!.saldo)}`}
+        {ativo === null ? "Toque ou passe o cursor para ver o valor de cada dia." : `${diaCurto(pontos[ativo]!.data)}: ${saldoEmTexto(pontos[ativo]!.saldo)}`}
       </figcaption>
       <details>
         <summary>Ver como tabela</summary>
@@ -75,7 +75,7 @@ export function EvolucaoDoSaldo({ pontos: movimentos }: { pontos: { data: string
             {pontos.map((p) => (
               <tr key={p.data}>
                 <td>{diaCurto(p.data)}</td>
-                <td>{moeda(p.saldo)}</td>
+                <td>{saldoEmTexto(p.saldo)}</td>
               </tr>
             ))}
           </tbody>

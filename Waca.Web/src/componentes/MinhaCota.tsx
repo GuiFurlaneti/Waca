@@ -12,7 +12,7 @@ const reais = (c: number) => moeda((c / 100).toFixed(2));
  * Situação da própria cota: quanto é, quanto já foi pago, quanto falta e o percentual quitado. Vem do servidor a cada
  * mudança de `versao`. Quem organiza sem ter cota (Waquinhas antigas) pode entrar por aqui, quando há `aoEntrar`.
  */
-export function MinhaCota({ vaquinhaId, versao, aoEntrar, acao }: { vaquinhaId: string; versao: number; aoEntrar?: () => void; acao?: React.ReactNode }) {
+export function MinhaCota({ vaquinhaId, versao, aoEntrar }: { vaquinhaId: string; versao: number; aoEntrar?: () => void }) {
   // undefined: carregando; null: não participa.
   const [visao, setVisao] = useState<VisaoDoParticipante | null | undefined>(undefined);
   const [erro, setErro] = useState<string | null>(null);
@@ -30,13 +30,7 @@ export function MinhaCota({ vaquinhaId, versao, aoEntrar, acao }: { vaquinhaId: 
         {erro}
       </p>
     );
-  if (visao === null)
-    return (
-      <>
-        {aoEntrar && <EntrarNaWaquinha vaquinhaId={vaquinhaId} aoEntrar={aoEntrar} />}
-        {acao}
-      </>
-    );
+  if (visao === null) return aoEntrar ? <EntrarNaWaquinha vaquinhaId={vaquinhaId} aoEntrar={aoEntrar} /> : null;
   if (!visao) return null;
 
   const cota = centavos(visao.minhaCota);
@@ -51,7 +45,7 @@ export function MinhaCota({ vaquinhaId, versao, aoEntrar, acao }: { vaquinhaId: 
       <div className="contribuicao-topo">
         <div className="titulo-com-info">
           <h2 id="minha-cota">Minha contribuição</h2>
-          <BotaoInfo rotulo="O que é a cota?" texto="Cota é o valor que você combinou de pagar nesta Waquinha. O que falta é a cota menos os seus pagamentos confirmados. Só o organizador pode alterá-la." />
+          <BotaoInfo rotulo="O que é a cota?" texto="Cota é o valor que você combinou de pagar nesta Waquinha. O que falta é a cota menos os seus pagamentos confirmados. Só um administrador pode alterá-la." />
         </div>
         <span className={falta === 0 ? "selo-situacao quitado" : "selo-situacao pendente"}>{falta === 0 ? "Quitada" : "Em andamento"}</span>
       </div>
@@ -81,7 +75,6 @@ export function MinhaCota({ vaquinhaId, versao, aoEntrar, acao }: { vaquinhaId: 
           Pago a mais: {reais(excedente)}
         </p>
       )}
-      {acao}
     </section>
   );
 }

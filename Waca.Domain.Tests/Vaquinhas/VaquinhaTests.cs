@@ -108,7 +108,7 @@ public class VaquinhaTests
             .ToArray();
 
         // Meta e cota sugerida são planejamento opcional; nascem vazias e não criam participantes nem pagamentos.
-        Assert.Equal(["Categoria", "CotaDoCriador", "CotaPorParticipante", "CriadaEm", "Id", "Nome", "OrganizadorId", "SomenteCriadorRegistra", "ValorProspectado"], propriedades);
+        Assert.Equal(["Administradores", "Categoria", "CotaDoCriador", "CotaPorParticipante", "CriadaEm", "ExibirFaltantes", "Id", "Nome", "OrganizadorId", "SomenteCriadorRegistra", "ValorProspectado"], propriedades);
         var nova = new Vaquinha(Id, "Viagem da galera", Organizador, Criacao);
         Assert.Null(nova.ValorProspectado);
         Assert.Null(nova.CotaPorParticipante);
@@ -118,7 +118,8 @@ public class VaquinhaTests
                 && campo.FieldType != typeof(string)
                 && campo.FieldType != typeof(DateTimeOffset)
                 && campo.FieldType != typeof(bool)
-                && campo.FieldType != typeof(decimal?));
+                && campo.FieldType != typeof(decimal?)
+                && campo.FieldType != typeof(Guid[]));
     }
 
     // ---------- Construção inválida ----------
@@ -180,11 +181,11 @@ public class VaquinhaTests
     // ---------- Encapsulamento ----------
 
     [Fact]
-    public void Propriedades_nao_tem_setters_e_so_o_planejamento_aceita_init()
+    public void Propriedades_nao_tem_setters_e_so_o_planejamento_e_a_configuracao_aceitam_init()
     {
         Assert.All(
             typeof(Vaquinha).GetProperties(BindingFlags.Public | BindingFlags.Instance)
-                .Where(p => p.Name is not (nameof(Vaquinha.ValorProspectado) or nameof(Vaquinha.CotaPorParticipante) or nameof(Vaquinha.CotaDoCriador) or nameof(Vaquinha.Categoria))),
+                .Where(p => p.Name is not (nameof(Vaquinha.ValorProspectado) or nameof(Vaquinha.CotaPorParticipante) or nameof(Vaquinha.CotaDoCriador) or nameof(Vaquinha.Categoria) or nameof(Vaquinha.Administradores) or nameof(Vaquinha.ExibirFaltantes))),
             propriedade => Assert.Null(propriedade.GetSetMethod(nonPublic: true)));
     }
 

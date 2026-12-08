@@ -203,7 +203,7 @@ export function DetalhesDaPendencia({
           )}
         </>
       ) : !souCriador ? (
-        <p className="dica">Somente o criador do grupo decide o que fazer com esta pendência.</p>
+        <p className="dica">Somente administradores do grupo decidem o que fazer com esta pendência.</p>
       ) : (
         <>
           <fieldset>

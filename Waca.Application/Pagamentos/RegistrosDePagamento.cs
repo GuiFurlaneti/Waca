@@ -77,7 +77,10 @@ public sealed record RegistroVisivel(RegistroDePagamento Registro, string Regist
 
 public sealed record ParticipanteParaRegistro(Guid ParticipacaoId, string Nome, decimal Disponivel);
 
-/// <summary><see cref="PodeRegistrarPara"/> vazio significa que a pessoa não pode lançar nesta Waquinha.</summary>
+/// <summary>
+/// <see cref="PodeRegistrarPara"/> vazio significa que a pessoa não pode lançar nesta Waquinha.
+/// <see cref="MinhaParticipacaoId"/> nulo para o criador significa que ele ainda não definiu a própria cota.
+/// </summary>
 public sealed record VisaoDosRegistros(
     bool SouCriador,
     bool SomenteCriadorRegistra,
@@ -87,7 +90,8 @@ public sealed record VisaoDosRegistros(
     int Tamanho = 10,
     int Total = 0,
     int TotalDePaginas = 1,
-    string? Categoria = null);
+    string? Categoria = null,
+    Guid? MinhaParticipacaoId = null);
 
 /// <summary>
 /// Lançamentos de pagamento de uma Waquinha, sem aprovação. O criador lança e altera o de qualquer participante nos
@@ -106,7 +110,8 @@ public sealed class RegistrosDePagamento(
 
     private sealed record Contexto(Guid Eu, Vaquinha Vaquinha, IReadOnlyList<ParticipacaoFinanceira> Todas)
     {
-        public bool SouCriador => Vaquinha.OrganizadorId == Eu;
+        /// <summary>Verdadeiro para o criador e para os administradores.</summary>
+        public bool SouCriador => Vaquinha.Administra(Eu);
 
         public ParticipacaoFinanceira? Minha => Todas.FirstOrDefault(p => p.Participacao.ParticipanteId == Eu);
 
@@ -161,7 +166,8 @@ public sealed class RegistrosDePagamento(
             pagina.Tamanho,
             pagina.Total,
             pagina.TotalDePaginas,
-            c.Vaquinha.Categoria);
+            c.Vaquinha.Categoria,
+            c.Minha?.Participacao.Id);
     }
 
     public async Task RegistrarAsync(Guid vaquinhaId, DadosDoRegistro dados, string? chave, CancellationToken ct)

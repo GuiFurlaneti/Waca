@@ -18,6 +18,7 @@ internal static class VaquinhaMapeamento
         ValorProspectado = vaquinha.ValorProspectado,
         CotaPorParticipante = vaquinha.CotaPorParticipante,
         Categoria = vaquinha.Categoria,
+        ExibirFaltantes = vaquinha.ExibirFaltantes,
     };
 
     /// <summary>
@@ -28,7 +29,7 @@ internal static class VaquinhaMapeamento
     /// nas extremidades), não é corrigida: gera <see cref="InvalidOperationException"/>.
     /// </remarks>
     /// <exception cref="InvalidOperationException">A linha não representa uma vaquinha válida.</exception>
-    public static Vaquinha ParaDominio(VaquinhaRegistro registro)
+    public static Vaquinha ParaDominio(VaquinhaRegistro registro, IReadOnlyCollection<Guid>? administradores = null)
     {
         Vaquinha vaquinha;
         try
@@ -38,6 +39,8 @@ internal static class VaquinhaMapeamento
                 ValorProspectado = registro.ValorProspectado,
                 CotaPorParticipante = registro.CotaPorParticipante,
                 Categoria = registro.Categoria,
+                ExibirFaltantes = registro.ExibirFaltantes,
+                Administradores = administradores?.ToArray() ?? [],
             };
         }
         catch (ArgumentException excecao)

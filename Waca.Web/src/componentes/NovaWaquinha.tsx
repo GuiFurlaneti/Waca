@@ -5,6 +5,7 @@ import { lerComoBase64 } from "./Arquivo";
 import { categoria as nomeDaCategoria, SeletorDeCategoria } from "./Categorias";
 import { EnvioDeImagem } from "./EnvioDeImagem";
 import { moeda, valorEmReais } from "./Formato";
+import { OpcaoDeFaltantes } from "./OpcaoDeFaltantes";
 import { ModalDeCriacao, type DadosDoGrupo } from "./ModalDeCriacao";
 import { CamposDoPlano, faltaConfirmar, PLANO_VAZIO, planoInvalido } from "./PlanoDaWaquinha";
 
@@ -16,6 +17,7 @@ export function NovaWaquinha({ aberto, aoFechar }: { aberto: boolean; aoFechar: 
   const [minha, setMinha] = useState<string | null>(null);
   const minhaCota = minha ?? plano.cota;
   const [categoria, setCategoria] = useState("");
+  const [exibirFaltantes, setExibirFaltantes] = useState(false);
   const chave = useRef<string>(crypto.randomUUID());
   /** Waquinha já criada cuja descrição ou imagem ainda falta enviar. */
   const criada = useRef<string | null>(null);
@@ -28,6 +30,7 @@ export function NovaWaquinha({ aberto, aoFechar }: { aberto: boolean; aoFechar: 
     setPlano(PLANO_VAZIO);
     setMinha(null);
     setCategoria("");
+    setExibirFaltantes(false);
   }
 
   async function criar(d: DadosDoGrupo) {
@@ -38,6 +41,7 @@ export function NovaWaquinha({ aberto, aoFechar }: { aberto: boolean; aoFechar: 
         cotaPorParticipante: valorEmReais(plano.cota) ?? "",
         minhaCota: valorEmReais(minhaCota) ?? "",
         categoria,
+        exibirFaltantes,
       })
     ).id;
     const id = criada.current;
@@ -68,6 +72,7 @@ export function NovaWaquinha({ aberto, aoFechar }: { aberto: boolean; aoFechar: 
         ["Valor estimado", valorEmReais(plano.meta) ? moeda(valorEmReais(plano.meta)!) : "Não informado"],
         ["Cota por participante", valorEmReais(plano.cota) ? moeda(valorEmReais(plano.cota)!) : "Não informada"],
         ["Minha cota", valorEmReais(minhaCota) ? moeda(valorEmReais(minhaCota)!) : "Não informada"],
+        ["Pagamentos faltantes", exibirFaltantes ? "Visíveis para todos" : "Só para administradores"],
         ["Imagem", imagem?.name ?? "Sem imagem"],
       ]}
     >
@@ -77,6 +82,7 @@ export function NovaWaquinha({ aberto, aoFechar }: { aberto: boolean; aoFechar: 
       <input id="nova-minha-cota" inputMode="decimal" autoComplete="off" placeholder="Ex.: 120,00" value={minhaCota} onChange={(e) => setMinha(e.target.value)} />
       <p className="apoio">Você entra como participante desta Waquinha com este valor.</p>
       {valorEmReais(minhaCota) === null && <p className="erro">Use um valor positivo em reais, como 1.200,50.</p>}
+      <OpcaoDeFaltantes marcada={exibirFaltantes} aoMudar={setExibirFaltantes} />
       <span className="rotulo">Imagem (opcional)</span>
       <EnvioDeImagem
         rotulo={imagem ? imagem.name : "Escolher imagem"}

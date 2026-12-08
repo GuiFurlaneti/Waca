@@ -47,6 +47,7 @@ internal sealed class VaquinhaRegistroConfiguracao : IEntityTypeConfiguration<Va
         builder.HasIndex(v => v.OrganizadorId).HasDatabaseName("ix_vaquinhas_organizador_id");
 
         builder.Property(v => v.SomenteCriadorRegistra).HasColumnName("somente_criador_registra").HasDefaultValue(false);
+        builder.Property(v => v.ExibirFaltantes).HasColumnName("exibir_faltantes").HasDefaultValue(false);
         builder.Property(v => v.ValorProspectado).HasColumnName("valor_prospectado").HasColumnType("numeric(18,2)");
         builder.Property(v => v.CotaPorParticipante).HasColumnName("cota_por_participante").HasColumnType("numeric(18,2)");
         builder.Property(v => v.Categoria).HasColumnName("categoria").HasMaxLength(20);

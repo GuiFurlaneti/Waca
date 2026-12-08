@@ -45,7 +45,7 @@ public class MigrationTests(ServidorPostgres servidor)
         var tabelas = await banco.ConsultarAsync(
             "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name");
 
-        Assert.Equal(["__EFMigrationsHistory", "acertos", "acertos_alteracoes", "acertos_pagamentos", "alteracoes_cota", "chaves_pix", "convites", "detalhes_rats", "detalhes_vaquinha", "edicoes_de_grupo", "exclusoes_de_grupo", "idempotencia_vaquinhas", "links_convite", "notificacoes", "notificacoes_preferencias", "pagamentos", "participacoes", "pendencias", "pendencias_partes", "perfis", "rats", "rats_convites", "rats_lancamentos", "rats_membros", "rats_operacoes", "rats_parcelas", "saidas", "vaquinhas"], tabelas.Select(l => (string)l[0]!));
+        Assert.Equal(["__EFMigrationsHistory", "acertos", "acertos_alteracoes", "acertos_pagamentos", "administradores_de_grupo", "alteracoes_cota", "chaves_pix", "convites", "detalhes_rats", "detalhes_vaquinha", "edicoes_de_grupo", "exclusoes_de_grupo", "idempotencia_vaquinhas", "links_convite", "notificacoes", "notificacoes_preferencias", "pagamentos", "participacoes", "pendencias", "pendencias_partes", "perfis", "rats", "rats_convites", "rats_lancamentos", "rats_membros", "rats_operacoes", "rats_parcelas", "saidas", "vaquinhas"], tabelas.Select(l => (string)l[0]!));
     }
 
     [Fact]
@@ -100,9 +100,10 @@ public class MigrationTests(ServidorPostgres servidor)
                 ("cota_por_participante", "numeric", "YES"),
                 ("valor_prospectado", "numeric", "YES"),
                 ("categoria", "character varying", "YES"),
+                ("exibir_faltantes", "boolean", "NO"),
             ],
             colunas.Select(c => ((string)c[0]!, (string)c[1]!, (string)c[2]!)));
-        Assert.All(colunas, c => Assert.Equal((string)c[0]! == "somente_criador_registra" ? "false" : null, c[3] as string));
+        Assert.All(colunas, c => Assert.Equal((string)c[0]! is "somente_criador_registra" or "exibir_faltantes" ? "false" : null, c[3] as string));
         Assert.All(colunas, c => Assert.Equal((string)c[0]! == "categoria" ? 20 : (int?)null, c[4] as int?));
     }
 

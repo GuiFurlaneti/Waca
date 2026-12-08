@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ErroDaApi, EVENTO_SESSAO_EXPIRADA, eu, listarConvitesDeRats, listarConvitesRecebidos, listarGrupos, obterPerfil, salvarPrimeiroAcesso } from "./api";
+import { ErroDaApi, EVENTO_SESSAO_EXPIRADA, eu, listarConvitesDeRats, listarConvitesRecebidos, listarAcertos, listarGrupos, obterPerfil, salvarPrimeiroAcesso } from "./api";
 import { NavegacaoInferior, type Secao } from "./componentes/NavegacaoInferior";
 import { BoasVindas } from "./telas/BoasVindas";
 import { Inicio } from "./telas/Inicio";
@@ -101,14 +101,16 @@ export function App() {
         if (p.tema) window.wacaTema.definir(p.tema);
         if (p.primeiroAcesso === "em_andamento") return atual && setPrimeira("escolha");
         if (p.primeiroAcesso !== null) return atual && setPrimeira(null);
-        const [grupos, convites, convitesDeRats] = await Promise.all([
+        const [grupos, acertos, convites, convitesDeRats] = await Promise.all([
           listarGrupos({ busca: "", ordenacao: "recentes", pagina: 1, tamanho: 5 }),
+          listarAcertos("todos", 1, 10),
           listarConvitesRecebidos(),
           listarConvitesDeRats(),
         ]);
-        if (grupos.total === 0 && convites.length === 0 && convitesDeRats.length === 0) return atual && setPrimeira("boas-vindas");
+        const usa = grupos.total + acertos.total > 0;
+        if (!usa && convites.length === 0 && convitesDeRats.length === 0) return atual && setPrimeira("boas-vindas");
         // Quem já usa o app não é interrompido.
-        if (grupos.total > 0) await salvarPrimeiroAcesso("concluido");
+        if (usa) await salvarPrimeiroAcesso("concluido");
         if (atual) setPrimeira(null);
       } catch {
         // Sem resposta, segue para o app; as telas mostram os próprios erros.

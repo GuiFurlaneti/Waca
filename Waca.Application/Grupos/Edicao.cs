@@ -14,10 +14,10 @@ namespace Waca.Application.Grupos;
 /// já pagou e pendências em aberto, como na lista de grupos) e a soma das despesas vigentes no Rats.
 /// </summary>
 public sealed record CabecalhoDoGrupo(string Nome, string? Descricao, bool TemImagem, int Participantes, decimal Total,
-    decimal? ValorProspectado = null, decimal? CotaPorParticipante = null, decimal Arrecadado = 0m, string? Categoria = null);
+    decimal? ValorProspectado = null, decimal? CotaPorParticipante = null, decimal Arrecadado = 0m, string? Categoria = null, bool ExibirFaltantes = false);
 
 /// <summary>Meta e cota enviadas na edição: nulo mantém o valor, texto vazio apaga.</summary>
-public sealed record PlanoInformado(string? ValorProspectado, string? CotaPorParticipante, string? Categoria = null);
+public sealed record PlanoInformado(string? ValorProspectado, string? CotaPorParticipante, string? Categoria = null, bool? ExibirFaltantes = null);
 
 public sealed record EdicaoRegistrada(Guid Id, string AutorNome, DateTimeOffset Em, string Detalhe);
 
@@ -30,7 +30,7 @@ public interface IRepositorioDeEdicao
 
     /// <summary>Em uma transação: grava os dados do grupo e o registro de auditoria.</summary>
     Task SalvarAsync(string tipo, Guid grupoId, string nome, string? descricao, MudancaDeImagem? imagem, Guid autorId, EdicaoRegistrada registro, CancellationToken ct,
-        decimal? valorProspectado = null, decimal? cotaPorParticipante = null, string? categoria = null);
+        decimal? valorProspectado = null, decimal? cotaPorParticipante = null, string? categoria = null, bool exibirFaltantes = false);
 
     Task AnotarAsync(string tipo, Guid grupoId, Guid autorId, EdicaoRegistrada registro, CancellationToken ct);
 
@@ -44,7 +44,7 @@ public interface IRepositorioDeEdicao
     Task<Pagina<EdicaoRegistrada>> ListarAsync(Guid grupoId, Paginacao paginacao, CancellationToken ct);
 }
 
-/// <summary>Edição centralizada do grupo. Todos os membros leem; só o criador edita.</summary>
+/// <summary>Edição centralizada do grupo. Todos os membros leem; administradores editam; só o criador exclui.</summary>
 public sealed class EdicaoDeGrupoCasosDeUso(
     IAtorAtual atorAtual,
     GruposCasosDeUso grupos,
@@ -53,11 +53,11 @@ public sealed class EdicaoDeGrupoCasosDeUso(
     IGeradorDeIdentificadores gerador,
     TimeProvider relogio)
 {
-    public async Task<(CabecalhoDoGrupo Cabecalho, bool SouCriador)> CabecalhoAsync(string tipo, Guid grupoId, CancellationToken ct)
+    public async Task<(CabecalhoDoGrupo Cabecalho, bool Administra, bool SouDono)> CabecalhoAsync(string tipo, Guid grupoId, CancellationToken ct)
     {
         var p = await grupos.ExigirMembroAsync(tipo, grupoId, ct);
         var c = await repositorio.ObterAsync(tipo, grupoId, ct) ?? throw new VaquinhaNaoEncontradaException();
-        return (c, p.Eu == p.Criador);
+        return (c, p.Administra, p.Eu == p.Criador);
     }
 
     /// <summary>Só o criador, com confirmação explícita. Pendências e saldos em aberto não impedem.</summary>
@@ -81,7 +81,7 @@ public sealed class EdicaoDeGrupoCasosDeUso(
     public async Task EditarAsync(string tipo, Guid grupoId, string? nome, string? descricao, byte[]? imagem, bool removerImagem, CancellationToken ct, PlanoInformado? plano = null)
     {
         var p = await grupos.ExigirMembroAsync(tipo, grupoId, ct);
-        if (p.Eu != p.Criador)
+        if (!p.Administra)
         {
             throw new SemPermissaoException();
         }
@@ -134,8 +134,11 @@ public sealed class EdicaoDeGrupoCasosDeUso(
         var meta = atual.ValorProspectado;
         var cota = atual.CotaPorParticipante;
         var categoria = atual.Categoria;
+        var exibirFaltantes = atual.ExibirFaltantes;
         if (tipo == TipoDeGrupo.Waquinha && plano is not null)
         {
+            exibirFaltantes = plano.ExibirFaltantes ?? exibirFaltantes;
+
             if (plano.ValorProspectado is not null)
             {
                 meta = ValoresPlanejados.Ler(plano.ValorProspectado, ValoresPlanejados.MetaMaxima, "ValorProspectado");
@@ -168,12 +171,17 @@ public sealed class EdicaoDeGrupoCasosDeUso(
             mudancas.Add($"Categoria: {CategoriaDePagamento.Nome(atual.Categoria)} → {CategoriaDePagamento.Nome(categoria)}");
         }
 
+        if (exibirFaltantes != atual.ExibirFaltantes)
+        {
+            mudancas.Add(exibirFaltantes ? "Pagamentos faltantes agora visíveis para todos" : "Pagamentos faltantes deixaram de ser visíveis para todos");
+        }
+
         if (mudancas.Count == 0)
         {
             return;
         }
 
-        await repositorio.SalvarAsync(tipo, grupoId, novoNome, novaDescricao, mudanca, p.Eu, await RegistroAsync(p.Eu, string.Join("; ", mudancas), ct), ct, meta, cota, categoria);
+        await repositorio.SalvarAsync(tipo, grupoId, novoNome, novaDescricao, mudanca, p.Eu, await RegistroAsync(p.Eu, string.Join("; ", mudancas), ct), ct, meta, cota, categoria, exibirFaltantes);
     }
 
     /// <summary>Auditoria de alterações feitas por outros caminhos, já autorizados por quem chama.</summary>

@@ -9,4 +9,4 @@ namespace Waca.Application.Vaquinhas;
 /// </remarks>
 public sealed record CriarVaquinhaComando(string Nome, string? ChaveDeIdempotencia = null, bool SomenteCriadorRegistra = false,
     decimal? ValorProspectado = null, decimal? CotaPorParticipante = null, decimal? CotaDoCriador = null,
-    string? Categoria = null);
+    string? Categoria = null, bool ExibirFaltantes = false);

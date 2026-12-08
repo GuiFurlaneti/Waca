@@ -49,6 +49,7 @@ public sealed class WacaDbContext(DbContextOptions<WacaDbContext> options) : DbC
     internal DbSet<AlteracaoDeAcertoRegistro> AlteracoesDeAcertos => Set<AlteracaoDeAcertoRegistro>();
     internal DbSet<PagamentoDeAcertoRegistro> PagamentosDeAcertos => Set<PagamentoDeAcertoRegistro>();
 
+    internal DbSet<AdministradorDeGrupoRegistro> Administradores => Set<AdministradorDeGrupoRegistro>();
     internal DbSet<SaidaRegistro> Saidas => Set<SaidaRegistro>();
     internal DbSet<PendenciaRegistro> Pendencias => Set<PendenciaRegistro>();
     internal DbSet<ParteDaPendenciaRegistro> PartesDePendencia => Set<ParteDaPendenciaRegistro>();

@@ -83,6 +83,12 @@ public sealed class Vaquinha
     /// </summary>
     public decimal? CotaDoCriador { get; init; }
 
+    /// <summary>Administradores nomeados, além do organizador, que administra sempre.</summary>
+    public Guid[] Administradores { get; init; } = [];
+
+    /// <summary>Se verdadeiro, todos os participantes veem quanto falta de cada um (só o que falta, nunca a cota ou o pago).</summary>
+    public bool ExibirFaltantes { get; init; }
+
     private static void ExigirId(Guid id, string parametro)
     {
         if (id == Guid.Empty)
@@ -90,4 +96,11 @@ public sealed class Vaquinha
             throw new ArgumentException("O identificador não pode ser vazio.", parametro);
         }
     }
+}
+
+/// <summary>Quem administra a vaquinha. Fica fora da entidade, que só expõe dados.</summary>
+public static class PermissoesDaVaquinha
+{
+    public static bool Administra(this Vaquinha vaquinha, Guid pessoaId) =>
+        pessoaId == vaquinha.OrganizadorId || vaquinha.Administradores.Contains(pessoaId);
 }

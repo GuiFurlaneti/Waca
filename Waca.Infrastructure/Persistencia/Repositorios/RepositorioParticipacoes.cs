@@ -41,7 +41,8 @@ public sealed class RepositorioParticipacoes : IRepositorioParticipacoes
             select new { participacao.VaquinhaId, NomeDaVaquinha = vaquinha.Nome, participacao.Cota, participacao.AtivadaEm,
                 Pago = _contexto.Pagamentos
                     .Where(g => g.ParticipacaoId == participacao.Id && g.Status == StatusPagamento.Confirmado && g.ExcluidoEm == null)
-                    .Sum(g => (decimal?)g.Valor) ?? 0m, SouCriador = vaquinha.OrganizadorId == pessoaId })
+                    .Sum(g => (decimal?)g.Valor) ?? 0m, SouCriador = vaquinha.OrganizadorId == pessoaId
+                    || _contexto.Administradores.Any(a => a.GrupoId == vaquinha.Id && a.PessoaId == pessoaId) })
             .ToListAsync(cancellationToken);
 
         return linhas.Select(l => new MinhaParticipacaoResumo(l.VaquinhaId, l.NomeDaVaquinha, l.Cota, l.AtivadaEm, l.Pago, l.SouCriador)).ToArray();

@@ -3,6 +3,7 @@ using Waca.Application.Convites;
 using Waca.Application.Pagamentos;
 using Waca.Application.Perfis;
 using Waca.Application.Vaquinhas;
+using Waca.Domain.Vaquinhas;
 
 namespace Waca.Application.Waquinhas;
 
@@ -52,7 +53,7 @@ public sealed record SituacaoDaCota(decimal Cota, decimal Pago, decimal Restante
 /// vem para o organizador (de todos) e para a própria pessoa (DEC-018); nula também para quem não tem cota.
 /// </summary>
 public sealed record MembroVisivel(Guid PessoaId, string Nome, bool Organizador, bool SouEu, bool TemFoto, IReadOnlyList<ChavePixDoPerfil> ChavesPix,
-    SituacaoDaCota? Cota = null);
+    SituacaoDaCota? Cota = null, bool Administrador = false, decimal? Falta = null);
 
 /// <summary>Situação derivada dos registros; não há encerramento de Waquinha (DEC-017 em aberto).</summary>
 public static class SituacaoDaWaquinha
@@ -108,11 +109,11 @@ public sealed class WaquinhasCasosDeUso(
                     vaquinha.Nome,
                     detalhes.Descricao,
                     detalhes.TipoDaImagem is not null,
-                    vaquinha.OrganizadorId == pessoaId,
+                    vaquinha.Administra(pessoaId),
                     SituacaoDaWaquinha.De(todas.Count, arrecadado, combinado),
                     arrecadado,
                     combinado,
-                    todas.Count,
+                    1 + todas.Count(p => p.Participacao.ParticipanteId != vaquinha.OrganizadorId),
                     minha?.Cota.Valor,
                     minha?.Restante.Valor,
                     vaquinha.CriadaEm));
@@ -128,9 +129,12 @@ public sealed class WaquinhasCasosDeUso(
         var membros = await ExigirMembroAsync(vaquinhaId, pessoaId, ct);
         return await Repositorio(async () =>
         {
-            var souOrganizador = membros.Any(m => m.PessoaId == pessoaId && m.Organizador);
-            var cotas = (await financeiro.ListarPorVaquinhaAsync(vaquinhaId, ct))
-                .Select(p => p.Participacao)
+            var vaquinha = await vaquinhas.ObterPorIdAsync(vaquinhaId, ct) ?? throw new VaquinhaNaoEncontradaException();
+            var souOrganizador = vaquinha.Administra(pessoaId);
+            var todas = (await financeiro.ListarPorVaquinhaAsync(vaquinhaId, ct)).Select(p => p.Participacao).ToList();
+            // Com a opção ligada, todos veem o que falta de cada um; a cota e o pago continuam restritos.
+            var faltas = vaquinha.ExibirFaltantes ? todas.ToDictionary(p => p.ParticipanteId, p => p.Restante.Valor) : [];
+            var cotas = todas
                 .Where(p => souOrganizador || p.ParticipanteId == pessoaId)
                 .ToDictionary(p => p.ParticipanteId, p => new SituacaoDaCota(p.Cota.Valor, p.Confirmado.Valor, p.Restante.Valor));
             var visiveis = new List<MembroVisivel>();
@@ -144,7 +148,9 @@ public sealed class WaquinhasCasosDeUso(
                     membro.PessoaId == pessoaId,
                     perfil.TipoDaFoto is not null,
                     await perfis.ListarChavesAsync(membro.PessoaId, ct),
-                    cotas.GetValueOrDefault(membro.PessoaId)));
+                    cotas.GetValueOrDefault(membro.PessoaId),
+                    vaquinha.Administra(membro.PessoaId),
+                    faltas.TryGetValue(membro.PessoaId, out var falta) ? falta : null));
             }
 
             return (IReadOnlyList<MembroVisivel>)visiveis;

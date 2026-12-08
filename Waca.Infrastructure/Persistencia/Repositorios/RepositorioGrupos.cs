@@ -22,11 +22,11 @@ public sealed class RepositorioGrupos(WacaDbContext contexto) : IRepositorioGrup
         + (SELECT coalesce(sum(y.valor), 0) FROM pendencias y WHERE y.grupo_id = g.id AND y.decisao IS NULL))
         """;
 
-    // Waquinhas, Rats e Acertos ativos da pessoa, filtrados, ordenados e paginados pelo PostgreSQL.
+    // Waquinhas e Rats ativos da pessoa (Acertos têm tela e consulta próprias), filtrados, ordenados e paginados pelo PostgreSQL.
     // A data da última atualização é calculada só sobre os grupos dela.
     private const string Lista = """
         WITH waquinhas AS (
-            SELECT v.id, v.nome, v.organizador_id = @pessoa AS sou_criador, v.criada_em
+            SELECT v.id, v.nome, v.organizador_id = @pessoa OR EXISTS (SELECT 1 FROM administradores_de_grupo ad WHERE ad.grupo_id = v.id AND ad.pessoa_id = @pessoa) AS sou_criador, v.criada_em
             FROM vaquinhas v
             WHERE (v.organizador_id = @pessoa
                OR EXISTS (SELECT 1 FROM participacoes p WHERE p.vaquinha_id = v.id AND p.pessoa_id = @pessoa AND p.saiu_em IS NULL))
@@ -43,7 +43,7 @@ public sealed class RepositorioGrupos(WacaDbContext contexto) : IRepositorioGrup
                 ) AS atualizado_em
             FROM waquinhas w
             UNION ALL
-            SELECT 'rats', r.id, r.nome, r.criado_por = @pessoa,
+            SELECT 'rats', r.id, r.nome, r.criado_por = @pessoa OR EXISTS (SELECT 1 FROM administradores_de_grupo ad WHERE ad.grupo_id = r.id AND ad.pessoa_id = @pessoa),
                 GREATEST(
                     r.criado_em,
                     (SELECT max(GREATEST(m.entrou_em, m.saiu_em)) FROM rats_membros m WHERE m.rats_id = r.id),
@@ -53,25 +53,12 @@ public sealed class RepositorioGrupos(WacaDbContext contexto) : IRepositorioGrup
             FROM rats r
             JOIN rats_membros eu ON eu.rats_id = r.id AND eu.pessoa_id = @pessoa AND eu.saiu_em IS NULL
             WHERE NOT EXISTS (SELECT 1 FROM exclusoes_de_grupo x WHERE x.grupo_id = r.id)
-            UNION ALL
-            -- Um item por compromisso (acerto avulso ou parcelamento), enquanto houver parcela em aberto. O id e o nome são
-            -- os da próxima em aberto; excluir e cancelar também contam como atividade.
-            SELECT 'acerto',
-                (array_agg(a.id ORDER BY a.parcela) FILTER (WHERE a.excluido_em IS NULL AND a.baixado_em IS NULL))[1],
-                (array_agg(a.nome ORDER BY a.parcela) FILTER (WHERE a.excluido_em IS NULL AND a.baixado_em IS NULL))[1],
-                true,
-                max(GREATEST(a.criado_em, a.atualizado_em, a.baixado_em, a.excluido_em,
-                    (SELECT max(GREATEST(x.registrado_em, x.cancelado_em)) FROM acertos_pagamentos x WHERE x.acerto_id = a.id)))
-            FROM acertos a
-            WHERE a.dono_id = @pessoa
-            GROUP BY coalesce(a.parcelamento_id, a.id)
-            HAVING bool_or(a.excluido_em IS NULL AND a.baixado_em IS NULL)
         ), filtrados AS (
-            SELECT * FROM grupos WHERE (@busca IS NULL OR nome ILIKE @busca ESCAPE '\') AND (NOT @somente_grupos OR tipo <> 'acerto') AND (@tipo IS NULL OR tipo = @tipo)
+            SELECT * FROM grupos WHERE (@busca IS NULL OR nome ILIKE @busca ESCAPE '\') AND (@tipo IS NULL OR tipo = @tipo)
         )
         """;
 
-    public async Task<Pagina<GrupoNaLista>> ListarAsync(Guid pessoaId, string? busca, OrdemDeGrupos ordem, Paginacao paginacao, bool somenteGrupos, CancellationToken ct, string? tipo = null)
+    public async Task<Pagina<GrupoNaLista>> ListarAsync(Guid pessoaId, string? busca, OrdemDeGrupos ordem, Paginacao paginacao, CancellationToken ct, string? tipo = null)
     {
         // Só textos fixos entram na consulta; o que vem da pessoa vai por parâmetro.
         var (por, porNaPagina) = ordem switch
@@ -85,7 +72,6 @@ public sealed class RepositorioGrupos(WacaDbContext contexto) : IRepositorioGrup
         [
             new("pessoa", pessoaId),
             new("busca", NpgsqlDbType.Text) { Value = string.IsNullOrWhiteSpace(busca) ? DBNull.Value : Busca.Padrao(busca) },
-            new("somente_grupos", somenteGrupos),
             new("tipo", NpgsqlDbType.Text) { Value = (object?)tipo ?? DBNull.Value },
             new("tamanho", paginacao.Tamanho),
             new("pular", paginacao.Pular),
@@ -100,7 +86,8 @@ public sealed class RepositorioGrupos(WacaDbContext contexto) : IRepositorioGrup
                 g.atualizado_em AS "AtualizadoEm",
                 CASE WHEN g.tipo = 'rats'
                     THEN (SELECT count(*)::int FROM rats_membros m WHERE m.rats_id = g.id AND m.saiu_em IS NULL)
-                    ELSE (SELECT count(*)::int FROM participacoes p WHERE p.vaquinha_id = g.id AND p.saiu_em IS NULL)
+                    ELSE (SELECT count(*)::int + 1 FROM participacoes p JOIN vaquinhas v ON v.id = p.vaquinha_id
+                          WHERE p.vaquinha_id = g.id AND p.saiu_em IS NULL AND p.pessoa_id <> v.organizador_id)
                 END AS "Participantes",
                 CASE WHEN g.tipo = 'waquinha' THEN
                     (SELECT coalesce(sum(x.valor), 0) FROM pagamentos x JOIN participacoes p ON p.id = x.participacao_id
@@ -119,22 +106,8 @@ public sealed class RepositorioGrupos(WacaDbContext contexto) : IRepositorioGrup
                 CASE WHEN g.tipo = 'rats' OR g.sou_criador
                     THEN (SELECT count(*)::int FROM pendencias y WHERE y.grupo_id = g.id AND y.decisao IS NULL)
                     ELSE 0
-                END AS "Pendencias",
-                a.tipo AS "AcertoTipo", a.descricao AS "Descricao", a.data AS "Vencimento", c.total AS "Total", c.restante AS "Restante",
-                CASE WHEN a.parcelamento_id IS NOT NULL THEN c.parcelas END AS "Parcelas",
-                CASE WHEN a.parcelamento_id IS NOT NULL THEN c.quitadas END AS "Quitadas"
+                END AS "Pendencias"
             FROM pagina g
-            LEFT JOIN acertos a ON g.tipo = 'acerto' AND a.id = g.id AND a.dono_id = @pessoa
-            LEFT JOIN LATERAL (
-                SELECT sum(p.valor) AS total,
-                    sum(CASE WHEN p.baixado_em IS NULL
-                        THEN p.valor - coalesce((SELECT sum(x.valor) FROM acertos_pagamentos x WHERE x.acerto_id = p.id AND x.cancelado_em IS NULL), 0)
-                        ELSE 0 END) AS restante,
-                    count(*)::int AS parcelas,
-                    count(p.baixado_em)::int AS quitadas
-                FROM acertos p
-                WHERE p.dono_id = @pessoa AND p.excluido_em IS NULL AND (p.id = a.id OR p.parcelamento_id = a.parcelamento_id)
-            ) c ON a.id IS NOT NULL
             ORDER BY {porNaPagina}
             """;
         var itens = await contexto.Database.SqlQueryRaw<GrupoNaLista>(sql, Parametros()).ToListAsync(ct);
@@ -151,13 +124,43 @@ public sealed class RepositorioGrupos(WacaDbContext contexto) : IRepositorioGrup
             SELECT 'rats', r.id, r.nome, r.criado_por, m.pessoa_id
             FROM rats r JOIN rats_membros m ON m.rats_id = r.id AND m.saiu_em IS NULL
         )
-        SELECT a.tipo AS "Tipo", a.id AS "Id", a.nome AS "Nome", a.criador = @eu AS "SouCriador"
+        SELECT a.tipo AS "Tipo", a.id AS "Id", a.nome AS "Nome", a.criador = @eu OR EXISTS (SELECT 1 FROM administradores_de_grupo ad WHERE ad.grupo_id = a.id AND ad.pessoa_id = @eu) AS "SouCriador"
         FROM vinculos a
         JOIN vinculos b ON b.id = a.id AND b.pessoa = @outra
         WHERE a.pessoa = @eu AND NOT EXISTS (SELECT 1 FROM exclusoes_de_grupo x WHERE x.grupo_id = a.id)
         ORDER BY lower(a.nome), a.id
         LIMIT 100
         """;
+
+    public async Task<IReadOnlyList<Guid>> ListarAdministradoresAsync(string tipo, Guid grupoId, CancellationToken ct)
+    {
+        var nomeados = contexto.Administradores.AsNoTracking().Where(a => a.GrupoId == grupoId);
+        nomeados = tipo == TipoDeGrupo.Rats
+            ? nomeados.Where(a => contexto.MembrosDeRats.Any(m => m.RatsId == grupoId && m.PessoaId == a.PessoaId && m.SaiuEm == null))
+            : nomeados.Where(a => contexto.Participacoes.Any(p => p.VaquinhaId == grupoId && p.PessoaId == a.PessoaId && p.SaiuEm == null));
+        return await nomeados.Select(a => a.PessoaId).ToListAsync(ct);
+    }
+
+    public async Task DefinirAdministradoresAsync(string tipo, Guid grupoId, IReadOnlyCollection<Guid> pessoas, Guid autorId, EdicaoRegistrada registro, CancellationToken ct)
+    {
+        await using var transacao = await contexto.Database.BeginTransactionAsync(ct);
+        try
+        {
+            var chave = $"detalhes:{grupoId:N}";
+            await contexto.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtextextended({chave}, 0))", ct);
+            var atuais = await contexto.Administradores.AsNoTracking().Where(a => a.GrupoId == grupoId).Select(a => a.PessoaId).ToListAsync(ct);
+            await contexto.Administradores.Where(a => a.GrupoId == grupoId && !pessoas.Contains(a.PessoaId)).ExecuteDeleteAsync(ct);
+            var em = registro.Em.ToUniversalTime();
+            contexto.Administradores.AddRange(pessoas.Except(atuais).Select(id => new AdministradorDeGrupoRegistro { GrupoId = grupoId, PessoaId = id, ConcedidoPor = autorId, ConcedidoEm = em }));
+            contexto.EdicoesDeGrupo.Add(new EdicaoDeGrupoRegistro { Id = registro.Id, Tipo = tipo, GrupoId = grupoId, AutorId = autorId, AutorNome = registro.AutorNome, Em = em, Detalhe = registro.Detalhe });
+            await contexto.SaveChangesAsync(ct);
+            await transacao.CommitAsync(ct);
+        }
+        finally
+        {
+            contexto.ChangeTracker.Clear();
+        }
+    }
 
     public async Task<IReadOnlyList<GrupoEmComum>> EmComumAsync(Guid eu, Guid outra, CancellationToken ct) =>
         await contexto.Database.SqlQueryRaw<GrupoEmComum>(SqlEmComum, new NpgsqlParameter("eu", eu), new NpgsqlParameter("outra", outra)).ToListAsync(ct);
@@ -216,6 +219,9 @@ public sealed class RepositorioGrupos(WacaDbContext contexto) : IRepositorioGrup
                     Id = Guid.CreateVersion7(), SaidaId = saida.Id, Tipo = tipo, GrupoId = grupoId, PessoaId = pessoaId, Nome = saida.Nome, Valor = divida, CriadaEm = em,
                 });
             }
+
+            // Sair também encerra a função de administrador: voltar ao grupo não a devolve.
+            await contexto.Administradores.Where(a => a.GrupoId == grupoId && a.PessoaId == pessoaId).ExecuteDeleteAsync(ct);
 
             // Quem sai não deixa portas abertas: os links e convites que criou deixam de valer. Numa remoção, todos os
             // links do grupo são revogados, porque a pessoa removida pode ter guardado o de outra.

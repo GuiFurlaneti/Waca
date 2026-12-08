@@ -144,6 +144,9 @@ h2 { font-size: 20px; margin: 0 0 8px; }
 .etiqueta.revogado { color: var(--danger); }
 .acoes { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
 .acoes button { margin-top: 0; }
+/* Editar e Excluir (ou a confirmação) dividem uma linha só, mais baixa. */
+.acoes.acoes-do-registro { display: grid; grid-template-columns: repeat(2, minmax(max-content, 1fr)); justify-self: stretch; gap: 6px; margin-top: 6px; }
+.acoes.acoes-do-registro button { width: 100%; min-width: 0; min-height: 36px; margin: 0; padding: 0 6px; font-size: .8125rem; white-space: nowrap; }
 a.botao { display: flex; align-items: center; justify-content: center; text-decoration: none; }
 a.botao.principal { min-height: 48px; margin-top: 16px; border-radius: var(--radius-control); background: var(--green); color: var(--on-green); font-weight: 600; }
 .logo.grande { width: 200px; margin-bottom: 32px; }
@@ -159,6 +162,8 @@ button.perigo { min-height: 44px; padding: 0 20px; border: 0; border-radius: 999
 .resumo { display: grid; gap: 2px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin-bottom: 12px; }
 .resumo .apoio { margin: 0; }
 .valor.grande { font-size: 30px; }
+/* Ação principal do grupo: linha própria abaixo do resumo, mais baixa que um botão comum. */
+button.principal.acao-do-grupo { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; margin-top: 10px; padding: 0 16px; font-size: .9375rem; }
 button.principal.pequeno { width: auto; min-height: 44px; margin-top: 0; padding: 0 20px; }
 .nomes { padding-left: 20px; margin: 4px 0 0; }
 .nomes li { margin: 4px 0; }
@@ -204,7 +209,8 @@ textarea { width: 100%; padding: 10px 14px; font: inherit; color: var(--ink); bo
 fieldset { border: 0; padding: 0; margin: 16px 0 0; }
 legend { font-weight: 600; padding: 0; }
 label.opcao { display: flex; align-items: center; gap: 8px; font-weight: 400; margin: 4px 0; min-height: 44px; }
-label.opcao input { width: 20px; min-height: 20px; }
+label.opcao input { width: 20px; min-height: 20px; flex: none; }
+label.opcao.administrador > span:first-of-type { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .riscado { text-decoration: line-through; color: var(--muted); }
 details summary { cursor: pointer; font-size: 14px; color: var(--focus); min-height: 32px; }
 details span { display: block; margin: 2px 0; }
@@ -553,8 +559,6 @@ label.confirmacao input { width: 1.2rem; height: 1.2rem; flex: none; margin: 0; 
 .parcela-topo { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; }
 .parcelas .apoio, .movimentos .apoio { margin: 2px 0 0; font-size: 13px; overflow-wrap: anywhere; }
 .movimentos .cancelado strong { text-decoration: line-through; color: var(--muted); }
-.grupos li.item-acerto { border-left: 4px solid var(--mint); }
-.item-acerto .icone-categoria .icone-guaxinim { width: 26px; height: 22px; }
 /* Botões menores e lado a lado: um carnê pode ter muitas parcelas. */
 .parcelas .acoes button { flex: 1 1 40%; width: auto; margin: 0; padding: 6px 8px; font-size: 14px; }
 .parcelas > li > button, .movimentos button { width: auto; margin: 6px 0 0; padding: 6px 12px; font-size: 14px; }
@@ -592,6 +596,13 @@ label.confirmacao input { width: 1.2rem; height: 1.2rem; flex: none; margin: 0; 
 .barra-cota { width: 100%; height: 8px; accent-color: var(--focus); }
 @media (min-width: 640px) { .resumo-cota { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .registro .etiqueta { white-space: normal; }
+.registro-corpo { overflow-wrap: anywhere; }
+/* Em telas estreitas o valor sobe para a linha do ícone e o texto e os botões usam a largura toda */
+@media (max-width: 480px) {
+  .item.registro { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 12px; row-gap: 8px; }
+  .item.registro > .valor-linha { grid-column: 2; grid-row: 1; justify-self: end; }
+  .item.registro > .registro-corpo { grid-column: 1 / -1; grid-row: 2; }
+}
 /* Waquinha tem até quatro indicadores: o botão vai para uma linha própria, abaixo deles. */
 .resumo-com-acao.waquinha { grid-template-columns: minmax(0, 1fr); }
 .resumo-com-acao.waquinha .resumo-grupo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -648,6 +659,26 @@ select, textarea { border-color: var(--field); border-radius: var(--radius-contr
 .grupos li.com-pendencia { border: 0; border-left: 4px solid var(--alert-line); border-bottom: 1px solid var(--line); }
 .grupos .botao-convidar { background: var(--mint-light); color: var(--green); }
 .filtros.rodape { margin: 12px 0 0; }
+
+/* Cartões de Waquinhas e Rats: cada informação inteira, descendo de linha quando não couber */
+.grupos a > .miniatura, .grupos a > .icone-categoria { align-self: flex-start; width: 48px; height: 48px; }
+.grupo-corpo { flex: 1; gap: 2px; }
+.grupo-corpo > strong { line-height: 1.25; }
+.grupo-corpo .grupo-meta, .grupo-valores { display: flex; flex-wrap: wrap; column-gap: 10px; }
+.grupo-meta > span { white-space: nowrap; }
+.grupo-valores { row-gap: 1px; font-variant-numeric: tabular-nums; }
+.grupo-valores > span { margin: 0; font-size: inherit; }
+@media (max-width: 420px) {
+  .grupos li { gap: 6px; padding: 10px; }
+  .grupos a { display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: 8px; row-gap: 3px; align-items: center; align-self: stretch; align-content: center; }
+  .grupos a > .miniatura, .grupos a > .icone-categoria { align-self: center; width: 40px; height: 40px; }
+  .grupos .grupo-corpo { display: contents; font-size: 14px; }
+  .grupos .grupo-corpo > * { grid-column: 1 / -1; min-width: 0; overflow-wrap: anywhere; }
+  .grupos .grupo-corpo > strong { grid-column: 2; grid-row: 1; font-size: 14px; }
+  .grupos .grupo-meta { font-size: 12px; }
+  .grupos .grupo-valores, .grupos .selo-alerta { font-size: 13px; }
+  .grupos li > .botao-convidar { align-self: flex-start; width: 40px; height: 40px; }
+}
 
 /* Detalhes: voltar e painel de arrecadação da Waquinha */
 .voltar a { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; font-weight: 600; font-size: 15px; text-decoration: none; }
