@@ -798,9 +798,34 @@ export interface PedidoDeAcerto {
   chavePix: string;
   /** Só na criação: acima de 1, `valor` é o total e `data` o primeiro vencimento. */
   parcelas?: number;
+  /** Só na criação. */
+  frequencia?: FrequenciaDeAcerto;
+  /** Só com frequência "personalizado": de quantos em quantos dias. */
+  intervaloDias?: number;
 }
 
-export interface Acerto extends Omit<PedidoDeAcerto, "chavePix" | "parcelas"> {
+export type FrequenciaDeAcerto = "avista" | "mensal" | "bimestral" | "trimestral" | "semestral" | "anual" | "personalizado";
+
+/** O carnê inteiro: soma das parcelas, o que já entrou e quantas estão quitadas. */
+export interface Compromisso {
+  total: string;
+  pago: string;
+  restante: string;
+  parcelas: number;
+  quitadas: number;
+}
+
+export interface PagamentoDeAcerto {
+  id: string;
+  valor: string;
+  data: string;
+  observacao: string | null;
+  registradoEm: string;
+  /** Cancelado continua no histórico, sem contar. */
+  canceladoEm: string | null;
+}
+
+export interface Acerto extends Omit<PedidoDeAcerto, "chavePix" | "parcelas" | "frequencia" | "intervaloDias"> {
   id: string;
   chavePix: string | null;
   criadoEm: string;
@@ -810,6 +835,11 @@ export interface Acerto extends Omit<PedidoDeAcerto, "chavePix" | "parcelas"> {
   parcela: number | null;
   parcelas: number | null;
   parcelasBaixadas: number | null;
+  pago: string;
+  restante: string;
+  frequencia: FrequenciaDeAcerto | null;
+  intervaloDias: number | null;
+  compromisso: Compromisso | null;
 }
 
 export interface VisaoDosAcertos extends Pagina<Acerto> {
@@ -843,6 +873,18 @@ export async function editarParcelamento(id: string, pedido: PedidoDeAcerto): Pr
 /** Remove só as parcelas em aberto. */
 export async function excluirParcelamento(id: string): Promise<void> {
   await enviar(`${doParcelamento(id)}/excluir`, {});
+}
+
+const pagamentosDo = (id: string) => `/acertos/${encodeURIComponent(id)}/pagamentos`;
+
+export const listarPagamentosDoAcerto = async (id: string) => (await buscar<{ itens: PagamentoDeAcerto[] }>(pagamentosDo(id))).itens;
+
+export async function registrarPagamentoDoAcerto(id: string, pagamento: { valor: string; data: string; observacao: string }, chave: string): Promise<void> {
+  await enviar(pagamentosDo(id), pagamento, { "Idempotency-Key": chave });
+}
+
+export async function cancelarPagamentoDoAcerto(id: string, pagamentoId: string): Promise<void> {
+  await enviar(`${pagamentosDo(id)}/${encodeURIComponent(pagamentoId)}/cancelar`, {});
 }
 
 export async function excluirAcerto(id: string): Promise<void> {

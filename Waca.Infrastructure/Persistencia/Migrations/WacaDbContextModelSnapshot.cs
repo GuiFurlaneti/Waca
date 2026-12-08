@@ -73,6 +73,15 @@ namespace Waca.Infrastructure.Persistencia.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("excluido_em");
 
+                    b.Property<string>("Frequencia")
+                        .HasMaxLength(13)
+                        .HasColumnType("character varying(13)")
+                        .HasColumnName("frequencia");
+
+                    b.Property<int?>("IntervaloDias")
+                        .HasColumnType("integer")
+                        .HasColumnName("intervalo_dias");
+
                     b.Property<string>("Nome")
                         .IsRequired()
                         .HasMaxLength(80)
@@ -714,6 +723,59 @@ namespace Waca.Infrastructure.Persistencia.Migrations
                     b.ToTable("rats_operacoes", null, t =>
                         {
                             t.HasCheckConstraint("ck_rats_operacoes_valor", "valor > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Waca.Infrastructure.Persistencia.Entidades.PagamentoDeAcertoRegistro", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AcertoId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("acerto_id");
+
+                    b.Property<DateTimeOffset?>("CanceladoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("cancelado_em");
+
+                    b.Property<string>("Chave")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("chave");
+
+                    b.Property<DateOnly>("Data")
+                        .HasColumnType("date")
+                        .HasColumnName("data");
+
+                    b.Property<string>("Observacao")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("observacao");
+
+                    b.Property<DateTimeOffset>("RegistradoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("registrado_em");
+
+                    b.Property<decimal>("Valor")
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("valor");
+
+                    b.HasKey("Id")
+                        .HasName("pk_acertos_pagamentos");
+
+                    b.HasIndex("AcertoId")
+                        .HasDatabaseName("ix_acertos_pagamentos_acerto_id");
+
+                    b.HasIndex("AcertoId", "Chave")
+                        .IsUnique()
+                        .HasDatabaseName("ux_acertos_pagamentos_chave")
+                        .HasFilter("chave IS NOT NULL");
+
+                    b.ToTable("acertos_pagamentos", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_acertos_pagamentos_valor", "valor > 0");
                         });
                 });
 

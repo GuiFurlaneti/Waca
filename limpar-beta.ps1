@@ -13,7 +13,7 @@ $ErrorActionPreference = 'Stop'
 $apagar = @(
     'identidade."AspNetUserClaims"', 'identidade."AspNetUserLogins"', 'identidade."AspNetUserTokens"', 'identidade."AspNetUsers"',
     'identidade.desafios_acesso', 'identidade.sessoes',
-    'public.acertos', 'public.acertos_alteracoes', 'public.alteracoes_cota', 'public.chaves_pix', 'public.convites',
+    'public.acertos', 'public.acertos_alteracoes', 'public.acertos_pagamentos', 'public.alteracoes_cota', 'public.chaves_pix', 'public.convites',
     'public.detalhes_rats', 'public.detalhes_vaquinha', 'public.edicoes_de_grupo', 'public.exclusoes_de_grupo',
     'public.idempotencia_vaquinhas', 'public.links_convite', 'public.pagamentos', 'public.participacoes', 'public.pendencias',
     'public.pendencias_partes', 'public.perfis', 'public.rats', 'public.rats_convites', 'public.rats_lancamentos',

@@ -16,7 +16,7 @@ internal sealed class RepositorioDeAcertosFalso : IRepositorioDeAcertos
     public List<(Guid Id, ConteudoDoAcerto Conteudo)> Parcelas { get; } = [];
 
     public Task<Guid> CriarParcelasAsync(Guid donoId, Guid parcelamentoId, IReadOnlyList<(Guid Id, ConteudoDoAcerto Conteudo)> parcelas, string? chave,
-        DateTimeOffset agora, CancellationToken cancellationToken)
+        DateTimeOffset agora, CancellationToken cancellationToken, string frequencia = FrequenciaDeAcerto.Mensal, int? intervaloDias = null)
     {
         Parcelas.AddRange(parcelas);
         return Task.FromResult(parcelas[0].Id);
@@ -29,6 +29,20 @@ internal sealed class RepositorioDeAcertosFalso : IRepositorioDeAcertos
         DateTimeOffset agora, CancellationToken cancellationToken) => Task.CompletedTask;
 
     public Task ExcluirParcelasAbertasAsync(Guid donoId, Guid parcelamentoId, DateTimeOffset agora, CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public List<decimal> Pagamentos { get; } = [];
+
+    public Task RegistrarPagamentoAsync(Guid donoId, Guid id, Guid pagamentoId, decimal valor, DateOnly data, string? observacao, string? chave,
+        DateTimeOffset agora, CancellationToken cancellationToken)
+    {
+        Pagamentos.Add(valor);
+        return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlyList<PagamentoDeAcerto>> ListarPagamentosAsync(Guid donoId, Guid id, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<PagamentoDeAcerto>>([]);
+
+    public Task CancelarPagamentoAsync(Guid donoId, Guid id, Guid pagamentoId, DateTimeOffset agora, CancellationToken cancellationToken) => Task.CompletedTask;
 
     public Task<Guid> CriarAsync(Guid donoId, Guid id, ConteudoDoAcerto conteudo, string? chave, DateTimeOffset agora, CancellationToken cancellationToken)
     {
@@ -101,6 +115,59 @@ public class AcertosTests
 
         Assert.Equal(campo, erro.Campo);
         Assert.Empty(repositorio.Parcelas);
+    }
+
+    [Theory]
+    [InlineData("mensal", null, "2027-03-31")]
+    [InlineData("bimestral", null, "2027-05-31")]
+    [InlineData("trimestral", null, "2027-07-31")]
+    [InlineData("semestral", null, "2028-01-31")]
+    [InlineData("anual", null, "2029-01-31")]
+    [InlineData("personalizado", 15, "2027-03-02")]
+    public async Task Cada_frequencia_define_o_vencimento_das_parcelas(string frequencia, int? dias, string terceira)
+    {
+        var repositorio = new RepositorioDeAcertosFalso();
+        var dados = Dados(valor: "100.00") with { Data = new DateOnly(2027, 1, 31), Parcelas = 3, Frequencia = frequencia, IntervaloDias = dias };
+
+        await Casos(repositorio).CriarAsync(dados, null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(DateOnly.Parse(terceira, System.Globalization.CultureInfo.InvariantCulture), repositorio.Parcelas[2].Conteudo.Data);
+        Assert.Equal(100m, repositorio.Parcelas.Sum(p => p.Conteudo.Valor));
+    }
+
+    [Theory]
+    [InlineData("semanal", 3, null, "Frequencia")]
+    [InlineData("avista", 3, null, "Parcelas")]
+    [InlineData("anual", 1, null, "Parcelas")]
+    [InlineData("personalizado", 3, null, "IntervaloDias")]
+    [InlineData("personalizado", 3, 366, "IntervaloDias")]
+    public async Task Recusa_frequencia_invalida(string frequencia, int quantidade, int? dias, string campo)
+    {
+        var repositorio = new RepositorioDeAcertosFalso();
+        var dados = Dados() with { Parcelas = quantidade, Frequencia = frequencia, IntervaloDias = dias };
+
+        var erro = await Assert.ThrowsAsync<EntradaInvalidaException>(() => Casos(repositorio).CriarAsync(dados, null, TestContext.Current.CancellationToken));
+
+        Assert.Equal(campo, erro.Campo);
+        Assert.Empty(repositorio.Parcelas);
+        Assert.Empty(repositorio.Criados);
+    }
+
+    [Theory]
+    [InlineData("0", "2026-12-01", "Valor")]
+    [InlineData("-1", "2026-12-01", "Valor")]
+    [InlineData("1.001", "2026-12-01", "Valor")]
+    [InlineData("1.00", "2026-12-04", "Data")]
+    public async Task Recusa_pagamento_invalido(string valor, string data, string campo)
+    {
+        var repositorio = new RepositorioDeAcertosFalso();
+        var dados = new DadosDoPagamento(valor, DateOnly.Parse(data, System.Globalization.CultureInfo.InvariantCulture), null);
+
+        var erro = await Assert.ThrowsAsync<EntradaInvalidaException>(() =>
+            Casos(repositorio).RegistrarPagamentoAsync(Guid.NewGuid(), dados, null, TestContext.Current.CancellationToken));
+
+        Assert.Equal(campo, erro.Campo);
+        Assert.Empty(repositorio.Pagamentos);
     }
 
     [Theory]

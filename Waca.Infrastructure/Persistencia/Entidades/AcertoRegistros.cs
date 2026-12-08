@@ -19,6 +19,21 @@ internal sealed class AcertoRegistro
     public Guid? ParcelamentoId { get; set; }
     public int? Parcela { get; set; }
     public int? Parcelas { get; set; }
+    public string? Frequencia { get; set; }
+    public int? IntervaloDias { get; set; }
+}
+
+/// <summary>Um pagamento de um acerto. Só recebe inserções e a marca de cancelamento.</summary>
+internal sealed class PagamentoDeAcertoRegistro
+{
+    public Guid Id { get; set; }
+    public Guid AcertoId { get; set; }
+    public decimal Valor { get; set; }
+    public DateOnly Data { get; set; }
+    public string? Observacao { get; set; }
+    public string? Chave { get; set; }
+    public DateTimeOffset RegistradoEm { get; set; }
+    public DateTimeOffset? CanceladoEm { get; set; }
 }
 
 /// <summary>Um campo alterado, ou a baixa e a exclusão. Só recebe inserções.</summary>

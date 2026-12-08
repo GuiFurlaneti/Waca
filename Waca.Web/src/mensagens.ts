@@ -93,8 +93,11 @@ export function mensagemDe(erro: unknown): string {
       case "acerto_invalido":
         return (
           {
-            tipo: "Escolha se é a receber ou a pagar.",
+            tipo: "Escolha se é a receber ou a pagar. Parcelas e acertos com pagamento não mudam de tipo.",
             nome: "Informe o nome (até 80 caracteres).",
+            frequencia: "Escolha a frequência.",
+            intervalodias: "Informe um intervalo de 1 a 365 dias.",
+            observacao: "A observação pode ter até 200 caracteres.",
             descricao: "Informe a descrição (até 200 caracteres).",
             data: "Escolha a data.",
             categoria: "Escolha uma categoria.",
@@ -103,6 +106,10 @@ export function mensagemDe(erro: unknown): string {
             parcelas: "Informe de 1 a 120 parcelas.",
           }[erro.campo ?? ""] ?? "Confira os dados informados."
         );
+      case "acerto_acima_do_restante":
+        return "O valor é maior do que falta. Confira o restante e informe até esse valor.";
+      case "acerto_abaixo_do_pago":
+        return "O novo valor precisa ser maior do que o já pago.";
       case "acerto_baixado":
         return "Este acerto já foi baixado.";
       case "ja_estornada":

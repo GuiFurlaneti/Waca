@@ -548,6 +548,14 @@ label.confirmacao input { width: 1.2rem; height: 1.2rem; flex: none; margin: 0; 
 .dados-acerto { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; }
 .dados-acerto dt { color: var(--muted); }
 .dados-acerto dd { margin: 0; overflow-wrap: anywhere; }
+.parcelas, .movimentos { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 8px; }
+.parcelas > li, .movimentos > li { padding: 10px; border: 1px solid var(--line); border-radius: var(--radius); }
+.parcela-topo { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; }
+.parcelas .apoio, .movimentos .apoio { margin: 2px 0 0; font-size: 13px; overflow-wrap: anywhere; }
+.movimentos .cancelado strong { text-decoration: line-through; color: var(--muted); }
+/* Botões menores e lado a lado: um carnê pode ter muitas parcelas. */
+.parcelas .acoes button { flex: 1 1 40%; width: auto; margin: 0; padding: 6px 8px; font-size: 14px; }
+.parcelas > li > button, .movimentos button { width: auto; margin: 6px 0 0; padding: 6px 12px; font-size: 14px; }
 
 /* Cards de criação: nome, subtítulo e o (i) separado do clique principal */
 .criar-item { position: relative; display: grid; }

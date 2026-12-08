@@ -37,9 +37,27 @@ internal static class AcertosConfiguracoes
             b.Property(a => a.ParcelamentoId).HasColumnName("parcelamento_id");
             b.Property(a => a.Parcela).HasColumnName("parcela");
             b.Property(a => a.Parcelas).HasColumnName("parcelas");
+            b.Property(a => a.Frequencia).HasColumnName("frequencia").HasMaxLength(13);
+            b.Property(a => a.IntervaloDias).HasColumnName("intervalo_dias");
             b.HasIndex(a => a.ParcelamentoId).HasDatabaseName("ix_acertos_parcelamento_id");
             b.HasIndex(a => a.DonoId).HasDatabaseName("ix_acertos_dono_id");
             b.HasIndex(a => new { a.DonoId, a.ChaveDeCriacao }).HasDatabaseName("ux_acertos_chave_de_criacao").IsUnique().HasFilter("chave_de_criacao IS NOT NULL");
+        });
+
+        modelo.Entity<PagamentoDeAcertoRegistro>(b =>
+        {
+            b.ToTable("acertos_pagamentos", t => t.HasCheckConstraint("ck_acertos_pagamentos_valor", "valor > 0"));
+            b.HasKey(p => p.Id).HasName("pk_acertos_pagamentos");
+            b.Property(p => p.Id).HasColumnName("id").ValueGeneratedNever();
+            b.Property(p => p.AcertoId).HasColumnName("acerto_id");
+            b.Property(p => p.Valor).HasColumnName("valor").HasColumnType("numeric(18,2)");
+            b.Property(p => p.Data).HasColumnName("data");
+            b.Property(p => p.Observacao).HasColumnName("observacao").HasMaxLength(200);
+            b.Property(p => p.Chave).HasColumnName("chave").HasMaxLength(100);
+            b.Property(p => p.RegistradoEm).HasColumnName("registrado_em").HasColumnType(Instante);
+            b.Property(p => p.CanceladoEm).HasColumnName("cancelado_em").HasColumnType(Instante);
+            b.HasIndex(p => p.AcertoId).HasDatabaseName("ix_acertos_pagamentos_acerto_id");
+            b.HasIndex(p => new { p.AcertoId, p.Chave }).HasDatabaseName("ux_acertos_pagamentos_chave").IsUnique().HasFilter("chave IS NOT NULL");
         });
 
         modelo.Entity<AlteracaoDeAcertoRegistro>(b =>

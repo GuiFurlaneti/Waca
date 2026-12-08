@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { baixarAcerto, criarAcerto, editarAcerto, editarParcelamento, excluirAcerto, excluirParcelamento, listarAcertos, listarParcelas, type Acerto, type FiltroDeAcertos, type PedidoDeAcerto, type VisaoDosAcertos } from "../api";
+import { baixarAcerto, cancelarPagamentoDoAcerto, criarAcerto, editarAcerto, editarParcelamento, excluirAcerto, excluirParcelamento, listarAcertos, listarPagamentosDoAcerto, listarParcelas, registrarPagamentoDoAcerto, type Acerto, type FiltroDeAcertos, type FrequenciaDeAcerto, type PagamentoDeAcerto, type PedidoDeAcerto, type VisaoDosAcertos } from "../api";
 import { Cabecalho } from "../componentes/Cabecalho";
 import { Calendario } from "../componentes/Calendario";
 import { categoria, IconeDaCategoria, SeletorDeCategoria } from "../componentes/Categorias";
@@ -17,13 +17,25 @@ const ABAS: { valor: FiltroDeAcertos; texto: string }[] = [
 ];
 
 const rotuloDoTipo = (a: Acerto) => (a.tipo === "receber" ? "A receber" : "A pagar");
-const parcelaDe = (a: Acerto) => (a.parcela ? `${a.tipo === "receber" ? "Recebimento" : "Pagamento"} — Parcela ${a.parcela}/${a.parcelas}` : null);
-const progresso = (a: Acerto) => `${a.parcelasBaixadas} de ${a.parcelas} parcelas baixadas`;
-const somar = (itens: Acerto[]) => String(itens.reduce((s, a) => s + Math.round(Number(a.valor) * 100), 0) / 100);
+const somar = (valores: string[]) => String(valores.reduce((s, v) => s + Math.round(Number(v) * 100), 0) / 100);
+const progresso = (a: Acerto) => `${a.compromisso!.quitadas}/${a.compromisso!.parcelas} parcelas quitadas`;
+const jaPago = (a: Acerto) => (a.tipo === "receber" ? "Recebido" : "Pago");
+const situacao = (a: Acerto) => (a.baixadoEm ? "Paga" : Number(a.pago) > 0 ? "Parcialmente paga" : "Em aberto");
+
+const FREQUENCIAS: { valor: FrequenciaDeAcerto; nome: string; entre: string }[] = [
+  { valor: "avista", nome: "À vista", entre: "" },
+  { valor: "mensal", nome: "Mensal", entre: "mensais" },
+  { valor: "bimestral", nome: "Bimestral", entre: "bimestrais" },
+  { valor: "trimestral", nome: "Trimestral", entre: "trimestrais" },
+  { valor: "semestral", nome: "Semestral", entre: "semestrais" },
+  { valor: "anual", nome: "Anual", entre: "anuais" },
+  { valor: "personalizado", nome: "Personalizado", entre: "" },
+];
 
 type Janela =
   | { tipo: "novo" }
-  | { tipo: "editar" | "detalhes" | "baixar" | "excluir"; acerto: Acerto };
+  | { tipo: "editar" | "detalhes" | "baixar" | "parcial" | "excluir"; acerto: Acerto }
+  | { tipo: "cancelar"; acerto: Acerto; pagamento: PagamentoDeAcerto };
 
 /** Pendências individuais da própria pessoa, sem relação com Waquinhas ou Rats. Os totais vêm do servidor. */
 export function Acertos() {
@@ -53,10 +65,30 @@ export function Acertos() {
     };
   }, [filtro, versao]);
 
+  /** Com `voltarPara`, a ação foi feita de dentro dos detalhes: eles reabrem já atualizados. */
+  const [origem, setOrigem] = useState<Acerto | null>(null);
+  const fechar = () => {
+    setJanela(origem ? { tipo: "detalhes", acerto: origem } : null);
+    setOrigem(null);
+  };
+
   function concluir(mensagem: string) {
+    fechar();
+    setAviso(mensagem);
+    setVersao((v) => v + 1);
+  }
+
+  /** Depois de editar ou excluir, o que os detalhes mostravam deixa de valer: volta para a lista. */
+  function encerrar(mensagem: string) {
+    setOrigem(null);
     setJanela(null);
     setAviso(mensagem);
     setVersao((v) => v + 1);
+  }
+
+  function verDetalhes(acerto: Acerto) {
+    setAviso(null);
+    setJanela({ tipo: "detalhes", acerto });
   }
 
   const liquido = Number(dados?.liquido ?? 0);
@@ -150,28 +182,54 @@ export function Acertos() {
       ) : (
         <ul className="acertos">
           {dados.itens.map((a) => (
-            <li key={a.id}>
-              <button type="button" className="acerto-linha" onClick={() => setJanela({ tipo: "detalhes", acerto: a })}>
+            <li key={a.parcelamentoId ?? a.id}>
+              <button type="button" className="acerto-linha" onClick={() => verDetalhes(a)}>
                 <IconeDaCategoria codigo={a.categoria} />
                 <span className="acerto-corpo">
                   <strong>{a.nome}</strong>
-                  {a.parcela && (
-                    <span className="apoio">
-                      {parcelaDe(a)} · {progresso(a)}
-                    </span>
-                  )}
                   <span className="apoio">{a.descricao.length > 60 ? `${a.descricao.slice(0, 60)}…` : a.descricao}</span>
-                  <span className="apoio">
-                    {dia(a.data)} · {categoria(a.categoria).nome} · {a.baixadoEm ? `Baixado em ${registro(a.baixadoEm)}` : "Em aberto"}
-                  </span>
+                  {a.compromisso ? (
+                    <>
+                      <span className="apoio">
+                        {progresso(a)} · {categoria(a.categoria).nome}
+                      </span>
+                      <span className="apoio">
+                        {jaPago(a)} {moeda(a.compromisso.pago)} · Falta {moeda(a.compromisso.restante)}
+                      </span>
+                      <span className="apoio">
+                        {a.baixadoEm ? `Quitado em ${registro(a.baixadoEm)}` : `Próximo vencimento ${dia(a.data)} (${a.parcela}/${a.parcelas})`}
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="apoio">
+                        {dia(a.data)} · {categoria(a.categoria).nome} · {a.baixadoEm ? `Baixado em ${registro(a.baixadoEm)}` : situacao(a) === "Em aberto" ? "Em aberto" : "Parcialmente pago"}
+                      </span>
+                      {!a.baixadoEm && Number(a.pago) > 0 && (
+                        <span className="apoio">
+                          {jaPago(a)} {moeda(a.pago)} · Falta {moeda(a.restante)}
+                        </span>
+                      )}
+                    </>
+                  )}
                 </span>
                 <span className="acerto-valor">
-                  <strong>{moeda(a.valor)}</strong>
+                  <strong>{moeda(a.compromisso?.total ?? a.valor)}</strong>
                   <span className={`selo-acerto ${a.baixadoEm ? "baixado" : a.tipo}`}>{rotuloDoTipo(a)}</span>
                 </span>
               </button>
-              {!a.baixadoEm && (
+              {a.compromisso && (
                 <div className="acoes">
+                  <button type="button" className="secundario" onClick={() => verDetalhes(a)}>
+                    <Icone nome="list-ul" /> Ver parcelas
+                  </button>
+                </div>
+              )}
+              {!a.compromisso && !a.baixadoEm && (
+                <div className="acoes">
+                  <button type="button" className="secundario" onClick={() => setJanela({ tipo: "parcial", acerto: a })}>
+                    <Icone nome="cash-coin" /> Registrar pagamento parcial
+                  </button>
                   <button type="button" className="secundario" onClick={() => setJanela({ tipo: "baixar", acerto: a })}>
                     <Icone nome="check2-circle" /> Dar baixa
                   </button>
@@ -190,30 +248,65 @@ export function Acertos() {
       {dados && <Paginacao pagina={dados.pagina} total={dados.total} totalDePaginas={dados.totalDePaginas} aoMudar={(pagina) => setFiltro({ ...filtro, pagina })} />}
 
       {(janela?.tipo === "novo" || janela?.tipo === "editar") && (
-        <Modal titulo={janela.tipo === "novo" ? "Novo acerto" : "Editar acerto"} aoFechar={() => setJanela(null)}>
+        <Modal titulo={janela.tipo === "novo" ? "Novo acerto" : "Editar acerto"} aoFechar={fechar}>
           <Formulario
             acerto={janela.tipo === "editar" ? janela.acerto : null}
-            aoCancelar={() => setJanela(null)}
-            aoSalvar={() => concluir(janela.tipo === "novo" ? "Acerto registrado." : "Acerto atualizado.")}
+            aoCancelar={fechar}
+            aoSalvar={() => encerrar(janela.tipo === "novo" ? "Acerto registrado." : "Acerto atualizado.")}
           />
         </Modal>
       )}
       {janela?.tipo === "detalhes" && (
         <Modal titulo={janela.acerto.nome} aoFechar={() => setJanela(null)}>
-          <Detalhes acerto={janela.acerto} aoExcluir={() => setJanela({ tipo: "excluir", acerto: janela.acerto })} />
+          {aviso && (
+            <p className="dica" role="status">
+              {aviso}
+            </p>
+          )}
+          <Detalhes
+            acerto={janela.acerto}
+            versao={versao}
+            abrir={(proxima) => {
+              setOrigem(janela.acerto);
+              setJanela(proxima);
+            }}
+          />
         </Modal>
       )}
       {janela?.tipo === "excluir" && janela.acerto.parcelamentoId && (
-        <Modal titulo="Excluir parcela" aoFechar={() => setJanela(null)}>
-          <ExcluirParcela acerto={janela.acerto} aoConcluir={concluir} aoCancelar={() => setJanela(null)} />
+        <Modal titulo="Excluir parcela" aoFechar={fechar}>
+          <ExcluirParcela
+            acerto={janela.acerto}
+            aoConcluir={encerrar}
+            aoCancelar={fechar}
+          />
+        </Modal>
+      )}
+      {janela?.tipo === "parcial" && (
+        <Modal titulo="Registrar pagamento parcial" aoFechar={fechar}>
+          <PagamentoParcial acerto={janela.acerto} aoSalvar={() => concluir("Pagamento registrado.")} aoCancelar={fechar} />
+        </Modal>
+      )}
+      {janela?.tipo === "cancelar" && (
+        <Modal titulo="Cancelar pagamento" aoFechar={fechar}>
+          <Confirmacao
+            texto={`Cancelar o pagamento de ${moeda(janela.pagamento.valor)} de ${dia(janela.pagamento.data)}? Ele continua no histórico, marcado como cancelado, e o valor volta a ficar em aberto.`}
+            rotulo="Confirmar cancelamento"
+            perigo
+            acao={async () => {
+              await cancelarPagamentoDoAcerto(janela.acerto.id, janela.pagamento.id);
+              concluir("Pagamento cancelado.");
+            }}
+            aoCancelar={fechar}
+          />
         </Modal>
       )}
       {(janela?.tipo === "baixar" || (janela?.tipo === "excluir" && !janela.acerto.parcelamentoId)) && (
-        <Modal titulo={janela.tipo === "baixar" ? "Dar baixa" : "Excluir acerto"} aoFechar={() => setJanela(null)}>
+        <Modal titulo={janela.tipo === "baixar" ? "Dar baixa" : "Excluir acerto"} aoFechar={fechar}>
           <Confirmacao
             texto={
               janela.tipo === "baixar"
-                ? `Confirmar que "${janela.acerto.descricao}" (${moeda(janela.acerto.valor)}, ${janela.acerto.nome}) foi quitado? O registro sai dos totais e fica no histórico.`
+                ? `Confirmar que "${janela.acerto.descricao}"${janela.acerto.parcela ? `, parcela ${janela.acerto.parcela}/${janela.acerto.parcelas},` : ""} (${janela.acerto.nome}) foi quitado? Será registrado o que falta, ${moeda(janela.acerto.restante)}. O registro sai dos totais e fica no histórico.`
                 : `Excluir "${janela.acerto.descricao}" (${moeda(janela.acerto.valor)}, ${janela.acerto.nome})? Ele sai das listas, do histórico e dos totais.`
             }
             rotulo={janela.tipo === "baixar" ? "Confirmar baixa" : "Confirmar exclusão"}
@@ -221,9 +314,10 @@ export function Acertos() {
             acao={async () => {
               if (janela.tipo === "baixar") await baixarAcerto(janela.acerto.id);
               else await excluirAcerto(janela.acerto.id);
-              concluir(janela.tipo === "baixar" ? "Baixa registrada." : "Acerto excluído.");
+              if (janela.tipo === "baixar") concluir("Baixa registrada.");
+              else encerrar("Acerto excluído.");
             }}
-            aoCancelar={() => setJanela(null)}
+            aoCancelar={fechar}
           />
         </Modal>
       )}
@@ -231,20 +325,62 @@ export function Acertos() {
   );
 }
 
-function Detalhes({ acerto: a, aoExcluir }: { acerto: Acerto; aoExcluir: () => void }) {
+/** Um acerto avulso, ou o carnê inteiro com cada parcela e seus movimentos. */
+function Detalhes({ acerto: a, versao, abrir }: { acerto: Acerto; versao: number; abrir: (janela: Janela) => void }) {
+  const [parcelas, setParcelas] = useState<Acerto[] | null>(null);
+  const [atual, setAtual] = useState(a);
+  const [erro, setErro] = useState<string | null>(null);
+
+  useEffect(() => {
+    let vigente = true;
+    // A janela recebe o item como estava na lista; aqui os números são buscados de novo.
+    const busca = a.parcelamentoId
+      ? listarParcelas(a.parcelamentoId).then((itens) => vigente && setParcelas(itens))
+      : listarPagamentosDoAcerto(a.id).then((itens) => {
+          if (!vigente) return;
+          const pago = somar(itens.filter((p) => !p.canceladoEm).map((p) => p.valor));
+          // Baixas antigas não têm movimento: valem pelo valor inteiro.
+          const quitado = itens.length === 0 ? Boolean(a.baixadoEm) : Number(pago) >= Number(a.valor);
+          setAtual({
+            ...a,
+            pago: quitado ? a.valor : pago,
+            restante: quitado ? "0" : String((Math.round(Number(a.valor) * 100) - Math.round(Number(pago) * 100)) / 100),
+            baixadoEm: quitado ? (a.baixadoEm ?? itens.filter((p) => !p.canceladoEm).at(-1)!.registradoEm) : null,
+          });
+        });
+    busca.catch((f) => vigente && setErro(mensagemDe(f)));
+    return () => {
+      vigente = false;
+    };
+  }, [a, versao]);
+
+  const total = parcelas && somar(parcelas.map((p) => p.valor));
+  const pago = parcelas && somar(parcelas.map((p) => p.pago));
   const linhas: [string, string | null][] = [
     ["Tipo", a.tipo === "receber" ? "Tenho a receber" : "Tenho a pagar"],
-    ["Parcela", a.parcela ? `${a.parcela}/${a.parcelas} · ${progresso(a)}` : null],
-    ["Valor", moeda(a.valor)],
     ["Descrição", a.descricao],
-    ["Data", dia(a.data)],
     ["Categoria", categoria(a.categoria).nome],
     ["Chave PIX", a.chavePix],
-    ["Situação", a.baixadoEm ? "Baixado" : "Em aberto"],
-    ["Baixa em", a.baixadoEm ? registro(a.baixadoEm) : null],
-    ["Cadastrado em", registro(a.criadoEm)],
-    ["Atualizado em", a.atualizadoEm !== a.criadoEm ? registro(a.atualizadoEm) : null],
+    ...(a.parcelamentoId
+      ? ([
+          ["Frequência", FREQUENCIAS.find((f) => f.valor === (a.frequencia ?? "mensal"))!.nome + (a.intervaloDias ? ` (a cada ${a.intervaloDias} dias)` : "")],
+          ["Total", total && moeda(total)],
+          ["Quitadas", parcelas && `${parcelas.filter((p) => p.baixadoEm).length}/${parcelas.length} parcelas`],
+          [jaPago(a), pago && moeda(pago)],
+          ["Falta", total && pago && moeda(String((Math.round(Number(total) * 100) - Math.round(Number(pago) * 100)) / 100))],
+        ] as [string, string | null][])
+      : ([
+          ["Valor", moeda(atual.valor)],
+          [jaPago(a), moeda(atual.pago)],
+          ["Falta", moeda(atual.restante)],
+          ["Data", dia(atual.data)],
+          ["Situação", atual.baixadoEm ? "Baixado" : Number(atual.pago) > 0 ? "Parcialmente pago" : "Em aberto"],
+          ["Baixa em", atual.baixadoEm ? registro(atual.baixadoEm) : null],
+          ["Cadastrado em", registro(atual.criadoEm)],
+          ["Atualizado em", atual.atualizadoEm !== atual.criadoEm ? registro(atual.atualizadoEm) : null],
+        ] as [string, string | null][])),
   ];
+
   return (
     <>
       <dl className="dados-acerto">
@@ -257,12 +393,176 @@ function Detalhes({ acerto: a, aoExcluir }: { acerto: Acerto; aoExcluir: () => v
             </div>
           ))}
       </dl>
-      {a.baixadoEm && (
-        <button type="button" className="secundario" onClick={aoExcluir}>
-          <Icone nome="trash" /> Excluir
-        </button>
+      {erro && (
+        <p className="erro" role="alert">
+          {erro}
+        </p>
+      )}
+      {a.parcelamentoId ? (
+        <>
+          <h3>Parcelas</h3>
+          {!parcelas && !erro && <p className="apoio">Carregando…</p>}
+          <ul className="parcelas">
+            {parcelas?.map((p) => (
+              <li key={p.id}>
+                <div className="parcela-topo">
+                  <strong>
+                    {p.parcela}/{p.parcelas} · {moeda(p.valor)}
+                  </strong>
+                  <span className={`selo-acerto ${p.baixadoEm ? "baixado" : p.tipo}`}>{situacao(p)}</span>
+                </div>
+                <p className="apoio">
+                  Vencimento {dia(p.data)}
+                  {p.baixadoEm && ` · Baixa em ${registro(p.baixadoEm)}`}
+                  {!p.baixadoEm && Number(p.pago) > 0 && ` · ${jaPago(p)} ${moeda(p.pago)}, falta ${moeda(p.restante)}`}
+                </p>
+                <Acoes acerto={p} abrir={abrir} />
+                <Movimentos acerto={p} versao={versao} abrir={abrir} />
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <>
+          <Acoes acerto={atual} abrir={abrir} />
+          <Movimentos acerto={atual} versao={versao} abrir={abrir} aberto />
+        </>
       )}
     </>
+  );
+}
+
+function Acoes({ acerto: a, abrir }: { acerto: Acerto; abrir: (janela: Janela) => void }) {
+  return (
+    <div className="acoes">
+      {!a.baixadoEm && (
+        <>
+          <button type="button" className="secundario" onClick={() => abrir({ tipo: "parcial", acerto: a })}>
+            <Icone nome="cash-coin" /> Registrar pagamento parcial
+          </button>
+          <button type="button" className="secundario" onClick={() => abrir({ tipo: "baixar", acerto: a })}>
+            <Icone nome="check2-circle" /> Dar baixa
+          </button>
+          <button type="button" className="secundario" onClick={() => abrir({ tipo: "editar", acerto: a })}>
+            <Icone nome="pencil" /> Editar
+          </button>
+        </>
+      )}
+      <button type="button" className="secundario" onClick={() => abrir({ tipo: "excluir", acerto: a })}>
+        <Icone nome="trash" /> Excluir
+      </button>
+    </div>
+  );
+}
+
+/** Histórico de pagamentos: nada é apagado, o cancelado fica marcado. Nas parcelas, só abre a pedido. */
+function Movimentos({ acerto, versao, abrir, aberto = false }: { acerto: Acerto; versao: number; abrir: (janela: Janela) => void; aberto?: boolean }) {
+  const [mostrar, setMostrar] = useState(aberto);
+  const [itens, setItens] = useState<PagamentoDeAcerto[] | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!mostrar) return;
+    let vigente = true;
+    listarPagamentosDoAcerto(acerto.id)
+      .then((d) => vigente && setItens(d))
+      .catch((f) => vigente && setErro(mensagemDe(f)));
+    return () => {
+      vigente = false;
+    };
+  }, [mostrar, acerto.id, versao]);
+
+  if (!mostrar) {
+    return (
+      <button type="button" className="secundario" onClick={() => setMostrar(true)}>
+        Ver histórico de pagamentos
+      </button>
+    );
+  }
+
+  return (
+    <>
+      <p className="apoio">Histórico de pagamentos</p>
+      {erro && <p className="erro">{erro}</p>}
+      {itens?.length === 0 && <p className="apoio">{acerto.baixadoEm ? "Baixa anterior ao histórico de pagamentos." : "Nenhum pagamento registrado."}</p>}
+      <ul className="movimentos">
+        {itens?.map((m) => (
+          <li key={m.id} className={m.canceladoEm ? "cancelado" : undefined}>
+            <div className="parcela-topo">
+              <strong>{moeda(m.valor)}</strong>
+              <span>{dia(m.data)}</span>
+            </div>
+            {m.observacao && <p className="apoio">{m.observacao}</p>}
+            <p className="apoio">
+              Registrado por você em {registro(m.registradoEm)}
+              {m.canceladoEm && ` · Cancelado em ${registro(m.canceladoEm)}`}
+            </p>
+            {!m.canceladoEm && (
+              <button type="button" className="secundario" onClick={() => abrir({ tipo: "cancelar", acerto, pagamento: m })}>
+                Cancelar pagamento
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/** Um recebimento (ou pagamento) de parte do valor. Cada um vira um registro próprio. */
+function PagamentoParcial({ acerto: a, aoSalvar, aoCancelar }: { acerto: Acerto; aoSalvar: () => void; aoCancelar: () => void }) {
+  const [valor, setValor] = useState("");
+  const [data, setData] = useState(hoje);
+  const [observacao, setObservacao] = useState("");
+  const [erro, setErro] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const chave = useRef<string>(crypto.randomUUID());
+
+  async function enviar(e: React.FormEvent) {
+    e.preventDefault();
+    setErro(null);
+    const quantia = valorEmReais(valor);
+    if (!quantia) {
+      setErro("Informe um valor positivo em reais, como 1.200,50.");
+      return;
+    }
+    if (Number(quantia) > Number(a.restante)) {
+      setErro(`O valor não pode passar do que falta: ${moeda(a.restante)}.`);
+      return;
+    }
+    setOcupado(true);
+    try {
+      await registrarPagamentoDoAcerto(a.id, { valor: quantia, data, observacao }, chave.current);
+      aoSalvar();
+    } catch (f) {
+      setErro(mensagemDe(f));
+      setOcupado(false);
+    }
+  }
+
+  return (
+    <form noValidate onSubmit={enviar}>
+      <p className="apoio">
+        {a.nome} · {a.descricao}
+        {a.parcela ? ` · parcela ${a.parcela}/${a.parcelas}` : ""}. Falta {moeda(a.restante)}.
+      </p>
+      <label htmlFor="p-valor">Valor pago (R$)</label>
+      <input id="p-valor" inputMode="decimal" autoComplete="off" placeholder="0,00" value={valor} onChange={(e) => setValor(e.target.value)} />
+      <Calendario rotulo="Data do pagamento" valor={data} aoMudar={setData} />
+      <label htmlFor="p-observacao">Observação (opcional)</label>
+      <input id="p-observacao" maxLength={200} autoComplete="off" value={observacao} onChange={(e) => setObservacao(e.target.value)} />
+      {erro && (
+        <p className="erro" role="alert">
+          {erro}
+        </p>
+      )}
+      <button className="principal" disabled={ocupado || !valor.trim()}>
+        {ocupado ? "Salvando…" : "Registrar pagamento"}
+      </button>
+      <button type="button" className="secundario" onClick={aoCancelar}>
+        Cancelar
+      </button>
+    </form>
   );
 }
 
@@ -332,8 +632,8 @@ function ExcluirParcela({ acerto: a, aoConcluir, aoCancelar }: { acerto: Acerto;
         key={String(tudo)}
         texto={
           tudo
-            ? `Serão excluídas ${abertas.length} parcela(s) em aberto, somando ${moeda(somar(abertas))}. ${baixadas} parcela(s) baixada(s) continuam no histórico.`
-            : `Excluir a parcela ${a.parcela}/${a.parcelas} (${moeda(a.valor)}, vencimento ${dia(a.data)})? As outras parcelas não mudam.`
+            ? `Serão excluídas ${abertas.length} parcela(s) em aberto, somando ${moeda(somar(abertas.map((p) => p.valor)))}. ${baixadas} parcela(s) baixada(s) continuam no histórico.${abertas.some((p) => Number(p.pago) > 0) ? ` Atenção: há ${moeda(somar(abertas.map((p) => p.pago)))} já pagos em parcelas que serão excluídas.` : ""}`
+            : `Excluir a parcela ${a.parcela}/${a.parcelas} (${moeda(a.valor)}, vencimento ${dia(a.data)})? As outras parcelas não mudam.${Number(a.pago) > 0 && !a.baixadoEm ? ` Atenção: ela já tem ${moeda(a.pago)} pagos.` : ""}`
         }
         rotulo="Confirmar exclusão"
         perigo
@@ -361,8 +661,10 @@ function Formulario({ acerto, aoSalvar, aoCancelar }: { acerto: Acerto | null; a
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const chave = useRef<string>(crypto.randomUUID());
-  const [parcelado, setParcelado] = useState(false);
+  const [frequencia, setFrequencia] = useState<FrequenciaDeAcerto>("avista");
   const [quantidade, setQuantidade] = useState("");
+  const [intervalo, setIntervalo] = useState("");
+  const parcelado = frequencia !== "avista";
   /** Presente quando se edita o parcelamento inteiro. */
   const [conjunto, setConjunto] = useState<Acerto[] | null>(null);
   const [ciente, setCiente] = useState(false);
@@ -379,7 +681,7 @@ function Formulario({ acerto, aoSalvar, aoCancelar }: { acerto: Acerto | null; a
     try {
       const todas = await listarParcelas(acerto!.parcelamentoId!);
       setConjunto(todas);
-      setForm((f) => ({ ...f, valor: somar(todas).replace(".", ","), data: todas.find((p) => !p.baixadoEm)?.data ?? f.data }));
+      setForm((f) => ({ ...f, valor: somar(todas.map((p) => p.valor)).replace(".", ","), data: todas.find((p) => !p.baixadoEm)?.data ?? f.data }));
     } catch (falha) {
       setErro(mensagemDe(falha));
     }
@@ -394,12 +696,17 @@ function Formulario({ acerto, aoSalvar, aoCancelar }: { acerto: Acerto | null; a
       setErro("Informe um valor positivo em reais, como 1.200,50.");
       return;
     }
-    if (parcelado && !(Number.isInteger(parcelas) && parcelas >= 1 && parcelas <= 120)) {
-      setErro("Informe de 1 a 120 parcelas.");
+    if (parcelado && !(Number.isInteger(parcelas) && parcelas >= 2 && parcelas <= 120)) {
+      setErro("Informe de 2 a 120 parcelas.");
+      return;
+    }
+    const dias = Number(intervalo);
+    if (frequencia === "personalizado" && !(dias >= 1 && dias <= 365)) {
+      setErro("Informe um intervalo de 1 a 365 dias.");
       return;
     }
     setOcupado(true);
-    const pedido: PedidoDeAcerto = { ...form, tipo: form.tipo, valor, ...(parcelado ? { parcelas } : {}) };
+    const pedido: PedidoDeAcerto = { ...form, tipo: form.tipo, valor, ...(parcelado ? { parcelas, frequencia } : {}), ...(frequencia === "personalizado" ? { intervaloDias: dias } : {}) };
     try {
       if (conjunto) await editarParcelamento(acerto!.parcelamentoId!, pedido);
       else if (acerto) await editarAcerto(acerto.id, pedido);
@@ -414,15 +721,16 @@ function Formulario({ acerto, aoSalvar, aoCancelar }: { acerto: Acerto | null; a
   return (
     <form noValidate onSubmit={enviar}>
       {!acerto && (
-        <fieldset>
-          <legend>Forma de registro</legend>
-          {[false, true].map((p) => (
-            <label key={String(p)} className="opcao">
-              <input type="radio" name="forma-do-acerto" checked={parcelado === p} onChange={() => setParcelado(p)} />
-              {p ? "Parcelado" : "À vista"}
-            </label>
-          ))}
-        </fieldset>
+        <>
+          <label htmlFor="a-frequencia">Forma de pagamento</label>
+          <select id="a-frequencia" value={frequencia} onChange={(e) => setFrequencia(e.target.value as FrequenciaDeAcerto)}>
+            {FREQUENCIAS.map((f) => (
+              <option key={f.valor} value={f.valor}>
+                {f.nome}
+              </option>
+            ))}
+          </select>
+        </>
       )}
       {acerto?.parcelamentoId && (
         <fieldset>
@@ -454,9 +762,15 @@ function Formulario({ acerto, aoSalvar, aoCancelar }: { acerto: Acerto | null; a
         <>
           <label htmlFor="a-parcelas">Quantidade de parcelas</label>
           <input id="a-parcelas" inputMode="numeric" autoComplete="off" value={quantidade} onChange={(e) => setQuantidade(e.target.value.replace(/\D/g, "").slice(0, 3))} />
+          {frequencia === "personalizado" && (
+            <>
+              <label htmlFor="a-intervalo">De quantos em quantos dias</label>
+              <input id="a-intervalo" inputMode="numeric" autoComplete="off" value={intervalo} onChange={(e) => setIntervalo(e.target.value.replace(/\D/g, "").slice(0, 3))} />
+            </>
+          )}
           {parcelas > 1 && valorEmReais(form.valor) && (
             <p className="apoio" role="status">
-              {parcelas} parcelas mensais de cerca de {moeda(String(Number(valorEmReais(form.valor)) / parcelas))}. A soma é exatamente o valor total.
+              {parcelas} parcelas {frequencia === "personalizado" ? (intervalo ? `a cada ${intervalo} dia(s),` : "") : FREQUENCIAS.find((f) => f.valor === frequencia)!.entre} de cerca de {moeda(String(Number(valorEmReais(form.valor)) / parcelas))}. A soma é exatamente o valor total.
             </p>
           )}
         </>
@@ -469,7 +783,7 @@ function Formulario({ acerto, aoSalvar, aoCancelar }: { acerto: Acerto | null; a
         <>
           <p className="apoio">
             Mudam {conjunto.filter((p) => !p.baixadoEm).length} parcela(s) em aberto. {conjunto.filter((p) => p.baixadoEm).length} baixada(s) ficam como estão. Se o
-            total mudar, o que falta é redividido; se a data mudar, as próximas são remarcadas mês a mês.
+            total mudar, o que falta é redividido; se a data mudar, as próximas são remarcadas no mesmo intervalo.
           </p>
           <label className="confirmacao">
             <input type="checkbox" checked={ciente} onChange={(e) => setCiente(e.target.checked)} /> Confirmo a alteração do parcelamento inteiro

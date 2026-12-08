@@ -27,8 +27,40 @@ public static class FiltroDeAcertos
     public static bool Existe(string filtro) => filtro is Todos or Receber or Pagar or Baixados;
 }
 
+/// <summary>De quanto em quanto tempo vence a parcela seguinte. "À vista" é um acerto sem parcelamento.</summary>
+public static class FrequenciaDeAcerto
+{
+    public const string AVista = "avista";
+    public const string Mensal = "mensal";
+    public const string Bimestral = "bimestral";
+    public const string Trimestral = "trimestral";
+    public const string Semestral = "semestral";
+    public const string Anual = "anual";
+    /// <summary>A cada N dias.</summary>
+    public const string Personalizado = "personalizado";
+
+    public const int MaximoDeDias = 365;
+
+    public static bool Existe(string frequencia) => frequencia is AVista or Mensal or Bimestral or Trimestral or Semestral or Anual or Personalizado;
+
+    /// <summary>
+    /// Vencimento <paramref name="passos"/> parcelas depois da primeira. Parte sempre da primeira, para um dia 31 voltar a
+    /// ser 31 depois de um mês curto. Frequência ausente (parcelamentos antigos) é mensal.
+    /// </summary>
+    public static DateOnly Vencimento(DateOnly primeiro, int passos, string? frequencia, int? dias) => frequencia switch
+    {
+        Bimestral => primeiro.AddMonths(2 * passos),
+        Trimestral => primeiro.AddMonths(3 * passos),
+        Semestral => primeiro.AddMonths(6 * passos),
+        Anual => primeiro.AddYears(passos),
+        Personalizado => primeiro.AddDays((dias ?? 30) * passos),
+        _ => primeiro.AddMonths(passos),
+    };
+}
+
 /// <summary>O que a pessoa informa. Dono e instantes são sempre preenchidos pelo servidor.</summary>
-public sealed record DadosDoAcerto(string? Tipo, string? Nome, string? Descricao, DateOnly? Data, string? Categoria, string? Valor, string? ChavePix, int? Parcelas = null)
+public sealed record DadosDoAcerto(string? Tipo, string? Nome, string? Descricao, DateOnly? Data, string? Categoria, string? Valor, string? ChavePix, int? Parcelas = null,
+    string? Frequencia = null, int? IntervaloDias = null)
 {
     /// <summary>Não expõe dados pessoais em logs.</summary>
     public override string ToString() => nameof(DadosDoAcerto);
@@ -41,15 +73,35 @@ public sealed record ConteudoDoAcerto(string Tipo, string Nome, string Descricao
 }
 
 /// <summary>Lugar do acerto em um parcelamento. <see cref="Baixadas"/> conta as parcelas já quitadas do mesmo conjunto.</summary>
-public sealed record Parcela(Guid ParcelamentoId, int Numero, int Total, int Baixadas = 0);
+public sealed record Parcela(Guid ParcelamentoId, int Numero, int Total, int Baixadas = 0, string? Frequencia = null, int? IntervaloDias = null);
+
+/// <summary>O parcelamento visto como um compromisso só, somando as parcelas não excluídas.</summary>
+public sealed record Compromisso(decimal Total, decimal Pago, int Parcelas, int Quitadas)
+{
+    public decimal Restante => Total - Pago;
+}
+
+/// <summary>Pagamento (parcial ou o que restava na baixa). Nunca é apagado: um engano é cancelado e continua no histórico.</summary>
+public sealed record PagamentoDeAcerto(Guid Id, decimal Valor, DateOnly Data, string? Observacao, DateTimeOffset RegistradoEm, DateTimeOffset? CanceladoEm)
+{
+    public override string ToString() => nameof(PagamentoDeAcerto);
+}
+
+public sealed record DadosDoPagamento(string? Valor, DateOnly? Data, string? Observacao)
+{
+    public override string ToString() => nameof(DadosDoPagamento);
+}
 
 public sealed record Acerto(Guid Id, ConteudoDoAcerto Conteudo, DateTimeOffset CriadoEm, DateTimeOffset AtualizadoEm, DateTimeOffset? BaixadoEm,
-    Parcela? Parcela = null)
+    Parcela? Parcela = null, decimal Pago = 0m, Compromisso? Compromisso = null)
 {
+    /// <summary>Quanto ainda falta; zero quando baixado.</summary>
+    public decimal Restante => Conteudo.Valor - Pago;
+
     public override string ToString() => nameof(Acerto);
 }
 
-/// <summary>Somente os acertos ativos: nem baixados nem excluídos.</summary>
+/// <summary>O que ainda falta nos acertos ativos (nem baixados nem excluídos), já descontado o pago em parte.</summary>
 public sealed record TotaisDeAcertos(decimal AReceber, decimal APagar)
 {
     public decimal Liquido => AReceber - APagar;
@@ -59,6 +111,12 @@ public sealed class AcertoNaoEncontradoException() : Exception("Acerto não enco
 
 /// <summary>A operação exige um acerto ainda ativo.</summary>
 public sealed class AcertoBaixadoException() : Exception("O acerto já foi baixado.");
+
+public sealed class ValorAcimaDoRestanteException() : Exception("O valor é maior do que o que falta.");
+
+public sealed class ValorAbaixoDoPagoException() : Exception("O valor ficaria menor ou igual ao que já foi pago.");
+
+public sealed class PagamentoJaCanceladoException() : Exception("O pagamento já foi cancelado.");
 
 /// <summary>
 /// Porta dos acertos. Toda operação recebe o dono e ignora o que for de outra pessoa ou tiver sido excluído. As
@@ -73,7 +131,25 @@ public interface IRepositorioDeAcertos
     /// Grava todas as parcelas de uma vez ou nenhuma. Repetir a chave não cria de novo. Devolve o id da primeira.
     /// </summary>
     Task<Guid> CriarParcelasAsync(Guid donoId, Guid parcelamentoId, IReadOnlyList<(Guid Id, ConteudoDoAcerto Conteudo)> parcelas, string? chave,
+        DateTimeOffset agora, CancellationToken cancellationToken, string frequencia = FrequenciaDeAcerto.Mensal, int? intervaloDias = null);
+
+    /// <summary>
+    /// Registra um pagamento com o acerto bloqueado; ao zerar o que falta, o acerto é baixado. Repetir a chave no mesmo
+    /// acerto não registra de novo.
+    /// </summary>
+    /// <exception cref="ValorAcimaDoRestanteException">Maior do que o que falta.</exception>
+    /// <exception cref="AcertoBaixadoException">Nada mais a pagar.</exception>
+    Task RegistrarPagamentoAsync(Guid donoId, Guid id, Guid pagamentoId, decimal valor, DateOnly data, string? observacao, string? chave,
         DateTimeOffset agora, CancellationToken cancellationToken);
+
+    /// <summary>Do mais antigo ao mais novo, inclusive os cancelados.</summary>
+    /// <exception cref="AcertoNaoEncontradoException">Não existe, é de outra pessoa ou foi excluído.</exception>
+    Task<IReadOnlyList<PagamentoDeAcerto>> ListarPagamentosAsync(Guid donoId, Guid id, CancellationToken cancellationToken);
+
+    /// <summary>Cancela sem apagar; um acerto baixado volta a ficar em aberto.</summary>
+    /// <exception cref="AcertoNaoEncontradoException">Acerto ou pagamento inexistente para esta pessoa.</exception>
+    /// <exception cref="PagamentoJaCanceladoException">Já estava cancelado.</exception>
+    Task CancelarPagamentoAsync(Guid donoId, Guid id, Guid pagamentoId, DateTimeOffset agora, CancellationToken cancellationToken);
 
     /// <summary>Parcelas não excluídas, pela ordem. Vazio se o parcelamento não existe ou é de outra pessoa.</summary>
     Task<IReadOnlyList<Acerto>> ListarParcelasAsync(Guid donoId, Guid parcelamentoId, CancellationToken cancellationToken);
@@ -147,23 +223,72 @@ public sealed class MeusAcertos(IAtorAtual atorAtual, IRepositorioDeAcertos acer
             throw Invalido("Parcelas");
         }
 
+        var frequencia = string.IsNullOrEmpty(dados.Frequencia)
+            ? quantidade == 1 ? FrequenciaDeAcerto.AVista : FrequenciaDeAcerto.Mensal
+            : dados.Frequencia;
+        if (!FrequenciaDeAcerto.Existe(frequencia))
+        {
+            throw Invalido("Frequencia");
+        }
+
+        // À vista é uma parcela só; com outra frequência são pelo menos duas.
+        if ((frequencia == FrequenciaDeAcerto.AVista) != (quantidade == 1))
+        {
+            throw Invalido("Parcelas");
+        }
+
+        var dias = frequencia == FrequenciaDeAcerto.Personalizado ? dados.IntervaloDias : null;
+        if (frequencia == FrequenciaDeAcerto.Personalizado && dias is not (>= 1 and <= FrequenciaDeAcerto.MaximoDeDias))
+        {
+            throw Invalido("IntervaloDias");
+        }
+
         var conteudo = Validar(dados);
         if (quantidade == 1)
         {
             return acertos.CriarAsync(eu, gerador.NovoId(), conteudo, chave, relogio.GetUtcNow(), ct);
         }
 
-        if (conteudo.Data.AddMonths(quantidade - 1).Year > 2100)
+        if (FrequenciaDeAcerto.Vencimento(conteudo.Data, quantidade - 1, frequencia, dias).Year > 2100)
         {
             throw Invalido("Data");
         }
 
-        // As datas partem sempre da primeira, para um dia 31 voltar a ser 31 depois de um mês curto.
         var parcelas = Dividir(conteudo.Valor, quantidade)
-            .Select((valor, i) => (gerador.NovoId(), conteudo with { Valor = valor, Data = conteudo.Data.AddMonths(i) }))
+            .Select((valor, i) => (gerador.NovoId(), conteudo with { Valor = valor, Data = FrequenciaDeAcerto.Vencimento(conteudo.Data, i, frequencia, dias) }))
             .ToList();
-        return acertos.CriarParcelasAsync(eu, gerador.NovoId(), parcelas, chave, relogio.GetUtcNow(), ct);
+        return acertos.CriarParcelasAsync(eu, gerador.NovoId(), parcelas, chave, relogio.GetUtcNow(), ct, frequencia, dias);
     }
+
+    public Task RegistrarPagamentoAsync(Guid id, DadosDoPagamento dados, string? chave, CancellationToken ct)
+    {
+        var eu = atorAtual.ExigirPessoaId();
+        if (chave is { Length: > 100 })
+        {
+            throw Invalido("Chave");
+        }
+
+        var valor = Dinheiro(dados.Valor);
+        var agora = relogio.GetUtcNow();
+        if (dados.Data is not { } data || data.Year < 2000 || data > Calendario.Dia(agora))
+        {
+            throw Invalido("Data");
+        }
+
+        var observacao = dados.Observacao?.Trim();
+        if (observacao is { Length: > TamanhoDaDescricao })
+        {
+            throw Invalido("Observacao");
+        }
+
+        return acertos.RegistrarPagamentoAsync(eu, id, gerador.NovoId(), valor, data, string.IsNullOrEmpty(observacao) ? null : observacao, chave, agora, ct);
+    }
+
+    public Task<IReadOnlyList<PagamentoDeAcerto>> ListarPagamentosAsync(Guid id, CancellationToken ct) =>
+        acertos.ListarPagamentosAsync(atorAtual.ExigirPessoaId(), id, ct);
+
+    public Task CancelarPagamentoAsync(Guid id, Guid pagamentoId, CancellationToken ct) =>
+        acertos.CancelarPagamentoAsync(atorAtual.ExigirPessoaId(), id, pagamentoId, relogio.GetUtcNow(), ct);
 
     /// <summary>Divide em centavos inteiros; a sobra vai, um centavo cada, para as primeiras parcelas.</summary>
     public static IReadOnlyList<decimal> Dividir(decimal total, int quantidade)
@@ -213,7 +338,9 @@ public sealed class MeusAcertos(IAtorAtual atorAtual, IRepositorioDeAcertos acer
             return abertas.Select((a, i) => (a.Id, Conteudo: novo with
             {
                 Valor = valores[i],
-                Data = remarcar ? novo.Data.AddMonths(a.Parcela!.Numero - primeira.Parcela!.Numero) : a.Conteudo.Data,
+                Data = remarcar
+                    ? FrequenciaDeAcerto.Vencimento(novo.Data, a.Parcela!.Numero - primeira.Parcela!.Numero, a.Parcela.Frequencia, a.Parcela.IntervaloDias)
+                    : a.Conteudo.Data,
             })).ToDictionary(x => x.Id, x => x.Conteudo);
         }, relogio.GetUtcNow(), ct);
     }
@@ -247,11 +374,7 @@ public sealed class MeusAcertos(IAtorAtual atorAtual, IRepositorioDeAcertos acer
             throw Invalido("Categoria");
         }
 
-        if (!decimal.TryParse(d.Valor, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var valor)
-            || valor <= 0 || valor > ValorMaximo || decimal.Round(valor, 2) != valor)
-        {
-            throw Invalido("Valor");
-        }
+        var valor = Dinheiro(d.Valor);
 
         // A chave PIX é texto livre: só os espaços das pontas saem.
         var pix = d.ChavePix?.Trim();
@@ -267,6 +390,12 @@ public sealed class MeusAcertos(IAtorAtual atorAtual, IRepositorioDeAcertos acer
 
         return new ConteudoDoAcerto(d.Tipo!, Nomes.Capitalizar(nome), descricao, data, d.Categoria!, valor, string.IsNullOrEmpty(pix) ? null : pix);
     }
+
+    private static decimal Dinheiro(string? texto) =>
+        decimal.TryParse(texto, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var valor)
+        && valor > 0 && valor <= ValorMaximo && decimal.Round(valor, 2) == valor
+            ? valor
+            : throw Invalido("Valor");
 
     private static string Texto(string? texto, int maximo, string campo)
     {

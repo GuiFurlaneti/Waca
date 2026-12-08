@@ -7,15 +7,31 @@ using Waca.Infrastructure.Persistencia.Repositorios;
 namespace Waca.Api.Acertos;
 
 /// <summary>Valor em texto decimal com ponto; dono e instantes nunca vêm do cliente.</summary>
-public sealed record PedidoDeAcerto(string? Tipo, string? Nome, string? Descricao, DateOnly? Data, string? Categoria, string? Valor, string? ChavePix, int? Parcelas = null)
+public sealed record PedidoDeAcerto(string? Tipo, string? Nome, string? Descricao, DateOnly? Data, string? Categoria, string? Valor, string? ChavePix, int? Parcelas = null,
+    string? Frequencia = null, int? IntervaloDias = null)
 {
     public override string ToString() => nameof(PedidoDeAcerto);
 }
 
+public sealed record PedidoDePagamentoDeAcerto(string? Valor, DateOnly? Data, string? Observacao)
+{
+    public override string ToString() => nameof(PedidoDePagamentoDeAcerto);
+}
+
+public sealed record RespostaDePagamentoDeAcerto(Guid Id, string Valor, DateOnly Data, string? Observacao, DateTimeOffset RegistradoEm, DateTimeOffset? CanceladoEm)
+{
+    public override string ToString() => nameof(RespostaDePagamentoDeAcerto);
+}
+
+public sealed record RespostaDosPagamentosDeAcerto(IReadOnlyList<RespostaDePagamentoDeAcerto> Itens);
+
+public sealed record RespostaDoCompromisso(string Total, string Pago, string Restante, int Parcelas, int Quitadas);
+
 public sealed record RespostaDeAcerto(
     Guid Id, string Tipo, string Nome, string Descricao, DateOnly Data, string Categoria, string Valor, string? ChavePix,
     DateTimeOffset CriadoEm, DateTimeOffset AtualizadoEm, DateTimeOffset? BaixadoEm,
-    Guid? ParcelamentoId = null, int? Parcela = null, int? Parcelas = null, int? ParcelasBaixadas = null)
+    Guid? ParcelamentoId = null, int? Parcela = null, int? Parcelas = null, int? ParcelasBaixadas = null,
+    string Pago = "0.00", string Restante = "0.00", string? Frequencia = null, int? IntervaloDias = null, RespostaDoCompromisso? Compromisso = null)
 {
     public override string ToString() => nameof(RespostaDeAcerto);
 }
@@ -72,6 +88,25 @@ public static class EndpointsDeAcertos
                 return Results.NoContent();
             }));
 
+        grupo.MapGet("{id:guid}/pagamentos", (Guid id, MeusAcertos casos, ILoggerFactory logs, CancellationToken ct) =>
+            ExecutarAsync(logs, async () => Results.Ok(new RespostaDosPagamentosDeAcerto(
+                [.. (await casos.ListarPagamentosAsync(id, ct)).Select(p => new RespostaDePagamentoDeAcerto(p.Id, D(p.Valor), p.Data, p.Observacao, p.RegistradoEm, p.CanceladoEm))]))));
+
+        grupo.MapPost("{id:guid}/pagamentos", (Guid id, PedidoDePagamentoDeAcerto? p, HttpContext http, MeusAcertos casos, ILoggerFactory logs, CancellationToken ct) =>
+            ExecutarAsync(logs, async () =>
+            {
+                var chave = http.Request.Headers["Idempotency-Key"].ToString();
+                await casos.RegistrarPagamentoAsync(id, new DadosDoPagamento(p?.Valor, p?.Data, p?.Observacao), chave.Length == 0 ? null : chave, ct);
+                return Results.StatusCode(StatusCodes.Status201Created);
+            }));
+
+        grupo.MapPost("{id:guid}/pagamentos/{pagamentoId:guid}/cancelar", (Guid id, Guid pagamentoId, MeusAcertos casos, ILoggerFactory logs, CancellationToken ct) =>
+            ExecutarAsync(logs, async () =>
+            {
+                await casos.CancelarPagamentoAsync(id, pagamentoId, ct);
+                return Results.NoContent();
+            }));
+
         grupo.MapPost("{id:guid}/excluir", (Guid id, MeusAcertos casos, ILoggerFactory logs, CancellationToken ct) =>
             ExecutarAsync(logs, async () =>
             {
@@ -99,12 +134,14 @@ public static class EndpointsDeAcertos
         return rotas;
     }
 
-    private static DadosDoAcerto Dados(PedidoDeAcerto? p) => new(p?.Tipo, p?.Nome, p?.Descricao, p?.Data, p?.Categoria, p?.Valor, p?.ChavePix, p?.Parcelas);
+    private static DadosDoAcerto Dados(PedidoDeAcerto? p) => new(p?.Tipo, p?.Nome, p?.Descricao, p?.Data, p?.Categoria, p?.Valor, p?.ChavePix, p?.Parcelas, p?.Frequencia, p?.IntervaloDias);
 
     private static RespostaDeAcerto Converter(Acerto a) => new(
         a.Id, a.Conteudo.Tipo, a.Conteudo.Nome, a.Conteudo.Descricao, a.Conteudo.Data, a.Conteudo.Categoria, D(a.Conteudo.Valor), a.Conteudo.ChavePix,
         a.CriadoEm, a.AtualizadoEm, a.BaixadoEm,
-        a.Parcela?.ParcelamentoId, a.Parcela?.Numero, a.Parcela?.Total, a.Parcela?.Baixadas);
+        a.Parcela?.ParcelamentoId, a.Parcela?.Numero, a.Parcela?.Total, a.Parcela?.Baixadas,
+        D(a.Pago), D(a.Restante), a.Parcela?.Frequencia, a.Parcela?.IntervaloDias,
+        a.Compromisso is { } c ? new RespostaDoCompromisso(D(c.Total), D(c.Pago), D(c.Restante), c.Parcelas, c.Quitadas) : null);
 
     private static string D(decimal v) => v.ToString("0.00", CultureInfo.InvariantCulture);
 
@@ -129,6 +166,18 @@ public static class EndpointsDeAcertos
         catch (AcertoBaixadoException)
         {
             return Results.Json(new { erro = "acerto_baixado" }, statusCode: StatusCodes.Status409Conflict);
+        }
+        catch (ValorAcimaDoRestanteException)
+        {
+            return Results.Json(new { erro = "acerto_acima_do_restante" }, statusCode: StatusCodes.Status409Conflict);
+        }
+        catch (ValorAbaixoDoPagoException)
+        {
+            return Results.Json(new { erro = "acerto_abaixo_do_pago" }, statusCode: StatusCodes.Status409Conflict);
+        }
+        catch (PagamentoJaCanceladoException)
+        {
+            return Results.Json(new { erro = "ja_estornada" }, statusCode: StatusCodes.Status409Conflict);
         }
         catch (Exception falha) when (falha is not OperationCanceledException)
         {
