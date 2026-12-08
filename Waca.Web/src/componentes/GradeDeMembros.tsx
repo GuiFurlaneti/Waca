@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { obterPerfilDoMembro, urlDaFotoDoMembro, urlDaFotoNoRats, type PerfilDoMembro, type TipoDeGrupo } from "../api";
 import { mensagemDe } from "../mensagens";
-import { moeda, nomeProprio, titulo } from "./Formato";
+import { moeda, nomeProprio, tempoDesde, titulo } from "./Formato";
 import { Icone, IconeDoTipo } from "./Icone";
 import { Modal } from "./Modal";
 import { BotaoDeSaida } from "./Pendencias";
@@ -133,8 +133,10 @@ function Resumo({
         {perfil.criador ? "Organizador" : "Participante"}
         {perfil.souEu ? " · você" : ""}
       </span>
+      <span className="apoio">Último acesso: {perfil.ultimoAcesso ? tempoDesde(perfil.ultimoAcesso) : "sem registro"}</span>
       {membro.administrador && <SeloDeAdministrador />}
-      {membro.indicador}
+      {/* No Rats, saldo zerado não é mostrado aqui; o que há a pagar ou receber continua. */}
+      {membro.saldo !== undefined && Number(membro.saldo) === 0 ? null : membro.indicador}
       {perfil.telefone && (
         <p>
           <Icone nome="telephone" rotulo="Telefone" /> {perfil.telefone}

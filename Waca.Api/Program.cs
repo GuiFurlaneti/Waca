@@ -32,6 +32,7 @@ if (args is [LinhaDeComandoDeAcesso.Definir or LinhaDeComandoDeAcesso.Listar or 
 }
 
 app.UsarAutenticacaoWaca();
+app.RegistrarUltimoAcesso();
 app.BloquearGruposExcluidos();
 app.MapearVaquinhas();
 app.MapearConvites();

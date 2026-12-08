@@ -10,7 +10,7 @@ namespace Waca.Infrastructure.Tests.Identidade;
 [Collection(ColecaoPostgres.Nome)]
 public class CoexistenciaDosContextosTests(ServidorPostgres servidor)
 {
-    private static readonly string[] TabelasDeVaquinhas = ["__EFMigrationsHistory", "acertos", "acertos_alteracoes", "acertos_pagamentos", "administradores_de_grupo", "alteracoes_cota", "chaves_pix", "convites", "detalhes_rats", "detalhes_vaquinha", "edicoes_de_grupo", "exclusoes_de_grupo", "idempotencia_vaquinhas", "links_convite", "notificacoes", "notificacoes_preferencias", "pagamentos", "participacoes", "pendencias", "pendencias_partes", "perfis", "rats", "rats_convites", "rats_lancamentos", "rats_membros", "rats_operacoes", "rats_parcelas", "saidas", "vaquinhas"];
+    private static readonly string[] TabelasDeVaquinhas = ["__EFMigrationsHistory", "acertos", "acertos_alteracoes", "acertos_pagamentos", "administradores_de_grupo", "alteracoes_cota", "chaves_pix", "convites", "detalhes_rats", "detalhes_vaquinha", "edicoes_de_grupo", "exclusoes_de_grupo", "idempotencia_vaquinhas", "links_convite", "notificacoes", "notificacoes_preferencias", "pagamentos", "participacoes", "pendencias", "pendencias_partes", "perfis", "rats", "rats_convites", "rats_lancamentos", "rats_membros", "rats_operacoes", "rats_parcelas", "saidas", "ultimos_acessos", "vaquinhas"];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 

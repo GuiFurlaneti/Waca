@@ -48,3 +48,17 @@ export const nomeProprio = (nome: string) =>
 
 /** Saldo em texto: o negativo é dito por extenso, sem depender do sinal nem da cor. */
 export const saldoEmTexto = (texto: string) => (Number(texto) < 0 ? `devedor ${moeda(String(-Number(texto)))}` : moeda(texto));
+
+/** "há 1 minuto", "há 2 dias"… a partir de um instante já passado. */
+export function tempoDesde(instante: string, agora = Date.now()): string {
+  const minutos = Math.floor((agora - new Date(instante).getTime()) / 60_000);
+  if (minutos < 1) return "agora há pouco";
+  const ha = (n: number, um: string, varios: string) => `há ${n} ${n === 1 ? um : varios}`;
+  if (minutos < 60) return ha(minutos, "minuto", "minutos");
+  const horas = Math.floor(minutos / 60);
+  if (horas < 24) return ha(horas, "hora", "horas");
+  const dias = Math.floor(horas / 24);
+  if (dias < 30) return ha(dias, "dia", "dias");
+  if (dias < 365) return ha(Math.floor(dias / 30), "mês", "meses");
+  return ha(Math.floor(dias / 365), "ano", "anos");
+}

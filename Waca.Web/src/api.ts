@@ -855,6 +855,8 @@ export const listarEdicoes = (tipo: TipoDeGrupo, id: string, pagina = 1) =>
   buscar<Pagina<EdicaoDoGrupo>>(`${doGrupo(tipo, id)}/edicoes${consulta({ pagina })}`);
 
 export interface PerfilDoMembro {
+  /** Nulo se a pessoa ainda não usou o app desde que o registro passou a existir. */
+  ultimoAcesso: string | null;
   pessoaId: string;
   /** Apelido, ou o nome completo quando não há apelido. */
   nome: string;

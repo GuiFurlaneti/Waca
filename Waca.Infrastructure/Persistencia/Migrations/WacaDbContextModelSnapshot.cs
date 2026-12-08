@@ -1327,6 +1327,22 @@ namespace Waca.Infrastructure.Persistencia.Migrations
                     b.ToTable("saidas", (string)null);
                 });
 
+            modelBuilder.Entity("Waca.Infrastructure.Persistencia.Entidades.UltimoAcessoRegistro", b =>
+                {
+                    b.Property<Guid>("PessoaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pessoa_id");
+
+                    b.Property<DateTimeOffset>("Em")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("em");
+
+                    b.HasKey("PessoaId")
+                        .HasName("pk_ultimos_acessos");
+
+                    b.ToTable("ultimos_acessos", (string)null);
+                });
+
             modelBuilder.Entity("Waca.Infrastructure.Persistencia.Entidades.VaquinhaRegistro", b =>
                 {
                     b.Property<Guid>("Id")

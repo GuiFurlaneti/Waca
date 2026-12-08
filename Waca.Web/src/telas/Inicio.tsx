@@ -348,13 +348,13 @@ export function Inicio() {
                         <Icone nome="chevron-right" />
                       </button>
                     )}
-                    {temResumo && (
-                      <button type="button" className="btn quiet" onClick={() => irPara("resumo-dos-grupos")}>
-                        Resumo dos grupos
-                        <Icone nome="chevron-right" />
-                      </button>
-                    )}
                   </div>
+                  {temResumo && (
+                    <button type="button" className="ir-ao-resumo" onClick={() => irPara("resumo-dos-grupos")}>
+                      <span>Resumo dos grupos</span>
+                      <Icone nome="chevron-down" />
+                    </button>
+                  )}
                 </div>
               )}
 

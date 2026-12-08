@@ -17,7 +17,7 @@ $apagar = @(
     'public.administradores_de_grupo', 'public.detalhes_rats', 'public.detalhes_vaquinha', 'public.edicoes_de_grupo', 'public.exclusoes_de_grupo',
     'public.idempotencia_vaquinhas', 'public.links_convite', 'public.notificacoes', 'public.notificacoes_preferencias', 'public.pagamentos', 'public.participacoes', 'public.pendencias',
     'public.pendencias_partes', 'public.perfis', 'public.rats', 'public.rats_convites', 'public.rats_lancamentos',
-    'public.rats_membros', 'public.rats_operacoes', 'public.rats_parcelas', 'public.saidas', 'public.vaquinhas'
+    'public.rats_membros', 'public.rats_operacoes', 'public.rats_parcelas', 'public.saidas', 'public.ultimos_acessos', 'public.vaquinhas'
 )
 $manter = @('identidade."DataProtectionKeys"', 'identidade."__EFMigrationsHistory"', 'public."__EFMigrationsHistory"')
 

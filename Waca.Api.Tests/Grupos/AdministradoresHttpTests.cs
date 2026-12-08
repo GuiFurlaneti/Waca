@@ -166,6 +166,27 @@ public class AdministradoresHttpTests(ServidorPostgres servidor)
     }
 
     [Fact]
+    public async Task Perfil_do_membro_informa_o_ultimo_acesso_so_para_quem_divide_o_grupo()
+    {
+        await using var ambiente = await AmbienteHttp.CriarAsync(servidor);
+        var api = ambiente.CriarApi();
+        using var ana = api.CriarCliente();
+        using var davi = api.CriarCliente();
+        using var fora = api.CriarCliente();
+        await ana.EntrarAsync("ana@exemplo.com");
+        await davi.EntrarAsync("davi@exemplo.com");
+        await fora.EntrarAsync("fora@exemplo.com");
+        var id = (await (await ana.PostJsonAsync("/api/vaquinhas", new { nome = "Viagem", minhaCota = "100.00" })).Content.ReadFromJsonAsync<RespostaDeVaquinha>(Ct))!.Id;
+        await ConvidarAsync(ana, davi, id, "Davi", "davi@exemplo.com", "80.00");
+        var grupo = $"/api/grupos/waquinha/{id}";
+        var idAna = (await LerAsync<RespostaDaSituacao>(ana, $"{grupo}/situacao")).Membros.Single(m => m.SouEu).PessoaId;
+
+        var perfil = await LerAsync<RespostaDoPerfilDoMembro>(davi, $"{grupo}/membros/{idAna}/perfil");
+        Assert.NotNull(perfil.UltimoAcesso);
+        Assert.Equal(HttpStatusCode.NotFound, (await fora.GetAsync($"{grupo}/membros/{idAna}/perfil")).StatusCode);
+    }
+
+    [Fact]
     public async Task Rats_reconhece_o_administrador_nomeado()
     {
         await using var ambiente = await AmbienteHttp.CriarAsync(servidor);

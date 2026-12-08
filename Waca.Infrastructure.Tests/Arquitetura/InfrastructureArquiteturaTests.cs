@@ -61,7 +61,7 @@ public class InfrastructureArquiteturaTests
     {
         using var contexto = new WacaDbContextFactory().CreateDbContext([]);
 
-        Assert.Equal(["acertos", "acertos_alteracoes", "acertos_pagamentos", "administradores_de_grupo", "alteracoes_cota", "chaves_pix", "convites", "detalhes_rats", "detalhes_vaquinha", "edicoes_de_grupo", "exclusoes_de_grupo", "idempotencia_vaquinhas", "links_convite", "notificacoes", "notificacoes_preferencias", "pagamentos", "participacoes", "pendencias", "pendencias_partes", "perfis", "rats", "rats_convites", "rats_lancamentos", "rats_membros", "rats_operacoes", "rats_parcelas", "saidas", "vaquinhas"], contexto.Model.GetEntityTypes().Select(e => e.GetTableName()).Order());
+        Assert.Equal(["acertos", "acertos_alteracoes", "acertos_pagamentos", "administradores_de_grupo", "alteracoes_cota", "chaves_pix", "convites", "detalhes_rats", "detalhes_vaquinha", "edicoes_de_grupo", "exclusoes_de_grupo", "idempotencia_vaquinhas", "links_convite", "notificacoes", "notificacoes_preferencias", "pagamentos", "participacoes", "pendencias", "pendencias_partes", "perfis", "rats", "rats_convites", "rats_lancamentos", "rats_membros", "rats_operacoes", "rats_parcelas", "saidas", "ultimos_acessos", "vaquinhas"], contexto.Model.GetEntityTypes().Select(e => e.GetTableName()).Order());
         Assert.All(contexto.Model.GetEntityTypes(), e => Assert.Empty(e.GetForeignKeys()));
 
         var entidade = contexto.Model.GetEntityTypes().Single(e => e.GetTableName() == "vaquinhas");

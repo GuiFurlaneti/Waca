@@ -43,7 +43,7 @@ public sealed record RespostaDeChaveCompartilhada(string Tipo, string Valor)
 }
 
 public sealed record RespostaDoPerfilDoMembro(Guid PessoaId, string Nome, bool Criador, bool SouEu, bool TemFoto, string? Telefone,
-    IReadOnlyList<RespostaDeChaveCompartilhada> ChavesPix, IReadOnlyList<GrupoEmComum> GruposEmComum, string? NomeCompleto = null)
+    IReadOnlyList<RespostaDeChaveCompartilhada> ChavesPix, IReadOnlyList<GrupoEmComum> GruposEmComum, string? NomeCompleto = null, DateTimeOffset? UltimoAcesso = null)
 {
     public override string ToString() => nameof(RespostaDoPerfilDoMembro);
 }
@@ -69,6 +69,8 @@ public static class EndpointsDeGrupos
         builder.Services.AddScoped<IRepositorioGrupos, RepositorioGrupos>();
         builder.Services.AddScoped<IRepositorioDeLinks, RepositorioDeLinks>();
         builder.Services.AddScoped<GruposCasosDeUso>();
+        builder.Services.AddScoped<UltimosAcessos>();
+        builder.Services.AddSingleton<Waca.Api.Autenticacao.RitmoDoUltimoAcesso>();
         builder.Services.AddScoped<LinksDeConviteCasosDeUso>();
         builder.Services.AddScoped<IRepositorioDeEdicao, RepositorioDeEdicao>();
         builder.Services.AddScoped<EdicaoDeGrupoCasosDeUso>();
@@ -171,12 +173,13 @@ public static class EndpointsDeGrupos
             return Results.NoContent();
         }));
 
-        g.MapGet("{tipo}/{id:guid}/membros/{pessoaId:guid}/perfil", (string tipo, Guid id, Guid pessoaId, HttpContext http, GruposCasosDeUso c, ILoggerFactory logs, CancellationToken ct) => Executar(logs, async () =>
+        g.MapGet("{tipo}/{id:guid}/membros/{pessoaId:guid}/perfil", (string tipo, Guid id, Guid pessoaId, HttpContext http, GruposCasosDeUso c, UltimosAcessos acessos, ILoggerFactory logs, CancellationToken ct) => Executar(logs, async () =>
         {
+            // Só chega aqui quem divide o grupo com a pessoa; a leitura do acesso vem depois dessa conferência.
             var m = await c.PerfilDoMembroAsync(Tipo(tipo), id, pessoaId, ct);
             http.Response.Headers.CacheControl = "private, no-store";
             return Results.Ok(new RespostaDoPerfilDoMembro(m.PessoaId, m.Nome, m.Criador, m.SouEu, m.TemFoto, m.Telefone,
-                [.. m.ChavesPix.Select(k => new RespostaDeChaveCompartilhada(k.Tipo.ToString().ToLowerInvariant(), k.Valor))], m.GruposEmComum, m.NomeCompleto));
+                [.. m.ChavesPix.Select(k => new RespostaDeChaveCompartilhada(k.Tipo.ToString().ToLowerInvariant(), k.Valor))], m.GruposEmComum, m.NomeCompleto, await acessos.ObterAsync(m.PessoaId, ct)));
         }));
 
         g.MapGet("{tipo}/{id:guid}/cabecalho", (string tipo, Guid id, EdicaoDeGrupoCasosDeUso c, ILoggerFactory logs, CancellationToken ct) => Executar(logs, async () =>

@@ -21,6 +21,14 @@ internal static class GruposConfiguracoes
             b.HasIndex(x => x.PessoaId).HasDatabaseName("ix_administradores_de_grupo_pessoa_id");
         });
 
+        modelo.Entity<UltimoAcessoRegistro>(b =>
+        {
+            b.ToTable("ultimos_acessos");
+            b.HasKey(x => x.PessoaId).HasName("pk_ultimos_acessos");
+            b.Property(x => x.PessoaId).HasColumnName("pessoa_id").ValueGeneratedNever();
+            b.Property(x => x.Em).HasColumnName("em").HasColumnType(Instante);
+        });
+
         modelo.Entity<SaidaRegistro>(b =>
         {
             b.ToTable("saidas");
