@@ -25,10 +25,14 @@ public sealed class RepositorioParticipacoes : IRepositorioParticipacoes
             from perfil in perfis.DefaultIfEmpty()
             where participacao.VaquinhaId == vaquinhaId && participacao.SaiuEm == null
             orderby participacao.AtivadaEm, participacao.Id
-            select new { participacao.Id, Nome = perfil.Apelido ?? convite.Nome ?? perfil.Nome ?? "Organizador", Email = convite.Email ?? "", participacao.Cota, participacao.AtivadaEm })
+            select new { participacao.Id, Nome = perfil.Apelido ?? convite.Nome ?? perfil.Nome ?? "Organizador", Email = convite.Email ?? "", participacao.Cota, participacao.AtivadaEm, participacao.PessoaId })
             .ToListAsync(cancellationToken);
 
-        return linhas.Select(l => new ParticipanteResumo(l.Id, l.Nome, l.Email, l.Cota, l.AtivadaEm)).ToArray();
+        var administradores = await _contexto.Vaquinhas.AsNoTracking().Where(v => v.Id == vaquinhaId).Select(v => v.OrganizadorId)
+            .Union(_contexto.Administradores.Where(a => a.GrupoId == vaquinhaId).Select(a => a.PessoaId))
+            .ToListAsync(cancellationToken);
+
+        return linhas.Select(l => new ParticipanteResumo(l.Id, l.Nome, l.Email, l.Cota, l.AtivadaEm, administradores.Contains(l.PessoaId))).ToArray();
     }
 
     public async Task<IReadOnlyList<MinhaParticipacaoResumo>> ListarPorPessoaAsync(Guid pessoaId, CancellationToken cancellationToken)

@@ -1082,3 +1082,20 @@ form[hidden] { display: none; }
 .parcelas li.parcela-destacada button { background: var(--paper); }
 .parcela-destacada > .selo-situacao { background: var(--paper); }
 .lista-divisao .nome-membro { color: var(--ink); }
+
+/* Selo de administrador, igual em todas as listas de pessoas */
+.selo-admin { display: inline-block; justify-self: center; align-self: center; width: max-content; max-width: 100%; margin: 2px 0; padding: 1px 7px; border: 1px solid var(--focus); border-radius: 999px; background: var(--mint-light); color: var(--green); font-size: .6875rem; font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; }
+.lista-divisao .nome-membro .selo-admin { display: block; margin-top: 3px; }
+.item > .selo-admin { justify-self: start; }
+
+/* Capas sempre na mesma proporção do enquadramento (5:2), com ou sem rolagem */
+.capa, .identidade .capa, .resumo-waquinha .capa { display: block; width: 100%; height: auto; max-height: none; aspect-ratio: 5 / 2; object-fit: cover; }
+.moldura { position: relative; width: 100%; overflow: hidden; margin: 8px 0; border-radius: var(--radius); background: var(--soft); touch-action: none; user-select: none; cursor: grab; }
+.moldura.perfil { width: min(280px, 100%); margin-inline: auto; border-radius: 50%; }
+.moldura img { position: absolute; max-width: none; max-height: none; pointer-events: none; }
+.zoom { display: flex; align-items: center; gap: 10px; }
+.zoom input { flex: 1; min-width: 0; }
+label.pelos-arquivos { display: flex; align-items: center; justify-content: center; min-height: 44px; }
+
+.acoes.acoes-do-compromisso { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 8px; }
+.acoes.acoes-do-compromisso button { width: 100%; margin: 0; }

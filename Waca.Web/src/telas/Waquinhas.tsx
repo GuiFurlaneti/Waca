@@ -31,6 +31,18 @@ const FILTROS = [
 const enderecoDe = (g: GrupoNaLista) =>
   g.tipo === "rats" ? `#/rats/${g.id}` : g.souCriador ? `#/vaquinhas/${g.id}` : `#/participo/${g.id}`;
 
+/** Capa do grupo na lista; sem imagem ou com imagem indisponível, o ícone do tipo ocupa o mesmo espaço. */
+function Miniatura({ grupo }: { grupo: GrupoNaLista }) {
+  const [falhou, setFalhou] = useState(false);
+  return grupo.temImagem && !falhou ? (
+    <img className="miniatura" src={urlDaImagemDoGrupo(grupo.tipo, grupo.id)} alt="" onError={() => setFalhou(true)} />
+  ) : (
+    <span className="icone-categoria">
+      <IconeDoTipo tipo={grupo.tipo} />
+    </span>
+  );
+}
+
 export function Waquinhas({ criar }: { criar?: "waquinha" | "rats" }) {
   const [dados, setDados] = useState<Pagina<GrupoNaLista> | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -181,13 +193,7 @@ export function Waquinhas({ criar }: { criar?: "waquinha" | "rats" }) {
           {dados.itens.map((g) => (
             <li key={`${g.tipo}-${g.id}`} className={g.pendencias > 0 ? "com-pendencia" : undefined}>
               <a href={enderecoDe(g)}>
-                {g.temImagem ? (
-                  <img className="miniatura" src={urlDaImagemDoGrupo(g.tipo, g.id)} alt="" />
-                ) : (
-                  <span className="icone-categoria">
-                    <IconeDoTipo tipo={g.tipo} />
-                  </span>
-                )}
+                <Miniatura grupo={g} />
                 <span className="grupo-corpo">
                   <strong>{titulo(g.nome)}</strong>
                   <span className="apoio grupo-meta">

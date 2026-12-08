@@ -38,6 +38,11 @@ internal sealed class RepositorioDeAcertosFalso : IRepositorioDeAcertos
         Task.FromResult<IReadOnlyList<Acerto>>([]);
 
     public Task EditarParcelasAsync(Guid donoId, Guid parcelamentoId, Func<IReadOnlyList<Acerto>, IReadOnlyDictionary<Guid, ConteudoDoAcerto>> planejar,
+        DateTimeOffset agora, CancellationToken cancellationToken, string? frequencia = null, int? intervaloDias = null) => Task.CompletedTask;
+
+    public Task QuitarParcelasAsync(Guid donoId, Guid parcelamentoId, DateTimeOffset agora, CancellationToken cancellationToken) => Task.CompletedTask;
+
+    public Task RegistrarEntradaAsync(Guid donoId, Guid parcelamentoId, decimal valor, DateOnly data, string? observacao, string? chave,
         DateTimeOffset agora, CancellationToken cancellationToken) => Task.CompletedTask;
 
     public Task ExcluirParcelasAbertasAsync(Guid donoId, Guid parcelamentoId, DateTimeOffset agora, CancellationToken cancellationToken) => Task.CompletedTask;

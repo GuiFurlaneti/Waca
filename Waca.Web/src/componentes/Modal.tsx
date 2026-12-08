@@ -21,7 +21,7 @@ export function Modal({ titulo, aoFechar, children }: { titulo: string; aoFechar
     if (!dialogo.current?.open) dialogo.current?.showModal();
   }, []);
   return (
-    <dialog ref={dialogo} className="modal" onClose={aoFechar} aria-label={outro ?? titulo}>
+    <dialog ref={dialogo} className="modal" onClose={(e) => e.target === dialogo.current && aoFechar()} aria-label={outro ?? titulo}>
       <div className="modal-topo">
         <h2>{outro ?? titulo}</h2>
         <button type="button" className="fechar" onClick={aoFechar} aria-label="Fechar">

@@ -214,6 +214,83 @@ public class AcertosHttpTests(ServidorPostgres servidor)
         Assert.Equal(2, depois.Parcela);
     }
 
+    [Fact]
+    public async Task Entrada_no_conjunto_abate_em_ordem_e_quitar_o_contrato_tira_dos_pendentes()
+    {
+        await using var ambiente = await AmbienteHttp.CriarAsync(servidor);
+        var api = ambiente.CriarApi();
+        using var ana = api.CriarCliente();
+        using var davi = api.CriarCliente();
+        await ana.EntrarAsync(Ana);
+        await davi.EntrarAsync(Davi);
+        Assert.Equal(HttpStatusCode.Created, (await ana.PostJsonAsync("/api/acertos", Parcelado("300.00", 3, "pagar"))).StatusCode);
+        var parcelamento = Assert.Single((await ListarAsync(ana)).Itens).ParcelamentoId!.Value;
+        var entradas = $"/api/acertos/parcelamentos/{parcelamento}/entradas";
+        var quitar = $"/api/acertos/parcelamentos/{parcelamento}/quitar";
+        object Entrada(string valor) => new { valor, data = "2024-01-10", observacao = "adiantamento" };
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await ana.PostJsonAsync(entradas, Entrada("0"))).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await ana.PostJsonAsync(entradas, Entrada("300.01"))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await davi.PostJsonAsync(entradas, Entrada("10.00"))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await davi.PostJsonAsync(quitar, new { })).StatusCode);
+
+        // A mesma chave não grava duas vezes.
+        for (var i = 0; i < 2; i++)
+        {
+            var envio = new HttpRequestMessage(HttpMethod.Post, entradas) { Content = JsonContent.Create(Entrada("150.00")) };
+            envio.Headers.Add(Waca.Api.Autenticacao.ProtecaoContraCsrf.CabecalhoDoToken, ana.TokenCsrf);
+            envio.Headers.Add("Idempotency-Key", "entrada-unica");
+            Assert.Equal(HttpStatusCode.Created, (await ana.EnviarAsync(envio)).StatusCode);
+        }
+
+        var parcelas = await ParcelasAsync(ana, parcelamento);
+        Assert.Equal(["100.00", "50.00", "0.00"], parcelas.Select(p => p.Pago));
+        Assert.NotNull(parcelas[0].BaixadoEm);
+        Assert.Null(parcelas[1].BaixadoEm);
+        var parcial = await ListarAsync(ana);
+        Assert.Equal(("0.00", "150.00", 1), (parcial.AReceber, parcial.APagar, parcial.Total));
+
+        // Quitar registra só o que falta; repetir não muda nada.
+        Assert.Equal(HttpStatusCode.NoContent, (await ana.PostJsonAsync(quitar, new { })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await ana.PostJsonAsync(quitar, new { })).StatusCode);
+        parcelas = await ParcelasAsync(ana, parcelamento);
+        Assert.All(parcelas, p => Assert.NotNull(p.BaixadoEm));
+        Assert.Equal(["50.00", "50.00"], (await PagamentosAsync(ana, parcelas[1].Id)).Select(m => m.Valor));
+        Assert.Equal(["100.00"], (await PagamentosAsync(ana, parcelas[2].Id)).Select(m => m.Valor));
+        Assert.Single(await PagamentosAsync(ana, parcelas[0].Id));
+
+        // Quitado aparece só em "Quitados".
+        foreach (var filtro in new[] { "todos", "pagar", "receber" })
+        {
+            var abertos = await ListarAsync(ana, filtro);
+            Assert.Empty(abertos.Itens);
+            Assert.Equal(0, abertos.Total);
+        }
+
+        Assert.Equal(new RespostaDoCompromisso("300.00", "300.00", "0.00", 3, 3), Assert.Single((await ListarAsync(ana, "baixados")).Itens).Compromisso);
+        Assert.Equal(HttpStatusCode.Conflict, (await ana.PostJsonAsync(entradas, Entrada("1.00"))).StatusCode);
+    }
+
+    [Fact]
+    public async Task Mudar_a_frequencia_remarca_so_as_parcelas_em_aberto()
+    {
+        await using var ambiente = await AmbienteHttp.CriarAsync(servidor);
+        using var ana = ambiente.CriarApi().CriarCliente();
+        await ana.EntrarAsync(Ana);
+        Assert.Equal(HttpStatusCode.Created, (await ana.PostJsonAsync("/api/acertos", Parcelado("300.00", 3))).StatusCode);
+        var parcelamento = Assert.Single((await ListarAsync(ana)).Itens).ParcelamentoId!.Value;
+        var primeira = (await ParcelasAsync(ana, parcelamento))[0];
+        Assert.Equal(HttpStatusCode.NoContent, (await ana.PostJsonAsync($"/api/acertos/{primeira.Id}/baixar", new { })).StatusCode);
+
+        var edicao = new { tipo = "receber", nome = "joão", descricao = "empréstimo", data = "2027-01-01", categoria = "outros", valor = "300.00", frequencia = "trimestral" };
+        Assert.Equal(HttpStatusCode.NoContent, (await ana.PostJsonAsync($"/api/acertos/parcelamentos/{parcelamento}", edicao)).StatusCode);
+
+        var parcelas = await ParcelasAsync(ana, parcelamento);
+        Assert.Equal([new DateOnly(2026, 12, 1), new DateOnly(2027, 1, 1), new DateOnly(2027, 4, 1)], parcelas.Select(p => p.Data));
+        Assert.Equal(["trimestral", "trimestral"], parcelas.Skip(1).Select(p => p.Frequencia));
+        Assert.Equal(HttpStatusCode.BadRequest, (await ana.PostJsonAsync($"/api/acertos/parcelamentos/{parcelamento}", edicao with { frequencia = "avista" })).StatusCode);
+    }
+
     private static async Task<IReadOnlyList<RespostaDePagamentoDeAcerto>> PagamentosAsync(ClienteWaca cliente, Guid id) =>
         (await (await cliente.GetAsync($"/api/acertos/{id}/pagamentos")).Content.ReadFromJsonAsync<RespostaDosPagamentosDeAcerto>(Ct))!.Itens;
 

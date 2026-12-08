@@ -101,7 +101,7 @@ export function CabecalhoDoGrupo({
       {dados.descricao && <p className="descricao">{dados.descricao}</p>}
       {dados.temImagem && <img className="capa" src={urlDaImagemDoGrupo(tipo, id, imagem)} alt="" />}
       {tipo === "waquinha" && <Arrecadacao id={id} dados={dados} />}
-      {dados.cotaPorParticipante && <p className="apoio">Cota por participante: {moeda(dados.cotaPorParticipante)}</p>}
+      {dados.cotaPorParticipante && <p className="apoio">Contribuição por participante: {moeda(dados.cotaPorParticipante)}</p>}
       {janela === "convite" && <ModalDeConvite tipo={tipo} id={id} nome={nome} aoFechar={() => setJanela(null)} />}
       {janela === "resumo" && <ModalDoResumo id={id} dados={dados} imagem={imagem} aoFechar={() => setJanela(null)} />}
       {janela === "editar" && (
@@ -225,11 +225,11 @@ function Edicao({
     }
     const mudadas = participantes.filter((p) => cotas[p.id] !== undefined && Number(decimal(cotas[p.id]!)) !== Number(p.cota));
     if (mudadas.some((p) => !(Number(decimal(cotas[p.id]!)) > 0))) {
-      setErro("Cada cota precisa ser um valor maior que zero.");
+      setErro("Cada contribuição precisa ser um valor maior que zero.");
       return;
     }
     if (tipo === "waquinha" && (planoInvalido(plano) || faltaConfirmar(plano))) {
-      setErro(planoInvalido(plano) ? "Confira o valor estimado e a cota." : "Confirme os valores ou ajuste a diferença antes de salvar.");
+      setErro(planoInvalido(plano) ? "Confira o valor estimado e a contribuição." : "Confirme os valores ou ajuste a diferença antes de salvar.");
       return;
     }
     setOcupado(true);
@@ -288,13 +288,13 @@ function Edicao({
               : "Enquanto não houver categoria, cada pagamento antigo conta na própria. Ao escolher uma, todos passam a contar nela."}
           </p>
           <CamposDoPlano id="g" plano={plano} aoMudar={setPlano} />
-          <p className="apoio">Mudar a meta ou a cota sugerida não altera as cotas de quem já participa nem os pagamentos.</p>
+          <p className="apoio">Mudar a meta ou a contribuição sugerida não altera as contribuições de quem já participa nem os pagamentos.</p>
           <OpcaoDeFaltantes marcada={exibirFaltantes} aoMudar={setExibirFaltantes} />
         </>
       )}
       {participantes.length > 0 && (
         <fieldset>
-          <legend>Cotas (R$)</legend>
+          <legend>Contribuições (R$)</legend>
           {participantes.map((p) => (
             <label key={p.id} className="cota-linha">
               <span>{nomeProprio(p.nome)}</span>

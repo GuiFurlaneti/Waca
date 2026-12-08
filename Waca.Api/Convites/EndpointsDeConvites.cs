@@ -34,7 +34,7 @@ public sealed record RespostaDaVisaoDoParticipante(
 public sealed record RespostaDasParticipacoes(IReadOnlyList<RespostaDeParticipacao> Itens);
 
 /// <summary>Participante visto pelo organizador.</summary>
-public sealed record RespostaDeParticipante(Guid Id, string Nome, string Email, string Cota, DateTimeOffset AtivadoEm);
+public sealed record RespostaDeParticipante(Guid Id, string Nome, string Email, string Cota, DateTimeOffset AtivadoEm, bool Administrador);
 
 public sealed record RespostaDosParticipantes(IReadOnlyList<RespostaDeParticipante> Itens, string TotalCombinado);
 
@@ -129,7 +129,7 @@ public static class EndpointsDeConvites
         try
         {
             var r = await listar.ExecutarAsync(vaquinhaId, cancellationToken);
-            return Results.Ok(new RespostaDosParticipantes([.. r.Itens.Select(p => new RespostaDeParticipante(p.Id, p.Nome, ContaSemEmail.Visivel(p.Email), Dinheiro(p.Cota), p.AtivadoEm))], Dinheiro(r.TotalCombinado)));
+            return Results.Ok(new RespostaDosParticipantes([.. r.Itens.Select(p => new RespostaDeParticipante(p.Id, p.Nome, ContaSemEmail.Visivel(p.Email), Dinheiro(p.Cota), p.AtivadoEm, p.Administrador))], Dinheiro(r.TotalCombinado)));
         }
         catch (Exception falha) when (falha is not OperationCanceledException)
         {

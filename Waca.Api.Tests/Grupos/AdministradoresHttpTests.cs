@@ -67,6 +67,8 @@ public class AdministradoresHttpTests(ServidorPostgres servidor)
         Assert.Equal(HttpStatusCode.NoContent, (await ana.PostJsonAsync($"{grupo}/administradores", new { pessoas = new[] { idDavi, idEva } })).StatusCode);
         var depois = (await LerAsync<RespostaDaSituacao>(eva, $"{grupo}/situacao")).Membros;
         Assert.Equal(3, depois.Count(m => m.Administrador));
+        // O selo vem do servidor também na lista de participantes.
+        Assert.All((await LerAsync<RespostaDosParticipantes>(ana, $"/api/vaquinhas/{id}/participantes")).Itens, p => Assert.True(p.Administrador));
 
         // A função vale nas operações do grupo.
         var topo = await LerAsync<RespostaDoCabecalho>(davi, $"{grupo}/cabecalho");
@@ -139,6 +141,28 @@ public class AdministradoresHttpTests(ServidorPostgres servidor)
         // Editar sem informar a opção mantém o que está gravado.
         Assert.Equal(HttpStatusCode.NoContent, (await ana.PostJsonAsync($"{grupo}/edicao", new { nome = "Outro", descricao = "", removerImagem = false })).StatusCode);
         Assert.False((await LerAsync<RespostaDoCabecalho>(ana, $"{grupo}/cabecalho")).ExibirFaltantes);
+    }
+
+    [Fact]
+    public async Task Grupo_antigo_sem_detalhes_continua_editavel_por_quem_criou()
+    {
+        await using var ambiente = await AmbienteHttp.CriarAsync(servidor);
+        using var ana = ambiente.CriarApi().CriarCliente();
+        await ana.EntrarAsync("ana@exemplo.com");
+        // Só o mínimo, como os grupos criados antes de existirem categoria, descrição e capa.
+        var waquinha = (await (await ana.PostJsonAsync("/api/vaquinhas", new { nome = "Antiga", minhaCota = "10.00" })).Content.ReadFromJsonAsync<RespostaDeVaquinha>(Ct))!.Id;
+        var rats = (await (await ana.PostJsonAsync("/api/rats", new { nome = "Velho" })).Content.ReadFromJsonAsync<Criado>(Ct))!.Id;
+        const string Png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWpWIQAAAABJRU5ErkJggg==";
+
+        foreach (var grupo in new[] { $"/api/grupos/waquinha/{waquinha}", $"/api/grupos/rats/{rats}" })
+        {
+            Assert.True((await LerAsync<RespostaDoCabecalho>(ana, $"{grupo}/cabecalho")).SouCriador);
+            var edicao = new { nome = "Renomeada", descricao = "", removerImagem = false, imagem = Png };
+            Assert.Equal(HttpStatusCode.NoContent, (await ana.PostJsonAsync($"{grupo}/edicao", edicao)).StatusCode);
+            Assert.Equal("Renomeada", (await LerAsync<RespostaDoCabecalho>(ana, $"{grupo}/cabecalho")).Nome);
+        }
+
+        Assert.Equal(2, (await LerAsync<RespostaPaginada<RespostaDeGrupo>>(ana, "/api/grupos")).Total);
     }
 
     [Fact]

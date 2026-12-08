@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { listarParticipantes, type Participante } from "../api";
 import { mensagemDe } from "../mensagens";
 import { dataCurta, moeda, nomeProprio } from "./Formato";
+import { SeloDeAdministrador } from "./GradeDeMembros";
 
 /**
  * Cotas dos participantes ativos, vistas pelo organizador. A alteração fica no modo de edição do grupo (lápis); o
@@ -30,6 +31,7 @@ export function Participantes({ vaquinhaId }: { vaquinhaId: string }) {
       {itens.map((p) => (
         <li key={p.id} className="item">
           <strong>{nomeProprio(p.nome)}</strong>
+          {p.administrador && <SeloDeAdministrador />}
           <span className="apoio">
             {p.email || "Criador"} · desde {dataCurta(p.ativadoEm)}
           </span>

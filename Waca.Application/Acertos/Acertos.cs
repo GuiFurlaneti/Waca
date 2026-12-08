@@ -158,8 +158,20 @@ public interface IRepositorioDeAcertos
     /// Em uma transação, com as parcelas bloqueadas: <paramref name="planejar"/> devolve o novo conteúdo das que mudam.
     /// </summary>
     /// <exception cref="AcertoNaoEncontradoException">Não há parcelas desta pessoa com esse identificador.</exception>
+    /// <param name="frequencia">Nova frequência do conjunto; nula mantém a atual.</param>
     Task EditarParcelasAsync(Guid donoId, Guid parcelamentoId,
-        Func<IReadOnlyList<Acerto>, IReadOnlyDictionary<Guid, ConteudoDoAcerto>> planejar, DateTimeOffset agora, CancellationToken cancellationToken);
+        Func<IReadOnlyList<Acerto>, IReadOnlyDictionary<Guid, ConteudoDoAcerto>> planejar, DateTimeOffset agora, CancellationToken cancellationToken,
+        string? frequencia = null, int? intervaloDias = null);
+
+    /// <summary>Paga de uma vez o que falta das parcelas em aberto. Repetir o pedido não grava nada de novo.</summary>
+    /// <exception cref="AcertoNaoEncontradoException">Não há parcelas desta pessoa com esse identificador.</exception>
+    Task QuitarParcelasAsync(Guid donoId, Guid parcelamentoId, DateTimeOffset agora, CancellationToken cancellationToken);
+
+    /// <summary>Distribui a entrada pelas parcelas em aberto, da primeira em diante; um movimento por parcela alcançada.</summary>
+    /// <exception cref="AcertoBaixadoException">Não há parcela em aberto.</exception>
+    /// <exception cref="ValorAcimaDoRestanteException">A entrada passa do que falta no conjunto.</exception>
+    Task RegistrarEntradaAsync(Guid donoId, Guid parcelamentoId, decimal valor, DateOnly data, string? observacao, string? chave,
+        DateTimeOffset agora, CancellationToken cancellationToken);
 
     /// <summary>Exclusão lógica das parcelas em aberto; as baixadas ficam no histórico.</summary>
     /// <exception cref="AcertoNaoEncontradoException">Não há parcelas desta pessoa com esse identificador.</exception>
@@ -268,6 +280,22 @@ public sealed class MeusAcertos(IAtorAtual atorAtual, IRepositorioDeAcertos acer
 
     public Task RegistrarPagamentoAsync(Guid id, DadosDoPagamento dados, string? chave, CancellationToken ct)
     {
+        var (eu, valor, data, observacao, agora) = LerPagamento(dados, chave);
+        return acertos.RegistrarPagamentoAsync(eu, id, gerador.NovoId(), valor, data, observacao, chave, agora, ct);
+    }
+
+    /// <summary>Entrada no compromisso parcelado: valor recebido ou pago, conforme o tipo.</summary>
+    public Task RegistrarEntradaAsync(Guid parcelamentoId, DadosDoPagamento dados, string? chave, CancellationToken ct)
+    {
+        var (eu, valor, data, observacao, agora) = LerPagamento(dados, chave);
+        return acertos.RegistrarEntradaAsync(eu, parcelamentoId, valor, data, observacao, chave, agora, ct);
+    }
+
+    public Task QuitarParcelamentoAsync(Guid parcelamentoId, CancellationToken ct) =>
+        acertos.QuitarParcelasAsync(atorAtual.ExigirPessoaId(), parcelamentoId, relogio.GetUtcNow(), ct);
+
+    private (Guid Eu, decimal Valor, DateOnly Data, string? Observacao, DateTimeOffset Agora) LerPagamento(DadosDoPagamento dados, string? chave)
+    {
         var eu = atorAtual.ExigirPessoaId();
         if (chave is { Length: > 100 })
         {
@@ -287,7 +315,7 @@ public sealed class MeusAcertos(IAtorAtual atorAtual, IRepositorioDeAcertos acer
             throw Invalido("Observacao");
         }
 
-        return acertos.RegistrarPagamentoAsync(eu, id, gerador.NovoId(), valor, data, string.IsNullOrEmpty(observacao) ? null : observacao, chave, agora, ct);
+        return (eu, valor, data, string.IsNullOrEmpty(observacao) ? null : observacao, agora);
     }
 
     public Task<IReadOnlyList<PagamentoDeAcerto>> ListarPagamentosAsync(Guid id, CancellationToken ct) =>
@@ -318,12 +346,25 @@ public sealed class MeusAcertos(IAtorAtual atorAtual, IRepositorioDeAcertos acer
     /// <summary>
     /// Edita o parcelamento inteiro. Só as parcelas em aberto mudam. O valor informado é o total: o que falta depois das
     /// baixadas é redividido apenas se o total mudou. A data é o vencimento da primeira em aberto; as seguintes só são
-    /// remarcadas se ela mudou.
+    /// remarcadas se ela mudou ou se a frequência mudou.
     /// </summary>
     public Task EditarParcelamentoAsync(Guid parcelamentoId, DadosDoAcerto dados, CancellationToken ct)
     {
         var eu = atorAtual.ExigirPessoaId();
         var novo = Validar(dados);
+        var frequencia = string.IsNullOrEmpty(dados.Frequencia) ? null : dados.Frequencia;
+        // Um parcelamento não vira à vista.
+        if (frequencia is not null && (!FrequenciaDeAcerto.Existe(frequencia) || frequencia == FrequenciaDeAcerto.AVista))
+        {
+            throw Invalido("Frequencia");
+        }
+
+        var dias = frequencia == FrequenciaDeAcerto.Personalizado ? dados.IntervaloDias : null;
+        if (frequencia == FrequenciaDeAcerto.Personalizado && dias is not (>= 1 and <= FrequenciaDeAcerto.MaximoDeDias))
+        {
+            throw Invalido("IntervaloDias");
+        }
+
         return acertos.EditarParcelasAsync(eu, parcelamentoId, todas =>
         {
             var abertas = todas.Where(a => a.BaixadoEm is null).ToList();
@@ -340,15 +381,17 @@ public sealed class MeusAcertos(IAtorAtual atorAtual, IRepositorioDeAcertos acer
             }
 
             var primeira = abertas[0];
-            var remarcar = novo.Data != primeira.Conteudo.Data;
+            var mudouFrequencia = frequencia is not null
+                && (frequencia != (primeira.Parcela!.Frequencia ?? FrequenciaDeAcerto.Mensal) || dias != primeira.Parcela.IntervaloDias);
+            var remarcar = mudouFrequencia || novo.Data != primeira.Conteudo.Data;
             return abertas.Select((a, i) => (a.Id, Conteudo: novo with
             {
                 Valor = valores[i],
                 Data = remarcar
-                    ? FrequenciaDeAcerto.Vencimento(novo.Data, a.Parcela!.Numero - primeira.Parcela!.Numero, a.Parcela.Frequencia, a.Parcela.IntervaloDias)
+                    ? FrequenciaDeAcerto.Vencimento(novo.Data, a.Parcela!.Numero - primeira.Parcela!.Numero, frequencia ?? a.Parcela.Frequencia, frequencia is null ? a.Parcela.IntervaloDias : dias)
                     : a.Conteudo.Data,
             })).ToDictionary(x => x.Id, x => x.Conteudo);
-        }, relogio.GetUtcNow(), ct);
+        }, relogio.GetUtcNow(), ct, frequencia, dias);
     }
 
     public Task ExcluirParcelamentoAsync(Guid parcelamentoId, CancellationToken ct) =>

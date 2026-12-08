@@ -101,13 +101,15 @@ export function App() {
         if (p.tema) window.wacaTema.definir(p.tema);
         if (p.primeiroAcesso === "em_andamento") return atual && setPrimeira("escolha");
         if (p.primeiroAcesso !== null) return atual && setPrimeira(null);
-        const [grupos, acertos, convites, convitesDeRats] = await Promise.all([
+        const [grupos, acertos, quitados, convites, convitesDeRats] = await Promise.all([
           listarGrupos({ busca: "", ordenacao: "recentes", pagina: 1, tamanho: 5 }),
           listarAcertos("todos", 1, 10),
+          // Quem só tem acertos quitados também já usa o app.
+          listarAcertos("baixados", 1, 10),
           listarConvitesRecebidos(),
           listarConvitesDeRats(),
         ]);
-        const usa = grupos.total + acertos.total > 0;
+        const usa = grupos.total + acertos.total + quitados.total > 0;
         if (!usa && convites.length === 0 && convitesDeRats.length === 0) return atual && setPrimeira("boas-vindas");
         // Quem já usa o app não é interrompido.
         if (usa) await salvarPrimeiroAcesso("concluido");

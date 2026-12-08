@@ -160,7 +160,7 @@ public static partial class EndpointsDeRats
         v.Grupo.Id,
         v.Grupo.Nome,
         v.Grupo.Descricao,
-        [.. v.Membros.Select(m => new RespostaDeMembroDoRats(m.PessoaId, m.Nome, m.SouEu, D(m.Saldo), m.TemFoto, [.. m.ChavesPix.Select(c => new RespostaDePixDoRats(c.Tipo.ToString().ToLowerInvariant(), c.Valor))], v.Grupo.Administradores.Contains(m.PessoaId)))],
+        [.. v.Membros.Select(m => new RespostaDeMembroDoRats(m.PessoaId, m.Nome, m.SouEu, D(m.Saldo), m.TemFoto, [.. m.ChavesPix.Select(c => new RespostaDePixDoRats(c.Tipo.ToString().ToLowerInvariant(), c.Valor))], v.Grupo.Administra(m.PessoaId)))],
         [.. v.Sugestoes.Select(s => new RespostaDeSugestao(s.De, s.Para, D(s.Valor)))],
         v.Membros.Any(m => m.SouEu && v.Grupo.Administra(m.PessoaId)),
         v.Grupo.SomenteCriadorRegistra,

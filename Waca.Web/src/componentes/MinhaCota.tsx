@@ -45,12 +45,12 @@ export function MinhaCota({ vaquinhaId, versao, aoEntrar }: { vaquinhaId: string
       <div className="contribuicao-topo">
         <div className="titulo-com-info">
           <h2 id="minha-cota">Minha contribuição</h2>
-          <BotaoInfo rotulo="O que é a cota?" texto="Cota é o valor que você combinou de pagar nesta Waquinha. O que falta é a cota menos os seus pagamentos confirmados. Só um administrador pode alterá-la." />
+          <BotaoInfo rotulo="O que é a contribuição?" texto="É o valor que você combinou de pagar nesta Waquinha. O que falta é esse valor menos os seus pagamentos confirmados. Só um administrador pode alterá-lo." />
         </div>
         <span className={falta === 0 ? "selo-situacao quitado" : "selo-situacao pendente"}>{falta === 0 ? "Quitada" : "Em andamento"}</span>
       </div>
       <p className="contribuicao-cota">
-        <span>Minha cota</span>
+        <span>Valor combinado</span>
         <strong>{reais(cota)}</strong>
       </p>
       <div className="detalhe-totais">
@@ -65,7 +65,7 @@ export function MinhaCota({ vaquinhaId, versao, aoEntrar }: { vaquinhaId: string
           <strong>{reais(falta)}</strong>
         </p>
       </div>
-      <Barra chave={`cota-${vaquinhaId}`} className="barra-cota" valor={Math.min(percentual, 100)} rotulo="Percentual quitado da minha cota" />
+      <Barra chave={`cota-${vaquinhaId}`} className="barra-cota" valor={Math.min(percentual, 100)} rotulo="Percentual quitado da minha contribuição" />
       <p className="contribuicao-linha">
         <span>{percentual}% da sua cota</span>
         <span>Desde {dataCurta(visao.ativadaEm)}</span>
@@ -108,15 +108,15 @@ function EntrarNaWaquinha({ vaquinhaId, aoEntrar }: { vaquinhaId: string; aoEntr
 
   return (
     <section className="secao" aria-labelledby="minha-cota">
-      <h2 id="minha-cota">Minha cota</h2>
-      <p className="apoio">Você criou esta Waquinha, mas ainda não participa dela com uma cota.</p>
+      <h2 id="minha-cota">Minha contribuição</h2>
+      <p className="apoio">Você criou esta Waquinha, mas ainda não definiu a sua contribuição.</p>
       {!aberto ? (
         <button type="button" className="secundario" onClick={abrir}>
-          Entrar com minha cota
+          Definir minha contribuição
         </button>
       ) : (
         <form noValidate onSubmit={enviar}>
-          <label htmlFor="entrar-cota">Minha cota (R$)</label>
+          <label htmlFor="entrar-cota">Minha contribuição (R$)</label>
           <input id="entrar-cota" inputMode="decimal" autoComplete="off" placeholder="Ex.: 120,00" value={cota} onChange={(e) => setCota(e.target.value)} />
           <p className="apoio">Esse valor entra no total combinado e passa a contar no que você tem a pagar.</p>
           {valorEmReais(cota) === null && <p className="erro">Use um valor positivo em reais, como 1.200,50.</p>}

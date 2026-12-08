@@ -1,6 +1,14 @@
 import { Icone } from "./Icone";
 import { useRef, useState } from "react";
-import { LIMITE_DE_ORIGEM, prepararImagem } from "./Arquivo";
+import { LIMITE_DE_ORIGEM } from "./Arquivo";
+import { Enquadramento, type FormatoDaImagem } from "./Enquadramento";
+import { abrirImagem, ErroDeImagem, type Falha, type ImagemAberta } from "./Imagem";
+
+const RECUSAS: Record<Falha, string> = {
+  ilegivel: "O celular não liberou a leitura deste arquivo. Se a foto está só na nuvem, baixe-a no aparelho; ou use “Escolher pelos arquivos”.",
+  heic: "Este navegador não abre fotos HEIC/HEIF. Escolha uma foto JPEG, PNG ou WebP (na câmera, use o formato “Mais compatível”).",
+  formato: "Formato não suportado ou arquivo danificado. Use JPEG, PNG ou WebP.",
+};
 
 type Estado = "livre" | "preparando" | "enviando" | "concluido";
 
@@ -14,7 +22,9 @@ export function EnvioDeImagem({
   aoRecusar,
   desabilitado,
   textoConcluido = "Imagem selecionada",
+  formato = "capa",
 }: {
+  formato?: FormatoDaImagem;
   rotulo: string;
   aoEscolher: (arquivo: File) => void | boolean | Promise<void | boolean>;
   aoRecusar: (motivo: string) => void;
@@ -25,6 +35,8 @@ export function EnvioDeImagem({
   const [estado, setEstado] = useState<Estado>("livre");
   const [nome, setNome] = useState("");
   const espera = useRef<number>(0);
+  const [aberta, setAberta] = useState<ImagemAberta | null>(null);
+  const [pelosArquivos, setPelosArquivos] = useState(false);
 
   async function escolher(e: React.ChangeEvent<HTMLInputElement>) {
     const arquivo = e.target.files?.[0];
@@ -45,18 +57,27 @@ export function EnvioDeImagem({
     window.clearTimeout(espera.current);
     setNome(arquivo.name);
     setEstado("preparando");
-    let pronta: File;
+    setPelosArquivos(false);
     try {
-      pronta = await prepararImagem(arquivo);
+      setAberta(await abrirImagem(arquivo));
     } catch (falha) {
+      const motivo = falha instanceof ErroDeImagem ? falha.falha : "formato";
       setEstado("livre");
-      // Os detalhes permitem identificar o que o aparelho entregou, sem expor o conteúdo.
-      const detalhe = `tipo ${arquivo.type || "não informado"}, ${Math.ceil(arquivo.size / 1024)} KB, ${falha instanceof Error ? falha.name : "erro"}`;
-      aoRecusar(`Não foi possível abrir esta imagem neste aparelho (${detalhe}). Tente outra ou um print dela.`);
-      return;
+      setPelosArquivos(motivo === "ilegivel");
+      aoRecusar(RECUSAS[motivo]);
     } finally {
       limpar();
     }
+  }
+
+  function fecharEnquadramento() {
+    aberta?.fechar();
+    setAberta(null);
+  }
+
+  async function usar(pronta: File) {
+    fecharEnquadramento();
+    setNome(pronta.name);
     setEstado("enviando");
     try {
       const deuCerto = (await aoEscolher(pronta)) !== false;
@@ -70,6 +91,7 @@ export function EnvioDeImagem({
   const ocupado = estado === "preparando" || estado === "enviando";
 
   return (
+    <>
     <label className={`envio ${ocupado ? "enviando" : estado}`} aria-busy={ocupado}>
       <span className="envio-icone" aria-hidden="true">
         {ocupado ? (
@@ -84,5 +106,25 @@ export function EnvioDeImagem({
       </span>
       <input className="so-leitor" type="file" accept="image/*" onChange={(e) => void escolher(e)} disabled={desabilitado || ocupado} />
     </label>
+    {pelosArquivos && (
+      // Sem "image/*" o Android abre o seletor de arquivos, que entrega o conteúdo por outro caminho.
+      <label className="botao secundario pelos-arquivos">
+        Escolher pelos arquivos
+        <input className="so-leitor" type="file" accept=".jpg,.jpeg,.png,.webp,.heic,.heif" onChange={(e) => void escolher(e)} />
+      </label>
+    )}
+    {aberta && (
+      <Enquadramento
+        imagem={aberta}
+        formato={formato}
+        nome={nome}
+        aoConfirmar={(arquivo) => void usar(arquivo)}
+        aoCancelar={() => {
+          fecharEnquadramento();
+          setEstado("livre");
+        }}
+      />
+    )}
+    </>
   );
 }

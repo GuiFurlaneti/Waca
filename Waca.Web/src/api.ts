@@ -198,6 +198,7 @@ export interface Participante {
   email: string;
   cota: string;
   ativadoEm: string;
+  administrador: boolean;
 }
 
 export async function listarConvitesRecebidos(): Promise<ConviteRecebido[]> {
@@ -958,6 +959,15 @@ export const listarParcelas = async (id: string) => (await buscar<{ itens: Acert
 
 export async function editarParcelamento(id: string, pedido: PedidoDeAcerto): Promise<void> {
   await enviar(doParcelamento(id), pedido);
+}
+
+/** Paga de uma vez o que falta; repetir o pedido não grava de novo. */
+export async function quitarParcelamento(id: string): Promise<void> {
+  await enviar(`${doParcelamento(id)}/quitar`, {});
+}
+
+export async function registrarEntradaDoParcelamento(id: string, entrada: { valor: string; data: string; observacao: string }, chave: string): Promise<void> {
+  await enviar(`${doParcelamento(id)}/entradas`, entrada, { "Idempotency-Key": chave });
 }
 
 /** Remove só as parcelas em aberto. */

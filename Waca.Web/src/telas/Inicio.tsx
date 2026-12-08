@@ -55,9 +55,15 @@ function Plano({ grupo }: { grupo: GrupoNaLista }) {
   const capa = grupo.temImagem && !semImagem;
   const saldo = saldoNoPlano(grupo);
   return (
-    <li className={`card r071-plan ${rats ? "rateio" : "vaquinha"} ${capa ? "has-cover" : "no-cover"}`}>
+    <li className={`card r071-plan ${rats ? "rateio" : "vaquinha"}`}>
       <a className="entry" href={rota(grupo)}>
-        {capa && <img className="r071-plan-cover" src={urlDaImagemDoGrupo(rats ? "rats" : "waquinha", grupo.id)} alt="" onError={() => setSemImagem(true)} />}
+        {capa ? (
+          <img className="r071-plan-cover" src={urlDaImagemDoGrupo(rats ? "rats" : "waquinha", grupo.id)} alt="" onError={() => setSemImagem(true)} />
+        ) : (
+          <span className="r071-plan-cover sem-capa" aria-hidden="true">
+            <IconeDoTipo tipo={rats ? "rats" : "waquinha"} />
+          </span>
+        )}
         <span className="r071-plan-copy">
           <span className="r071-plan-type">
             <span className="symbol">

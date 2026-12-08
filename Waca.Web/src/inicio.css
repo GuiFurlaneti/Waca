@@ -173,7 +173,7 @@
 .inicio .r071-plan > .entry { min-width: 0; display: grid; align-content: start; height: 100%; border-radius: inherit; text-decoration: none; color: var(--ink); position: relative; }
 .inicio .r071-plan > .entry:hover { background: var(--hover); }
 .inicio .r071-plan > .entry > .bi { position: absolute; top: 10px; right: 9px; width: 14px; height: 14px; color: var(--green); }
-.inicio .r071-plan.has-cover > .entry > .bi { top: 7px; right: 7px; border-radius: 50%; box-sizing: content-box; padding: 4px; background: var(--paper); }
+.inicio .r071-plan > .entry > .bi { top: 7px; right: 7px; border-radius: 50%; box-sizing: content-box; padding: 4px; background: var(--paper); }
 .inicio .r071-plan-cover { width: 100%; height: clamp(82px,24vw,126px); object-fit: cover; object-position: center 55%; display: block; border-radius: calc(19px - 1px) calc(19px - 1px) 0 0; background: var(--mint-light); }
 .inicio .r071-plan-copy { display: grid; gap: 4px; padding: 8px 9px 10px; min-width: 0; }
 .inicio .r071-plan-type { display: flex; align-items: center; gap: 3px; min-width: 0; color: var(--green); font-size: 11px; font-weight: 650; line-height: 1.28; }
@@ -181,11 +181,6 @@
 .inicio .r071-plan-name { font-size: 15px; font-weight: 750; line-height: 1.18; letter-spacing: -.025em; }
 .inicio .r071-plan-money { font-size: 12px; color: var(--muted); }
 .inicio .r071-plan .group-summary { font-size: 12px; line-height: 1.25; }
-.inicio .r071-plan.no-cover { grid-column: 1/-1; background: var(--mint-light); }
-.inicio .r071-plan.no-cover .r071-plan-copy { grid-template-columns: minmax(0,1fr) auto; padding-inline: 12px 27px; gap: 1px 9px; align-items: baseline; }
-.inicio .r071-plan.no-cover .r071-plan-type { grid-column: 1/-1; }
-.inicio .r071-plan.no-cover .group-summary { grid-column: 1/-1; }
-.inicio .r071-plan.no-cover .r071-plan-name { padding-bottom: 3px; }
 .inicio .r071-plans.is-filtered .r071-plan { grid-column: 1/-1; }
 .inicio .r071-plan .money, .inicio .r071-attention .money { white-space: normal; }
 @media (min-width: 610px) {
@@ -201,7 +196,6 @@
 .inicio .r071-plan-copy { padding-inline: 7px; }
 .inicio .r071-plan-name { font-size: 14px; }
 .inicio .r071-plan .group-summary { font-size: 11px; }
-.inicio .r071-plan.no-cover .r071-plan-copy { grid-template-columns: 1fr; }
 }
 @media (forced-colors:active) {
 .inicio .r071-shortcut, .inicio .r071-attention { border-color: ButtonText; }
@@ -249,7 +243,6 @@
 .inicio .r071-attention.is-overdue { border-color:transparent; }
 .inicio .r071-attention-icon { border:0; background:var(--paper); }
 .inicio .r071-plan { border-color:transparent; box-shadow:var(--lift); }
-.inicio .r071-plan.no-cover { background:var(--paper); box-shadow:none; }
 .inicio .r071-plan-copy { padding:9px 10px 10px; }
 .inicio .r071-plan-money { font-size:.8125rem; color:var(--muted); }
 .inicio .r03-due-list { border-color:transparent; }
@@ -271,12 +264,15 @@
 .inicio .r071-plan-copy { padding-inline:8px; }
 .inicio .r071-plan-money { font-size:.75rem; }
 }
-/* Cartão com capa sem par ocupa a linha inteira; em telas bem estreitas, um cartão por linha */
-.inicio .r071-plan.has-cover:not(.has-cover ~ .has-cover):not(:has(~ .has-cover)) { grid-column: 1/-1; }
 @media (max-width: 360px) {
 .inicio .r071-plans { grid-template-columns: minmax(0,1fr); }
 }
 .inicio .r071-plan-name { overflow-wrap: anywhere; }
+/* Um só formato de cartão, com ou sem capa: mesma área de capa, mesma ordem e mesma altura */
+.inicio .r071-plans { grid-auto-rows: 1fr; }
+.inicio .r071-plan-cover { height: auto; aspect-ratio: 5 / 2; object-position: center; }
+.inicio .r071-plan-cover.sem-capa { display: grid; place-items: center; }
+.inicio .r071-plan-cover.sem-capa > * { width: 56px; height: 56px; background-color: var(--green); opacity: .55; }
 .inicio .bi { line-height: 1; }
 .inicio .r071-plan > .entry > .bi, .inicio .r071-attention > .bi { font-size: 14px; }
 .inicio .r03-text-link .bi, .inicio .r08-home-links .bi { font-size: 12px; }

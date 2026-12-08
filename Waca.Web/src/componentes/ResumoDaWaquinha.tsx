@@ -3,7 +3,7 @@ import { listarMembros, urlDaFotoDoMembro, urlDaImagemDoGrupo, type CabecalhoDoG
 import { mensagemDe } from "../mensagens";
 import { categoria } from "./Categorias";
 import { moeda, nomeProprio, titulo } from "./Formato";
-import { Foto } from "./GradeDeMembros";
+import { Foto, SeloDeAdministrador } from "./GradeDeMembros";
 import { Modal } from "./Modal";
 import { cotaQuitada } from "./SituacaoDaCota";
 
@@ -60,7 +60,7 @@ function Resumo({ id, dados, imagem }: { id: string; dados: CabecalhoDoGrupo; im
           Carregando…
         </p>
       )}
-      {membros && !dados.souCriador && <p className="apoio">Você vê os valores só da sua cota; os dos demais ficam com o organizador.</p>}
+      {membros && !dados.souCriador && <p className="apoio">Você vê só os valores da sua contribuição; os dos demais ficam com o organizador.</p>}
       {membros && (
         <ul className="resumo-pessoas">
           {membros.map((m) => (
@@ -68,11 +68,12 @@ function Resumo({ id, dados, imagem }: { id: string; dados: CabecalhoDoGrupo; im
               <Foto url={m.temFoto ? urlDaFotoDoMembro(id, m.pessoaId) : null} classe="foto-membro" />
               <div>
                 <strong>{m.souEu ? "Você" : nomeProprio(m.nome)}</strong>{" "}
-                {m.cota && <span className={cotaQuitada(m.cota) ? "etiqueta aceito" : "etiqueta pendente"}>{cotaQuitada(m.cota) ? "Cota quitada" : "Em aberto"}</span>}
+                {m.administrador && <SeloDeAdministrador />}{" "}
+                {m.cota && <span className={cotaQuitada(m.cota) ? "etiqueta aceito" : "etiqueta pendente"}>{cotaQuitada(m.cota) ? "Contribuição quitada" : "Em aberto"}</span>}
                 {m.cota ? (
                   <dl>
                     <div>
-                      <dt>Cota</dt>
+                      <dt>Combinado</dt>
                       <dd>{moeda(m.cota.cota)}</dd>
                     </div>
                     <div>
@@ -85,7 +86,7 @@ function Resumo({ id, dados, imagem }: { id: string; dados: CabecalhoDoGrupo; im
                     </div>
                   </dl>
                 ) : (
-                  (dados.souCriador || m.souEu) && <p className="apoio">Sem cota nesta Waquinha.</p>
+                  (dados.souCriador || m.souEu) && <p className="apoio">Sem contribuição definida nesta Waquinha.</p>
                 )}
               </div>
             </li>

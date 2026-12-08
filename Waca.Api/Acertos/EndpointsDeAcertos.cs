@@ -124,6 +124,21 @@ public static class EndpointsDeAcertos
                 return Results.NoContent();
             }));
 
+        grupo.MapPost("parcelamentos/{id:guid}/quitar", (Guid id, MeusAcertos casos, ILoggerFactory logs, CancellationToken ct) =>
+            ExecutarAsync(logs, async () =>
+            {
+                await casos.QuitarParcelamentoAsync(id, ct);
+                return Results.NoContent();
+            }));
+
+        grupo.MapPost("parcelamentos/{id:guid}/entradas", (Guid id, PedidoDePagamentoDeAcerto? p, HttpContext http, MeusAcertos casos, ILoggerFactory logs, CancellationToken ct) =>
+            ExecutarAsync(logs, async () =>
+            {
+                var chave = http.Request.Headers["Idempotency-Key"].ToString();
+                await casos.RegistrarEntradaAsync(id, new DadosDoPagamento(p?.Valor, p?.Data, p?.Observacao), chave.Length == 0 ? null : chave, ct);
+                return Results.StatusCode(StatusCodes.Status201Created);
+            }));
+
         grupo.MapPost("parcelamentos/{id:guid}/excluir", (Guid id, MeusAcertos casos, ILoggerFactory logs, CancellationToken ct) =>
             ExecutarAsync(logs, async () =>
             {

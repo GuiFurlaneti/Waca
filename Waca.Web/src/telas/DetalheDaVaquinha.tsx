@@ -100,9 +100,9 @@ export function DetalheDaVaquinha({ id }: { id: string }) {
             <Pagamentos key={`pagamentos-${doTopo}`} vaquinhaId={id} aoMudar={() => setVersao((v) => v + 1)} />
           </Recolhivel>
           <Recolhivel
-            titulo="Cotas"
+            titulo="Contribuições"
             icone="pie-chart"
-            explicacao="Cota é o valor que cada participante combinou de pagar nesta Waquinha, e pode ser diferente de uma pessoa para outra. Ela é definida no convite e você pode alterá-la pelo lápis, sem baixar do que a pessoa já pagou. Cada participante vê apenas a própria cota."
+            explicacao="Contribuição é o valor que cada participante combinou de pagar nesta Waquinha, e pode ser diferente de uma pessoa para outra. Ela é definida no convite e você pode alterá-la em Editar grupo, sem baixar do que a pessoa já pagou. Cada participante vê apenas a própria."
           >
             <Participantes key={`cotas-${versao}`} vaquinhaId={id} />
           </Recolhivel>

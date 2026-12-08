@@ -87,16 +87,104 @@ public sealed class RepositorioDeAcertos : IRepositorioDeAcertos
     }
 
     public Task EditarParcelasAsync(Guid donoId, Guid parcelamentoId,
-        Func<IReadOnlyList<Acerto>, IReadOnlyDictionary<Guid, ConteudoDoAcerto>> planejar, DateTimeOffset agora, CancellationToken cancellationToken) =>
+        Func<IReadOnlyList<Acerto>, IReadOnlyDictionary<Guid, ConteudoDoAcerto>> planejar, DateTimeOffset agora, CancellationToken cancellationToken,
+        string? frequencia = null, int? intervaloDias = null) =>
         AlterarParcelasAsync(donoId, parcelamentoId, (registros, pagos) =>
         {
             var novos = planejar([.. registros.Select(r => Converter(r, pago: Pago(r, pagos)))]);
             foreach (var registro in registros.Where(r => r.BaixadoEm is null && novos.ContainsKey(r.Id)))
             {
                 ExigirAcimaDoPago(registro, novos[registro.Id], pagos.GetValueOrDefault(registro.Id));
-                Registrar(registro, Aplicar(registro, novos[registro.Id]), agora);
+                var mudancas = Aplicar(registro, novos[registro.Id]);
+                if (frequencia is not null && (registro.Frequencia != frequencia || registro.IntervaloDias != intervaloDias))
+                {
+                    mudancas.Add(("frequencia", registro.Frequencia, frequencia));
+                    registro.Frequencia = frequencia;
+                    registro.IntervaloDias = intervaloDias;
+                    registro.AtualizadoEm = agora;
+                }
+
+                Registrar(registro, mudancas, agora);
             }
         }, cancellationToken);
+
+    public Task QuitarParcelasAsync(Guid donoId, Guid parcelamentoId, DateTimeOffset agora, CancellationToken cancellationToken) =>
+        AlterarParcelasAsync(donoId, parcelamentoId, (registros, pagos) =>
+        {
+            // Com as linhas bloqueadas, um segundo pedido não encontra parcela em aberto e não grava nada.
+            foreach (var registro in registros.Where(r => r.BaixadoEm is null))
+            {
+                var falta = registro.Valor - pagos.GetValueOrDefault(registro.Id);
+                if (falta > 0)
+                {
+                    _contexto.Add(new PagamentoDeAcertoRegistro { Id = Guid.CreateVersion7(), AcertoId = registro.Id, Valor = falta, Data = Calendario.Dia(agora), Observacao = "Quitação do contrato", RegistradoEm = agora });
+                }
+
+                registro.BaixadoEm = agora;
+                registro.AtualizadoEm = agora;
+                Registrar(registro, [("quitacao_contrato", null, falta.ToString("0.00", CultureInfo.InvariantCulture)), ("baixa", null, null)], agora);
+            }
+        }, cancellationToken);
+
+    public async Task RegistrarEntradaAsync(Guid donoId, Guid parcelamentoId, decimal valor, DateOnly data, string? observacao, string? chave,
+        DateTimeOffset agora, CancellationToken cancellationToken)
+    {
+        await using var transacao = await _contexto.Database.BeginTransactionAsync(cancellationToken);
+        var registros = await _contexto.Acertos
+            .FromSql($"SELECT * FROM acertos WHERE parcelamento_id = {parcelamentoId} AND dono_id = {donoId} AND excluido_em IS NULL ORDER BY parcela FOR UPDATE")
+            .ToListAsync(cancellationToken);
+        if (registros.Count == 0)
+        {
+            throw new AcertoNaoEncontradoException();
+        }
+
+        var ids = registros.Select(r => r.Id).ToList();
+        // Reenvio da mesma entrada: reconhecido antes de qualquer recusa.
+        if (chave is not null && await _contexto.PagamentosDeAcertos.AnyAsync(p => ids.Contains(p.AcertoId) && p.Chave == chave, cancellationToken))
+        {
+            return;
+        }
+
+        var pagos = await PagosAsync(ids, cancellationToken);
+        var abertas = registros.Where(r => r.BaixadoEm is null).ToList();
+        if (abertas.Count == 0)
+        {
+            throw new AcertoBaixadoException();
+        }
+
+        if (valor > abertas.Sum(r => r.Valor - pagos.GetValueOrDefault(r.Id)))
+        {
+            throw new ValorAcimaDoRestanteException();
+        }
+
+        var sobra = valor;
+        foreach (var registro in abertas)
+        {
+            var falta = registro.Valor - pagos.GetValueOrDefault(registro.Id);
+            var parte = Math.Min(sobra, falta);
+            if (parte <= 0)
+            {
+                continue;
+            }
+
+            _contexto.Add(new PagamentoDeAcertoRegistro { Id = Guid.CreateVersion7(), AcertoId = registro.Id, Valor = parte, Data = data, Observacao = observacao, Chave = chave, RegistradoEm = agora });
+            registro.AtualizadoEm = agora;
+            if (parte == falta)
+            {
+                registro.BaixadoEm = agora;
+                Registrar(registro, [("baixa", null, null)], agora);
+            }
+
+            sobra -= parte;
+            if (sobra == 0)
+            {
+                break;
+            }
+        }
+
+        await _contexto.SaveChangesAsync(cancellationToken);
+        await transacao.CommitAsync(cancellationToken);
+    }
 
     public Task ExcluirParcelasAbertasAsync(Guid donoId, Guid parcelamentoId, DateTimeOffset agora, CancellationToken cancellationToken) =>
         AlterarParcelasAsync(donoId, parcelamentoId, (registros, _) =>
@@ -151,14 +239,15 @@ public sealed class RepositorioDeAcertos : IRepositorioDeAcertos
             FiltroDeAcertos.Baixados => grupos.Where(g => g.Abertas == 0),
             FiltroDeAcertos.Receber => grupos.Where(g => g.AReceber > 0),
             FiltroDeAcertos.Pagar => grupos.Where(g => g.APagar > 0),
-            _ => grupos,
+            // Quitado aparece só em "Quitados".
+            _ => grupos.Where(g => g.Abertas > 0),
         };
 
         var total = await grupos.CountAsync(cancellationToken);
-        // Baixados: pela baixa mais recente. Nas demais, os ativos antes, do vencimento mais próximo ao mais distante.
+        // Baixados: pela baixa mais recente. Nas demais, do vencimento mais próximo ao mais distante.
         var ordenados = filtro == FiltroDeAcertos.Baixados
             ? grupos.OrderByDescending(g => g.Baixa).ThenByDescending(g => g.CriadoEm)
-            : grupos.OrderBy(g => g.Abertas == 0).ThenBy(g => g.Vencimento).ThenByDescending(g => g.UltimaData).ThenByDescending(g => g.CriadoEm);
+            : grupos.OrderBy(g => g.Vencimento).ThenByDescending(g => g.UltimaData).ThenByDescending(g => g.CriadoEm);
         var chaves = await ordenados
             .ThenBy(g => g.Chave)
             .Skip((paginacao.Pagina - 1) * paginacao.Tamanho)

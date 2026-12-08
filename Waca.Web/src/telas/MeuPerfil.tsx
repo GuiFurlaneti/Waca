@@ -139,6 +139,7 @@ export function MeuPerfil({ aoSair, administrador, abrirAvisos }: { aoSair: () =
                 desabilitado={trabalhando}
                 aoRecusar={(texto) => setErro({ onde: "foto", texto })}
                 aoEscolher={enviarNovaFoto}
+                formato="perfil"
                 textoConcluido="Imagem enviada"
               />
               {perfil.temFoto && (

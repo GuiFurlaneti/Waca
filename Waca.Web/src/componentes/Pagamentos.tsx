@@ -244,12 +244,12 @@ function FormularioDePagamento({
         titulo="Revisar contribuição"
         linhas={[
           ["Quem pagou", destino && destino.participacaoId !== dados.minhaParticipacaoId ? nomeProprio(destino.nome) : "Você"],
-          ...(entrando ? [["Sua cota", moeda(cotaEmReais!)] as [string, string]] : []),
+          ...(entrando ? [["Sua contribuição combinada", moeda(cotaEmReais!)] as [string, string]] : []),
           ["Título", form.titulo.trim()],
           ["Valor", moeda(decimal(form.valor))],
           ["Data do pagamento", dia(form.data)],
         ]}
-        nota={`Ao confirmar, a contribuição conta no total do grupo.${entrando ? " Sua cota entra no total combinado." : ""} Nenhum dinheiro é transferido.`}
+        nota={`Ao confirmar, a contribuição conta no total do grupo.${entrando ? " Sua contribuição combinada entra no total." : ""} Nenhum dinheiro é transferido.`}
         confirmar="Confirmar contribuição"
         ocupado={ocupado}
         erro={erro}
@@ -268,7 +268,7 @@ function FormularioDePagamento({
           <label htmlFor="pg-quem">Quem pagou</label>
           <select id="pg-quem" value={form.participacaoId} onChange={(e) => setForm({ ...form, participacaoId: e.target.value })}>
             <option value="">Escolha…</option>
-            {criadorSemCota(dados) && <option value={EU_SEM_COTA}>Você (definir sua cota)</option>}
+            {criadorSemCota(dados) && <option value={EU_SEM_COTA}>Você (definir sua contribuição)</option>}
             {dados.podeRegistrarPara.map((p) => (
               <option key={p.participacaoId} value={p.participacaoId}>
                 {nomeProprio(p.nome)}
@@ -278,7 +278,7 @@ function FormularioDePagamento({
           </select>
           {entrando && (
             <>
-              <label htmlFor="pg-cota">Sua cota (R$)</label>
+              <label htmlFor="pg-cota">Sua contribuição combinada (R$)</label>
               <input id="pg-cota" inputMode="decimal" autoComplete="off" placeholder="Ex.: 120,00" value={cota} onChange={(e) => setCota(e.target.value)} />
               <p className="apoio">Quanto você combinou de pagar. Esse valor entra no total combinado.</p>
               {cotaEmReais === null && <p className="erro">Use um valor positivo em reais, como 1.200,50.</p>}
@@ -290,8 +290,8 @@ function FormularioDePagamento({
       <input id="pg-titulo" maxLength={80} placeholder="Ex.: Parcela do aluguel da casa" value={form.titulo} onChange={(e) => setForm({ ...form, titulo: e.target.value })} />
       <label htmlFor="pg-valor">Valor (R$)</label>
       <input id="pg-valor" inputMode="decimal" autoComplete="off" value={form.valor} onChange={(e) => setForm({ ...form, valor: e.target.value })} />
-      {destino && !form.id && <p className="apoio">Falta da cota: {moeda(destino.disponivel)}</p>}
-      {passaDaCota && <p className="erro">O pagamento não pode passar da sua cota.</p>}
+      {destino && !form.id && <p className="apoio">Falta da contribuição: {moeda(destino.disponivel)}</p>}
+      {passaDaCota && <p className="erro">O pagamento não pode passar da sua contribuição combinada.</p>}
       <Calendario rotulo="Data do pagamento" valor={form.data} aoMudar={(data) => setForm({ ...form, data })} />
       {erro && (
         <p className="erro" role="alert">

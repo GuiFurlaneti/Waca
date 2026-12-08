@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { baixarAcerto, cancelarPagamentoDoAcerto, criarAcerto, editarAcerto, editarParcelamento, excluirAcerto, excluirParcelamento, listarAcertos, listarPagamentosDoAcerto, listarParcelas, obterAcerto, registrarPagamentoDoAcerto, type Acerto, type FiltroDeAcertos, type FrequenciaDeAcerto, type PagamentoDeAcerto, type PedidoDeAcerto, type VisaoDosAcertos } from "../api";
+import { baixarAcerto, cancelarPagamentoDoAcerto, criarAcerto, editarAcerto, editarParcelamento, excluirAcerto, excluirParcelamento, listarAcertos, listarPagamentosDoAcerto, listarParcelas, obterAcerto, quitarParcelamento, registrarEntradaDoParcelamento, registrarPagamentoDoAcerto, type Acerto, type FiltroDeAcertos, type FrequenciaDeAcerto, type PagamentoDeAcerto, type PedidoDeAcerto, type VisaoDosAcertos } from "../api";
 import { Cabecalho } from "../componentes/Cabecalho";
 import { Calendario } from "../componentes/Calendario";
 import { categoria, SeletorDeCategoria } from "../componentes/Categorias";
@@ -56,7 +56,8 @@ function vencimentoDaParcela(primeira: string, passos: number, frequencia: Frequ
 
 type Janela =
   | { tipo: "novo" }
-  | { tipo: "editar" | "detalhes" | "baixar" | "parcial" | "excluir"; acerto: Acerto }
+  /** `inteiro`: a ação vale para o parcelamento todo, não só para a parcela. */
+  | { tipo: "editar" | "detalhes" | "baixar" | "parcial" | "excluir" | "quitar"; acerto: Acerto; inteiro?: boolean }
   | { tipo: "cancelar"; acerto: Acerto; pagamento: PagamentoDeAcerto };
 
 const percentual = (pago: string, total: string) => (Number(total) > 0 ? Math.min(100, Math.floor((Number(pago) / Number(total)) * 100)) : 0);
@@ -71,9 +72,17 @@ function CartaoDoCompromisso({ acerto: a, aoVer, aoAbrir }: { acerto: Acerto; ao
   const parte = quitado ? 100 : percentual(pago, total);
   const acoes: [string, () => void][] = [
     [a.compromisso ? "Ver parcelas" : "Ver detalhes", aoVer],
+    ...(a.compromisso && !quitado
+      ? ([
+          ["Adicionar entrada", () => aoAbrir({ tipo: "parcial", acerto: a, inteiro: true })],
+          ["Quitar contrato", () => aoAbrir({ tipo: "quitar", acerto: a })],
+          ["Editar", () => aoAbrir({ tipo: "editar", acerto: a, inteiro: true })],
+          ["Excluir", () => aoAbrir({ tipo: "excluir", acerto: a, inteiro: true })],
+        ] as [string, () => void][])
+      : []),
     ...(!a.compromisso && !a.baixadoEm
       ? ([
-          ["Registrar pagamento parcial", () => aoAbrir({ tipo: "parcial", acerto: a })],
+          ["Adicionar entrada", () => aoAbrir({ tipo: "parcial", acerto: a })],
           ["Dar baixa", () => aoAbrir({ tipo: "baixar", acerto: a })],
           ["Editar", () => aoAbrir({ tipo: "editar", acerto: a })],
           ["Excluir", () => aoAbrir({ tipo: "excluir", acerto: a })],
@@ -375,6 +384,7 @@ export function Acertos({ abrir }: { abrir?: string }) {
         <Modal titulo={janela.tipo === "novo" ? "Novo acerto" : "Editar acerto"} aoFechar={fechar}>
           <Formulario
             acerto={janela.tipo === "editar" ? janela.acerto : null}
+            inteiro={janela.tipo === "editar" && janela.inteiro}
             aoCancelar={fechar}
             aoSalvar={() => encerrar(janela.tipo === "novo" ? "Acerto registrado." : "Acerto atualizado.")}
           />
@@ -411,17 +421,23 @@ export function Acertos({ abrir }: { abrir?: string }) {
         </Modal>
       )}
       {janela?.tipo === "excluir" && janela.acerto.parcelamentoId && (
-        <Modal titulo="Excluir parcela" aoFechar={fechar}>
+        <Modal titulo={janela.inteiro ? "Excluir compromisso" : "Excluir parcela"} aoFechar={fechar}>
           <ExcluirParcela
             acerto={janela.acerto}
+            inteiro={janela.inteiro}
             aoConcluir={encerrar}
             aoCancelar={fechar}
           />
         </Modal>
       )}
       {janela?.tipo === "parcial" && (
-        <Modal titulo="Registrar pagamento parcial" aoFechar={fechar}>
-          <PagamentoParcial acerto={janela.acerto} aoSalvar={() => void registrado(janela.acerto, "Pagamento registrado.")} aoCancelar={fechar} />
+        <Modal titulo={janela.inteiro || !janela.acerto.parcelamentoId ? "Adicionar entrada" : "Registrar pagamento parcial"} aoFechar={fechar}>
+          <PagamentoParcial acerto={janela.acerto} inteiro={janela.inteiro} aoSalvar={() => void registrado(janela.acerto, "Entrada registrada.")} aoCancelar={fechar} />
+        </Modal>
+      )}
+      {janela?.tipo === "quitar" && (
+        <Modal titulo="Quitar contrato" aoFechar={fechar}>
+          <QuitarContrato acerto={janela.acerto} aoSalvar={() => void registrado(janela.acerto, "Contrato quitado.")} aoCancelar={fechar} />
         </Modal>
       )}
       {janela?.tipo === "cancelar" && (
@@ -592,6 +608,22 @@ function Detalhes({
       )}
       {a.parcelamentoId ? (
         <>
+          {parcelas && !quitado && (
+            <div className="acoes acoes-do-compromisso">
+              <button type="button" className="principal" onClick={() => abrir({ tipo: "parcial", acerto: a, inteiro: true })}>
+                <Icone nome="cash-coin" /> Adicionar entrada
+              </button>
+              <button type="button" className="secundario" onClick={() => abrir({ tipo: "quitar", acerto: a })}>
+                <Icone nome="check2-circle" /> Quitar contrato
+              </button>
+              <button type="button" className="secundario" onClick={() => abrir({ tipo: "editar", acerto: a, inteiro: true })}>
+                <Icone nome="pencil" /> Editar compromisso
+              </button>
+              <button type="button" className="secundario" onClick={() => abrir({ tipo: "excluir", acerto: a, inteiro: true })}>
+                <Icone nome="trash" /> Excluir compromisso
+              </button>
+            </div>
+          )}
           <h3>Parcelas</h3>
           {!parcelas && !erro && <p className="apoio">Carregando…</p>}
           <ul className="parcelas">
@@ -631,7 +663,7 @@ function Acoes({ acerto: a, abrir }: { acerto: Acerto; abrir: (janela: Janela) =
       {!a.baixadoEm && (
         <>
           <button type="button" className="secundario" onClick={() => abrir({ tipo: "parcial", acerto: a })}>
-            <Icone nome="cash-coin" /> Registrar pagamento parcial
+            <Icone nome="cash-coin" /> {a.parcelamentoId ? "Registrar pagamento parcial" : "Adicionar entrada"}
           </button>
           <button type="button" className="secundario" onClick={() => abrir({ tipo: "baixar", acerto: a })}>
             <Icone nome="check2-circle" /> Dar baixa
@@ -703,7 +735,16 @@ function Movimentos({ acerto, versao, abrir, aberto = false }: { acerto: Acerto;
 }
 
 /** Um recebimento (ou pagamento) de parte do valor. Cada um vira um registro próprio. */
-function PagamentoParcial({ acerto: a, aoSalvar, aoCancelar }: { acerto: Acerto; aoSalvar: () => void; aoCancelar: () => void }) {
+function PagamentoParcial({ acerto: a, inteiro = false, aoSalvar, aoCancelar }: { acerto: Acerto; inteiro?: boolean; aoSalvar: () => void; aoCancelar: () => void }) {
+  // No conjunto, o limite é o que falta em todas as parcelas.
+  const [restante, setRestante] = useState<string | null>(inteiro ? null : a.restante);
+  useEffect(() => {
+    if (!inteiro) return;
+    listarParcelas(a.parcelamentoId!)
+      .then((itens) => setRestante(somar(itens.map((p) => p.restante))))
+      .catch((f) => setErro(mensagemDe(f)));
+  }, [inteiro, a.parcelamentoId]);
+  const recebe = a.tipo === "receber";
   const [valor, setValor] = useState("");
   const [data, setData] = useState(hoje);
   const [observacao, setObservacao] = useState("");
@@ -719,13 +760,14 @@ function PagamentoParcial({ acerto: a, aoSalvar, aoCancelar }: { acerto: Acerto;
       setErro("Informe um valor positivo em reais, como 1.200,50.");
       return;
     }
-    if (Number(quantia) > Number(a.restante)) {
-      setErro(`O valor não pode passar do que falta: ${moeda(a.restante)}.`);
+    if (restante !== null && Number(quantia) > Number(restante)) {
+      setErro(`O valor não pode passar do que falta: ${moeda(restante)}.`);
       return;
     }
     setOcupado(true);
     try {
-      await registrarPagamentoDoAcerto(a.id, { valor: quantia, data, observacao }, chave.current);
+      if (inteiro) await registrarEntradaDoParcelamento(a.parcelamentoId!, { valor: quantia, data, observacao }, chave.current);
+      else await registrarPagamentoDoAcerto(a.id, { valor: quantia, data, observacao }, chave.current);
       aoSalvar();
     } catch (f) {
       setErro(mensagemDe(f));
@@ -737,11 +779,12 @@ function PagamentoParcial({ acerto: a, aoSalvar, aoCancelar }: { acerto: Acerto;
     <form noValidate onSubmit={enviar}>
       <p className="apoio">
         {a.nome} · {a.descricao}
-        {a.parcela ? ` · parcela ${a.parcela}/${a.parcelas}` : ""}. Falta {moeda(a.restante)}.
+        {a.parcela && !inteiro ? ` · parcela ${a.parcela}/${a.parcelas}` : ""}. {restante === null ? "Carregando…" : `Falta ${moeda(restante)}.`}
+        {inteiro ? " A entrada abate as parcelas em aberto, da primeira em diante." : ""}
       </p>
-      <label htmlFor="p-valor">Valor pago (R$)</label>
+      <label htmlFor="p-valor">{recebe ? "Valor recebido (R$)" : "Valor pago (R$)"}</label>
       <input id="p-valor" inputMode="decimal" autoComplete="off" placeholder="0,00" value={valor} onChange={(e) => setValor(e.target.value)} />
-      <Calendario rotulo="Data do pagamento" valor={data} aoMudar={setData} />
+      <Calendario rotulo={recebe ? "Data do recebimento" : "Data do pagamento"} valor={data} aoMudar={setData} />
       <label htmlFor="p-observacao">Observação (opcional)</label>
       <input id="p-observacao" maxLength={200} autoComplete="off" value={observacao} onChange={(e) => setObservacao(e.target.value)} />
       {erro && (
@@ -750,7 +793,7 @@ function PagamentoParcial({ acerto: a, aoSalvar, aoCancelar }: { acerto: Acerto;
         </p>
       )}
       <button className="principal" disabled={ocupado || !valor.trim()}>
-        {ocupado ? "Salvando…" : "Registrar pagamento"}
+        {ocupado ? "Salvando…" : "Registrar entrada"}
       </button>
       <button type="button" className="secundario" onClick={aoCancelar}>
         Cancelar
@@ -793,9 +836,9 @@ function Confirmacao({ texto, rotulo, perigo, acao, aoCancelar }: { texto: strin
 }
 
 /** Excluir uma parcela ou o que resta do parcelamento. As baixadas nunca saem em conjunto. */
-function ExcluirParcela({ acerto: a, aoConcluir, aoCancelar }: { acerto: Acerto; aoConcluir: (mensagem: string) => void; aoCancelar: () => void }) {
+function ExcluirParcela({ acerto: a, inteiro = false, aoConcluir, aoCancelar }: { acerto: Acerto; inteiro?: boolean; aoConcluir: (mensagem: string) => void; aoCancelar: () => void }) {
   const [parcelas, setParcelas] = useState<Acerto[] | null>(null);
-  const [tudo, setTudo] = useState(false);
+  const [tudo, setTudo] = useState(inteiro);
   const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
@@ -810,7 +853,8 @@ function ExcluirParcela({ acerto: a, aoConcluir, aoCancelar }: { acerto: Acerto;
   return (
     <>
       {erro && <p className="erro">{erro}</p>}
-      {abertas.length > 0 && (
+      {inteiro && !parcelas && !erro && <p className="apoio">Carregando…</p>}
+      {!inteiro && abertas.length > 0 && (
         <fieldset>
           <legend>O que excluir?</legend>
           <label className="opcao">
@@ -821,6 +865,7 @@ function ExcluirParcela({ acerto: a, aoConcluir, aoCancelar }: { acerto: Acerto;
           </label>
         </fieldset>
       )}
+      {(!inteiro || parcelas) && (
       <Confirmacao
         key={String(tudo)}
         texto={
@@ -837,11 +882,61 @@ function ExcluirParcela({ acerto: a, aoConcluir, aoCancelar }: { acerto: Acerto;
         }}
         aoCancelar={aoCancelar}
       />
+      )}
     </>
   );
 }
 
-function Formulario({ acerto, aoSalvar, aoCancelar }: { acerto: Acerto | null; aoSalvar: () => void; aoCancelar: () => void }) {
+/** Resumo antes de pagar de uma vez tudo o que falta do parcelamento. */
+function QuitarContrato({ acerto: a, aoSalvar, aoCancelar }: { acerto: Acerto; aoSalvar: () => void; aoCancelar: () => void }) {
+  const [parcelas, setParcelas] = useState<Acerto[] | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+
+  useEffect(() => {
+    listarParcelas(a.parcelamentoId!)
+      .then(setParcelas)
+      .catch((f) => setErro(mensagemDe(f)));
+  }, [a.parcelamentoId]);
+
+  if (!parcelas) return erro ? <p className="erro">{erro}</p> : <p className="apoio">Carregando…</p>;
+  const pendentes = parcelas.filter((p) => !p.baixadoEm);
+  const falta = somar(pendentes.map((p) => p.restante));
+  const linhas: [string, string][] = [
+    ["Valor total original", moeda(somar(parcelas.map((p) => p.valor)))],
+    [a.tipo === "receber" ? "Já recebido" : "Já pago", moeda(somar(parcelas.map((p) => p.pago)))],
+    ["Saldo restante", moeda(falta)],
+    ["Parcelas pendentes", String(pendentes.length)],
+  ];
+
+  return (
+    <>
+      <dl className="dados-acerto">
+        {linhas.map(([rotulo, valor]) => (
+          <div key={rotulo} style={{ display: "contents" }}>
+            <dt>{rotulo}</dt>
+            <dd>{valor}</dd>
+          </div>
+        ))}
+      </dl>
+      {Number(falta) > 0 ? (
+        <Confirmacao
+          texto={`Será registrado ${moeda(falta)} como ${a.tipo === "receber" ? "recebido" : "pago"} e as ${pendentes.length} parcela(s) pendente(s) ficam quitadas. As já baixadas não mudam. Nenhum dinheiro é transferido.`}
+          rotulo={`Quitar ${moeda(falta)}`}
+          perigo={false}
+          acao={async () => {
+            await quitarParcelamento(a.parcelamentoId!);
+            aoSalvar();
+          }}
+          aoCancelar={aoCancelar}
+        />
+      ) : (
+        <p className="apoio">Não há saldo a quitar.</p>
+      )}
+    </>
+  );
+}
+
+function Formulario({ acerto, inteiro = false, aoSalvar, aoCancelar }: { acerto: Acerto | null; inteiro?: boolean; aoSalvar: () => void; aoCancelar: () => void }) {
   const [form, setForm] = useState<Omit<PedidoDeAcerto, "tipo"> & { tipo: PedidoDeAcerto["tipo"] | "" }>({
     tipo: acerto?.tipo ?? "",
     nome: acerto?.nome ?? "",
@@ -870,17 +965,26 @@ function Formulario({ acerto, aoSalvar, aoCancelar }: { acerto: Acerto | null; a
     setCiente(false);
     if (!inteiro) {
       setConjunto(null);
+      setFrequencia("avista");
       setForm((f) => ({ ...f, valor: acerto!.valor.replace(".", ","), data: acerto!.data }));
       return;
     }
     try {
       const todas = await listarParcelas(acerto!.parcelamentoId!);
       setConjunto(todas);
+      setFrequencia(todas[0]?.frequencia ?? "mensal");
+      setIntervalo(String(todas[0]?.intervaloDias ?? ""));
       setForm((f) => ({ ...f, valor: somar(todas.map((p) => p.valor)).replace(".", ","), data: todas.find((p) => !p.baixadoEm)?.data ?? f.data }));
     } catch (falha) {
       setErro(mensagemDe(falha));
     }
   }
+
+  // Vindo de "Editar compromisso", o formulário já abre no parcelamento inteiro.
+  useEffect(() => {
+    if (inteiro) void escolherAlcance(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
@@ -891,7 +995,7 @@ function Formulario({ acerto, aoSalvar, aoCancelar }: { acerto: Acerto | null; a
       setErro("Informe um valor positivo em reais, como 1.200,50.");
       return;
     }
-    if (parcelado && !(Number.isInteger(parcelas) && parcelas >= 2 && parcelas <= 120)) {
+    if (!acerto && parcelado && !(Number.isInteger(parcelas) && parcelas >= 2 && parcelas <= 120)) {
       setErro("Informe de 2 a 120 parcelas.");
       return;
     }
@@ -900,7 +1004,7 @@ function Formulario({ acerto, aoSalvar, aoCancelar }: { acerto: Acerto | null; a
       setErro("Informe um intervalo de 1 a 365 dias.");
       return;
     }
-    const pedido: PedidoDeAcerto = { ...form, tipo: form.tipo, valor, ...(parcelado ? { parcelas, frequencia } : {}), ...(frequencia === "personalizado" ? { intervaloDias: dias } : {}) };
+    const pedido: PedidoDeAcerto = { ...form, tipo: form.tipo, valor, ...(parcelado ? { frequencia, ...(acerto ? {} : { parcelas }) } : {}), ...(frequencia === "personalizado" ? { intervaloDias: dias } : {}) };
     if (!acerto) {
       setRevisao(pedido);
       return;
@@ -980,7 +1084,7 @@ function Formulario({ acerto, aoSalvar, aoCancelar }: { acerto: Acerto | null; a
         <legend>Qual é o tipo de acerto?</legend>
         {(["pagar", "receber"] as const).map((t) => (
           <label key={t} className={form.tipo === t ? "escolha marcada" : "escolha"}>
-            <input type="radio" name="tipo-do-acerto" checked={form.tipo === t} onChange={() => setForm({ ...form, tipo: t })} />
+            <input type="radio" name="tipo-do-acerto" disabled={Boolean(acerto?.parcelamentoId)} checked={form.tipo === t} onChange={() => setForm({ ...form, tipo: t })} />
             <span>
               <strong>{t === "pagar" ? "Tenho a pagar" : "Tenho a receber"}</strong>
               <small>{t === "pagar" ? "Devo dinheiro a alguém." : "Alguém me deve dinheiro."}</small>
@@ -988,6 +1092,7 @@ function Formulario({ acerto, aoSalvar, aoCancelar }: { acerto: Acerto | null; a
           </label>
         ))}
       </fieldset>
+      {acerto?.parcelamentoId && <p className="apoio">Parcelamento não muda de tipo. Para trocar, exclua as parcelas em aberto e registre um novo acerto.</p>}
       <label htmlFor="a-nome">Pessoa</label>
       <input id="a-nome" maxLength={80} autoComplete="off" value={form.nome} onChange={(e) => setForm({ ...form, nome: e.target.value })} />
       <label htmlFor="a-descricao">Do que se trata?</label>
@@ -1015,22 +1120,26 @@ function Formulario({ acerto, aoSalvar, aoCancelar }: { acerto: Acerto | null; a
               </option>
             ))}
           </select>
+          {!acerto && (
+          <>
           <label htmlFor="a-parcelas">Quantidade de parcelas</label>
           <input id="a-parcelas" inputMode="numeric" autoComplete="off" value={quantidade} onChange={(e) => setQuantidade(e.target.value.replace(/\D/g, "").slice(0, 3))} />
+          </>
+          )}
           {frequencia === "personalizado" && (
             <>
               <label htmlFor="a-intervalo">De quantos em quantos dias</label>
               <input id="a-intervalo" inputMode="numeric" autoComplete="off" value={intervalo} onChange={(e) => setIntervalo(e.target.value.replace(/\D/g, "").slice(0, 3))} />
             </>
           )}
-          {parcelas > 1 && valorEmReais(form.valor) && (
+          {!acerto && parcelas > 1 && valorEmReais(form.valor) && (
             <p className="apoio" role="status">
               {parcelas} parcelas {frequencia === "personalizado" ? (intervalo ? `a cada ${intervalo} dia(s),` : "") : FREQUENCIAS.find((f) => f.valor === frequencia)!.entre} de cerca de {moeda(String(Number(valorEmReais(form.valor)) / parcelas))}. A soma é exatamente o valor total.
             </p>
           )}
         </>
       )}
-      <Calendario rotulo={parcelado ? "Data da primeira parcela" : conjunto ? "Vencimento da próxima parcela em aberto" : "Data de vencimento"} permiteFuturo valor={form.data} aoMudar={(data) => setForm({ ...form, data })} />
+      <Calendario rotulo={conjunto ? "Vencimento da próxima parcela em aberto" : parcelado ? "Data da primeira parcela" : "Data de vencimento"} permiteFuturo valor={form.data} aoMudar={(data) => setForm({ ...form, data })} />
       <SeletorDeCategoria valor={form.categoria} aoMudar={(c) => setForm({ ...form, categoria: c })} />
       <label htmlFor="a-pix">Chave Pix (opcional)</label>
       <input id="a-pix" maxLength={140} autoComplete="off" autoCapitalize="off" spellCheck={false} value={form.chavePix} onChange={(e) => setForm({ ...form, chavePix: e.target.value })} />
@@ -1038,7 +1147,7 @@ function Formulario({ acerto, aoSalvar, aoCancelar }: { acerto: Acerto | null; a
         <>
           <p className="apoio">
             Mudam {conjunto.filter((p) => !p.baixadoEm).length} parcela(s) em aberto. {conjunto.filter((p) => p.baixadoEm).length} baixada(s) ficam como estão. Se o
-            total mudar, o que falta é redividido; se a data mudar, as próximas são remarcadas no mesmo intervalo.
+            total mudar, o que falta é redividido; se a data ou a frequência mudar, as próximas são remarcadas.
           </p>
           <label className="confirmacao">
             <input type="checkbox" checked={ciente} onChange={(e) => setCiente(e.target.checked)} /> Confirmo a alteração do parcelamento inteiro

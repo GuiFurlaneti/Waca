@@ -15,7 +15,7 @@ export interface MembroNaGrade {
   indicador?: React.ReactNode;
   /** Com saldo (Rats), a pessoa aparece em uma linha com a situação e o valor. */
   saldo?: string;
-  /** Administrador nomeado (quem criou aparece como organizador). */
+  /** Permissão registrada no servidor; vale para quem criou e para os nomeados. */
   administrador?: boolean;
   /** Quem pode sair ou ser removido por quem está vendo. */
   podeSair: boolean;
@@ -33,6 +33,8 @@ export const Foto = ({ url, classe }: { url: string | null; classe: string }) =>
     </span>
   );
 
+export const SeloDeAdministrador = () => <span className="selo-admin">Administrador</span>;
+
 /** Quem faz parte, em grade ou em lista; o resumo de cada pessoa é buscado quando a modal abre. */
 export function GradeDeMembros({ tipo, grupoId, membros, aoMudar }: { tipo: TipoDeGrupo; grupoId: string; membros: MembroNaGrade[]; aoMudar: () => void }) {
   const [escolhido, setEscolhido] = useState<MembroNaGrade | null>(null);
@@ -47,6 +49,7 @@ export function GradeDeMembros({ tipo, grupoId, membros, aoMudar }: { tipo: Tipo
               {m.saldo === undefined ? (
                 <>
                   <span className="nome-membro">{m.souEu ? "Você" : nomeProprio(m.nome)}</span>
+                  {m.administrador && <SeloDeAdministrador />}
                   {m.indicador}
                 </>
               ) : (
@@ -54,6 +57,7 @@ export function GradeDeMembros({ tipo, grupoId, membros, aoMudar }: { tipo: Tipo
                   <span className="nome-membro">
                     {nomeProprio(m.nome)}
                     {m.souEu ? " · você" : ""}
+                    {m.administrador && <SeloDeAdministrador />}
                   </span>
                   <span className="situacao-da-parte">
                     <span className={`selo-situacao ${Number(m.saldo) > 0 ? "quitado" : Number(m.saldo) < 0 ? "vencido" : "pendente"}`}>
@@ -126,9 +130,10 @@ function Resumo({
       <strong className="nome-destaque">{nomeProprio(perfil.nome)}</strong>
       {perfil.nomeCompleto && perfil.nomeCompleto !== perfil.nome && <span className="apoio">{nomeProprio(perfil.nomeCompleto)}</span>}
       <span className="apoio">
-        {perfil.criador ? "Organizador" : membro.administrador ? "Administrador" : "Participante"}
+        {perfil.criador ? "Organizador" : "Participante"}
         {perfil.souEu ? " · você" : ""}
       </span>
+      {membro.administrador && <SeloDeAdministrador />}
       {membro.indicador}
       {perfil.telefone && (
         <p>
