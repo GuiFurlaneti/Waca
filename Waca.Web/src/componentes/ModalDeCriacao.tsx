@@ -61,8 +61,13 @@ export function ModalDeCriacao({
 
   return (
     <dialog ref={dialogo} className="modal" onClose={aoFechar} aria-label={titulo}>
-      <form onSubmit={enviar} noValidate>
+      <div className="modal-topo">
         <h2>{titulo}</h2>
+        <button type="button" className="fechar" onClick={aoFechar} aria-label="Fechar">
+          <Icone nome="x-lg" />
+        </button>
+      </div>
+      <form onSubmit={enviar} noValidate>
         <label htmlFor={`${titulo}-nome`}>Nome</label>
         <input id={`${titulo}-nome`} value={dados.nome} maxLength={80} placeholder={exemplo} onChange={(e) => setDados({ ...dados, nome: e.target.value })} />
         <label htmlFor={`${titulo}-descricao`}>Descrição (opcional)</label>

@@ -392,9 +392,14 @@ export async function obterPerfil(): Promise<Perfil> {
   return resposta.json();
 }
 
+/** Avisa o cabeçalho de que nome, apelido ou foto mudaram. */
+export const EVENTO_PERFIL_ALTERADO = "waca:perfil-alterado";
+const perfilAlterado = () => window.dispatchEvent(new Event(EVENTO_PERFIL_ALTERADO));
+
 /** Campo ausente mantém o valor; texto vazio apaga. */
 export async function salvarPerfil(alteracao: { nome?: string; apelido?: string; telefone?: string; cpf?: string; mostrarTelefone?: boolean; email?: string }): Promise<Perfil> {
   const resposta = await enviar("/perfil", alteracao);
+  perfilAlterado();
   return resposta.json();
 }
 
@@ -409,10 +414,12 @@ export async function removerChavePix(id: string): Promise<void> {
 
 export async function enviarFoto(conteudoBase64: string): Promise<void> {
   await enviar("/perfil/foto", { conteudo: conteudoBase64 });
+  perfilAlterado();
 }
 
 export async function removerFoto(): Promise<void> {
   await enviar("/perfil/foto/remover", {});
+  perfilAlterado();
 }
 
 export const urlDaFoto = (versao: number) => `${BASE}/perfil/foto?v=${versao}`;
