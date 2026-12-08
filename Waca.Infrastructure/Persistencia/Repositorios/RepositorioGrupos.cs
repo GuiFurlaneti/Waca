@@ -22,7 +22,7 @@ public sealed class RepositorioGrupos(WacaDbContext contexto) : IRepositorioGrup
         + (SELECT coalesce(sum(y.valor), 0) FROM pendencias y WHERE y.grupo_id = g.id AND y.decisao IS NULL))
         """;
 
-    // Waquinhas e Rats ativos da pessoa, filtrados, ordenados e paginados pelo PostgreSQL.
+    // Waquinhas, Rats e Acertos ativos da pessoa, filtrados, ordenados e paginados pelo PostgreSQL.
     // A data da última atualização é calculada só sobre os grupos dela.
     private const string Lista = """
         WITH waquinhas AS (
@@ -53,6 +53,19 @@ public sealed class RepositorioGrupos(WacaDbContext contexto) : IRepositorioGrup
             FROM rats r
             JOIN rats_membros eu ON eu.rats_id = r.id AND eu.pessoa_id = @pessoa AND eu.saiu_em IS NULL
             WHERE NOT EXISTS (SELECT 1 FROM exclusoes_de_grupo x WHERE x.grupo_id = r.id)
+            UNION ALL
+            -- Um item por compromisso (acerto avulso ou parcelamento), enquanto houver parcela em aberto. O id e o nome são
+            -- os da próxima em aberto; excluir e cancelar também contam como atividade.
+            SELECT 'acerto',
+                (array_agg(a.id ORDER BY a.parcela) FILTER (WHERE a.excluido_em IS NULL AND a.baixado_em IS NULL))[1],
+                (array_agg(a.nome ORDER BY a.parcela) FILTER (WHERE a.excluido_em IS NULL AND a.baixado_em IS NULL))[1],
+                true,
+                max(GREATEST(a.criado_em, a.atualizado_em, a.baixado_em, a.excluido_em,
+                    (SELECT max(GREATEST(x.registrado_em, x.cancelado_em)) FROM acertos_pagamentos x WHERE x.acerto_id = a.id)))
+            FROM acertos a
+            WHERE a.dono_id = @pessoa
+            GROUP BY coalesce(a.parcelamento_id, a.id)
+            HAVING bool_or(a.excluido_em IS NULL AND a.baixado_em IS NULL)
         ), filtrados AS (
             SELECT * FROM grupos WHERE @busca IS NULL OR nome ILIKE @busca ESCAPE '\'
         )
@@ -104,8 +117,22 @@ public sealed class RepositorioGrupos(WacaDbContext contexto) : IRepositorioGrup
                 CASE WHEN g.tipo = 'rats' OR g.sou_criador
                     THEN (SELECT count(*)::int FROM pendencias y WHERE y.grupo_id = g.id AND y.decisao IS NULL)
                     ELSE 0
-                END AS "Pendencias"
+                END AS "Pendencias",
+                a.tipo AS "AcertoTipo", a.descricao AS "Descricao", a.data AS "Vencimento", c.total AS "Total", c.restante AS "Restante",
+                CASE WHEN a.parcelamento_id IS NOT NULL THEN c.parcelas END AS "Parcelas",
+                CASE WHEN a.parcelamento_id IS NOT NULL THEN c.quitadas END AS "Quitadas"
             FROM pagina g
+            LEFT JOIN acertos a ON g.tipo = 'acerto' AND a.id = g.id AND a.dono_id = @pessoa
+            LEFT JOIN LATERAL (
+                SELECT sum(p.valor) AS total,
+                    sum(CASE WHEN p.baixado_em IS NULL
+                        THEN p.valor - coalesce((SELECT sum(x.valor) FROM acertos_pagamentos x WHERE x.acerto_id = p.id AND x.cancelado_em IS NULL), 0)
+                        ELSE 0 END) AS restante,
+                    count(*)::int AS parcelas,
+                    count(p.baixado_em)::int AS quitadas
+                FROM acertos p
+                WHERE p.dono_id = @pessoa AND p.excluido_em IS NULL AND (p.id = a.id OR p.parcelamento_id = a.parcelamento_id)
+            ) c ON a.id IS NOT NULL
             ORDER BY {porNaPagina}
             """;
         var itens = await contexto.Database.SqlQueryRaw<GrupoNaLista>(sql, Parametros()).ToListAsync(ct);

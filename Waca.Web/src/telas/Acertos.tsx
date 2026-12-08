@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { baixarAcerto, cancelarPagamentoDoAcerto, criarAcerto, editarAcerto, editarParcelamento, excluirAcerto, excluirParcelamento, listarAcertos, listarPagamentosDoAcerto, listarParcelas, registrarPagamentoDoAcerto, type Acerto, type FiltroDeAcertos, type FrequenciaDeAcerto, type PagamentoDeAcerto, type PedidoDeAcerto, type VisaoDosAcertos } from "../api";
+import { baixarAcerto, cancelarPagamentoDoAcerto, criarAcerto, editarAcerto, editarParcelamento, excluirAcerto, excluirParcelamento, listarAcertos, listarPagamentosDoAcerto, listarParcelas, obterAcerto, registrarPagamentoDoAcerto, type Acerto, type FiltroDeAcertos, type FrequenciaDeAcerto, type PagamentoDeAcerto, type PedidoDeAcerto, type VisaoDosAcertos } from "../api";
 import { Cabecalho } from "../componentes/Cabecalho";
 import { Calendario } from "../componentes/Calendario";
 import { categoria, IconeDaCategoria, SeletorDeCategoria } from "../componentes/Categorias";
@@ -38,13 +38,25 @@ type Janela =
   | { tipo: "cancelar"; acerto: Acerto; pagamento: PagamentoDeAcerto };
 
 /** Pendências individuais da própria pessoa, sem relação com Waquinhas ou Rats. Os totais vêm do servidor. */
-export function Acertos() {
+export function Acertos({ abrir }: { abrir?: string }) {
   const [filtro, setFiltro] = useState<{ aba: FiltroDeAcertos; pagina: number; tamanho: number }>({ aba: "todos", pagina: 1, tamanho: 10 });
   const [dados, setDados] = useState<VisaoDosAcertos | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [janela, setJanela] = useState<Janela | null>(null);
   const [versao, setVersao] = useState(0);
+
+  // Veio da lista de grupos: abre os detalhes deste acerto.
+  useEffect(() => {
+    if (!abrir) return;
+    let atual = true;
+    obterAcerto(abrir)
+      .then((acerto) => atual && setJanela({ tipo: "detalhes", acerto }))
+      .catch((f) => atual && setAviso(mensagemDe(f)));
+    return () => {
+      atual = false;
+    };
+  }, [abrir]);
 
   useEffect(() => {
     let atual = true;
@@ -257,7 +269,14 @@ export function Acertos() {
         </Modal>
       )}
       {janela?.tipo === "detalhes" && (
-        <Modal titulo={janela.acerto.nome} aoFechar={() => setJanela(null)}>
+        <Modal
+          titulo={janela.acerto.nome}
+          aoFechar={() => {
+            setJanela(null);
+            // Fechado, recarregar a página não deve reabrir o mesmo acerto.
+            if (abrir) window.history.replaceState(null, "", "#/acertos");
+          }}
+        >
           {aviso && (
             <p className="dica" role="status">
               {aviso}

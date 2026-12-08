@@ -553,6 +553,8 @@ label.confirmacao input { width: 1.2rem; height: 1.2rem; flex: none; margin: 0; 
 .parcela-topo { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 8px; }
 .parcelas .apoio, .movimentos .apoio { margin: 2px 0 0; font-size: 13px; overflow-wrap: anywhere; }
 .movimentos .cancelado strong { text-decoration: line-through; color: var(--muted); }
+.grupos li.item-acerto { border-left: 4px solid var(--mint); }
+.item-acerto .icone-categoria .icone-guaxinim { width: 26px; height: 22px; }
 /* Botões menores e lado a lado: um carnê pode ter muitas parcelas. */
 .parcelas .acoes button { flex: 1 1 40%; width: auto; margin: 0; padding: 6px 8px; font-size: 14px; }
 .parcelas > li > button, .movimentos button { width: auto; margin: 6px 0 0; padding: 6px 12px; font-size: 14px; }

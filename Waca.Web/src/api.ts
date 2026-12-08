@@ -616,7 +616,8 @@ export type TipoDeGrupo = "waquinha" | "rats";
 
 /** Linha da lista única; valores que não se aplicam vêm nulos. */
 export interface GrupoNaLista {
-  tipo: TipoDeGrupo;
+  /** Os Acertos entram na mesma lista, só para o dono. */
+  tipo: TipoDeGrupo | "acerto";
   id: string;
   nome: string;
   souCriador: boolean;
@@ -629,6 +630,7 @@ export interface GrupoNaLista {
   saldo: string | null;
   despesas: string | null;
   pendencias: number;
+  acerto: { tipo: TipoDeAcerto; descricao: string; vencimento: string; total: string; restante: string; parcelas: number | null; quitadas: number | null } | null;
 }
 
 export type Ordenacao = "recentes" | "antigos" | "az" | "za";
@@ -849,6 +851,8 @@ export interface VisaoDosAcertos extends Pagina<Acerto> {
 }
 
 export const listarAcertos = (filtro: FiltroDeAcertos, pagina: number, tamanho: number) => buscar<VisaoDosAcertos>(`/acertos${consulta({ filtro, pagina, tamanho })}`);
+
+export const obterAcerto = (id: string) => buscar<Acerto>(`/acertos/${encodeURIComponent(id)}`);
 
 export async function criarAcerto(pedido: PedidoDeAcerto, chave: string): Promise<void> {
   await enviar("/acertos", pedido, { "Idempotency-Key": chave });

@@ -10,7 +10,10 @@ using Waca.Infrastructure.Persistencia.Repositorios;
 namespace Waca.Api.Grupos;
 
 public sealed record RespostaDeGrupo(string Tipo, Guid Id, string Nome, bool SouCriador, bool TemImagem, DateTimeOffset AtualizadoEm, int Participantes,
-    string? Arrecadado, string? Combinado, string? APagar, string? Saldo, string? Despesas, int Pendencias);
+    string? Arrecadado, string? Combinado, string? APagar, string? Saldo, string? Despesas, int Pendencias, RespostaDeAcertoNaLista? Acerto);
+
+/// <summary>O que o cartão de um Acerto mostra; `Parcelas` e `Quitadas` só existem no parcelamento.</summary>
+public sealed record RespostaDeAcertoNaLista(string Tipo, string Descricao, DateOnly Vencimento, string Total, string Restante, int? Parcelas, int? Quitadas);
 
 public sealed record RespostaPaginada<T>(IReadOnlyList<T> Itens, int Pagina, int Tamanho, int Total, int TotalDePaginas);
 
@@ -109,7 +112,8 @@ public static class EndpointsDeGrupos
             };
             var r = await c.ListarAsync(busca, criterio, Paginacao.De(pagina, tamanho), ct);
             return Results.Ok(Paginada(r, x => new RespostaDeGrupo(x.Tipo, x.Id, x.Nome, x.SouCriador, x.TemImagem, x.AtualizadoEm, x.Participantes,
-                D(x.Arrecadado), D(x.Combinado), D(x.APagar), D(x.Saldo), D(x.Despesas), x.Pendencias)));
+                D(x.Arrecadado), D(x.Combinado), D(x.APagar), D(x.Saldo), D(x.Despesas), x.Pendencias,
+                x.AcertoTipo is null ? null : new RespostaDeAcertoNaLista(x.AcertoTipo, x.Descricao!, x.Vencimento!.Value, D(x.Total)!, D(x.Restante)!, x.Parcelas, x.Quitadas))));
         }));
 
         g.MapGet("{tipo}/{id:guid}/situacao", (string tipo, Guid id, GruposCasosDeUso c, ILoggerFactory logs, CancellationToken ct) => Executar(logs, async () =>

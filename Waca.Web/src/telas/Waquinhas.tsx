@@ -3,8 +3,8 @@ import { listarGrupos, urlDaImagemDoGrupo,type GrupoNaLista, type Ordenacao, typ
 import { Cabecalho } from "../componentes/Cabecalho";
 import { BotaoInfo } from "../componentes/BotaoInfo";
 import { BotaoDeConvite } from "../componentes/ConviteDoGrupo";
-import { dataCurta, moeda, titulo } from "../componentes/Formato";
-import { Icone, IconeDoTipo } from "../componentes/Icone";
+import { dataCurta, dia, moeda, nomeProprio, titulo } from "../componentes/Formato";
+import { Icone, IconeAcertos, IconeDoTipo } from "../componentes/Icone";
 import { ConvitesDeRats, NovoRats, SaldoDoRats } from "../componentes/ListaDeRats";
 import { NovaWaquinha } from "../componentes/NovaWaquinha";
 import { Paginacao } from "../componentes/Paginacao";
@@ -23,7 +23,34 @@ const CRIACOES = [
 ] as const;
 
 const enderecoDe = (g: GrupoNaLista) =>
-  g.tipo === "rats" ? `#/rats/${g.id}` : g.souCriador ? `#/vaquinhas/${g.id}` : `#/participo/${g.id}`;
+  g.tipo === "acerto" ? `#/acertos/${g.id}` : g.tipo === "rats" ? `#/rats/${g.id}` : g.souCriador ? `#/vaquinhas/${g.id}` : `#/participo/${g.id}`;
+
+/** Acerto na lista única: o guaxinim e o selo o distinguem de Waquinhas e Rats; o toque abre os detalhes. */
+function CartaoDoAcerto({ item }: { item: GrupoNaLista }) {
+  const a = item.acerto!;
+  return (
+    <li className="item-acerto">
+      <a href={enderecoDe(item)}>
+        <span className="icone-categoria">
+          <IconeAcertos />
+        </span>
+        <span className="grupo-corpo">
+          <strong>{nomeProprio(item.nome)}</strong>
+          <span className="apoio">
+            Acerto · {a.descricao.length > 40 ? `${a.descricao.slice(0, 40)}…` : a.descricao} · {dataCurta(item.atualizadoEm)}
+          </span>
+          <span className="grupo-valores">
+            <span className={`selo-acerto ${a.tipo}`}>{a.tipo === "receber" ? "A receber" : "A pagar"}</span> Falta {moeda(a.restante)} de {moeda(a.total)}
+          </span>
+          <span className="apoio">
+            {a.parcelas !== null && `${a.quitadas}/${a.parcelas} parcelas quitadas · próximo `}
+            {a.parcelas !== null ? dia(a.vencimento) : `Data ${dia(a.vencimento)}`}
+          </span>
+        </span>
+      </a>
+    </li>
+  );
+}
 
 export function Waquinhas() {
   const [dados, setDados] = useState<Pagina<GrupoNaLista> | null>(null);
@@ -105,11 +132,14 @@ export function Waquinhas() {
         </p>
       ) : dados.itens.length === 0 ? (
         <p className="vazio">
-          {filtro.busca.trim() ? `Nenhum grupo com “${filtro.busca.trim()}”. Tente outro nome.` : "Você ainda não faz parte de nenhum grupo. Crie o primeiro acima."}
+          {filtro.busca.trim() ? `Nenhum grupo com “${filtro.busca.trim()}”. Tente outro nome.` : "Você ainda não tem grupos nem acertos em aberto. Crie o primeiro grupo acima."}
         </p>
       ) : (
         <ul className="grupos">
-          {dados.itens.map((g) => (
+          {dados.itens.map((g) =>
+            g.tipo === "acerto" ? (
+              <CartaoDoAcerto key={`acerto-${g.id}`} item={g} />
+            ) : (
             <li key={`${g.tipo}-${g.id}`} className={g.pendencias > 0 ? "com-pendencia" : undefined}>
               <a href={enderecoDe(g)}>
                 {g.temImagem ? (
@@ -157,7 +187,8 @@ export function Waquinhas() {
               </a>
               {(g.tipo === "rats" || g.souCriador) && <BotaoDeConvite tipo={g.tipo} id={g.id} nome={g.nome} />}
             </li>
-          ))}
+            ),
+          )}
         </ul>
       )}
       <div className="filtros rodape">

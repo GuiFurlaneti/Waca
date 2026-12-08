@@ -18,7 +18,7 @@ import { NaoEncontrada } from "./telas/NaoEncontrada";
 const CONVITE_PENDENTE = "waca:convite";
 
 type Sessao = { pessoaId: string; email: string; administrador: boolean; trocarSenha: boolean } | null | "carregando";
-type Rota = { tipo: "inicio" } | { tipo: "entrar" } | { tipo: "perfil" } | { tipo: "waquinhas" } | { tipo: "acertos" } | { tipo: "vaquinha"; id: string } | { tipo: "rats"; id: string } | { tipo: "participacao"; id: string } | { tipo: "convite"; token: string } | { tipo: "desconhecida" };
+type Rota = { tipo: "inicio" } | { tipo: "entrar" } | { tipo: "perfil" } | { tipo: "waquinhas" } | { tipo: "acertos"; abrir?: string } | { tipo: "vaquinha"; id: string } | { tipo: "rats"; id: string } | { tipo: "participacao"; id: string } | { tipo: "convite"; token: string } | { tipo: "desconhecida" };
 
 /** Rotas por hash: "#/" Home, "#/entrar", "#/waquinhas", "#/perfil", "#/vaquinhas/<id>" (organizador) e "#/participo/<id>". */
 function lerRota(): Rota {
@@ -28,6 +28,8 @@ function lerRota(): Rota {
   if (hash === "#/perfil" || hash === "#/conta") return { tipo: "perfil" };
   if (hash === "#/waquinhas") return { tipo: "waquinhas" };
   if (hash === "#/acertos") return { tipo: "acertos" };
+  const acerto = /^#\/acertos\/([0-9a-fA-F-]{36})$/.exec(hash)?.[1];
+  if (acerto) return { tipo: "acertos", abrir: acerto };
   const token = /^#\/convite\/([A-Za-z0-9_-]{20,100})$/.exec(hash)?.[1];
   if (token) return { tipo: "convite", token };
   const id = /^#\/vaquinhas\/([0-9a-fA-F-]{36})$/.exec(hash)?.[1];
@@ -172,7 +174,7 @@ export function App() {
     case "waquinhas":
       return comNavegacao("waquinhas", <Waquinhas />);
     case "acertos":
-      return comNavegacao("acertos", <Acertos />);
+      return comNavegacao("acertos", <Acertos abrir={rota.abrir} />);
     case "convite":
       return comNavegacao("waquinhas", <ConviteRecebidoPorLink key={rota.token} token={rota.token} />);
     case "rats":

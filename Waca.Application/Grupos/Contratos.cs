@@ -47,7 +47,15 @@ public sealed record GrupoNaLista(
     decimal? APagar,
     decimal? Saldo,
     decimal? Despesas,
-    int Pendencias);
+    int Pendencias,
+    // Só nos Acertos (tipo "acerto"): o compromisso inteiro, com a próxima parcela em aberto.
+    string? AcertoTipo = null,
+    string? Descricao = null,
+    DateOnly? Vencimento = null,
+    decimal? Total = null,
+    decimal? Restante = null,
+    int? Parcelas = null,
+    int? Quitadas = null);
 
 public sealed record MembroAtivo(Guid PessoaId, string Nome, bool Criador, bool SouEu);
 
