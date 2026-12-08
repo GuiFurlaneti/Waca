@@ -568,7 +568,8 @@ label.confirmacao input { width: 1.2rem; height: 1.2rem; flex: none; margin: 0; 
 .criar .criar-item .info-caixa button.info .bi { font-size: 15px; width: auto; height: auto; }
 .criar-item .explicacao { top: 38px; width: min(15rem, calc(100vw - 3rem)); }
 .criar-item:first-child .explicacao { left: 0; right: auto; }
-.criar-item:nth-child(2) .explicacao { left: 50%; right: auto; transform: translateX(-50%); }
+/* O cartão da direita abre a caixa para a esquerda: centralizada, ela passava da borda e alargava a página. */
+.criar-item:nth-child(2) .explicacao { left: auto; right: 0; }
 
 /* Entrada */
 .entrada .logo { width: 190px; margin: 0 auto 24px; }
