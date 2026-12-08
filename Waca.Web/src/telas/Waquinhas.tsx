@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { listarGrupos, urlDaImagemDoGrupo,type GrupoNaLista, type Ordenacao, type Pagina } from "../api";
 import { Cabecalho } from "../componentes/Cabecalho";
-import { BotaoInfo } from "../componentes/BotaoInfo";
+import { MODOS, PainelDoModo } from "../componentes/Modos";
 import { BotaoDeConvite } from "../componentes/ConviteDoGrupo";
 import { dataCurta, dia, moeda, nomeProprio, titulo } from "../componentes/Formato";
 import { Icone, IconeAcertos, IconeDoTipo } from "../componentes/Icone";
@@ -18,8 +18,14 @@ const ORDENACOES: { valor: Ordenacao; texto: string }[] = [
 ];
 
 const CRIACOES = [
-  { tipo: "waquinha", nome: "Waquinha", subtitulo: "Juntar para um objetivo", explicacao: "Crie uma arrecadação com meta financeira e cotas individuais para organizar contribuições de um grupo." },
-  { tipo: "rats", nome: "Rats", subtitulo: "Dividir uma despesa", explicacao: "Compartilhe despesas entre participantes, registrando quem pagou e calculando automaticamente os créditos e débitos de cada pessoa." },
+  { tipo: "waquinha", subtitulo: "Juntar para um objetivo" },
+  { tipo: "rats", subtitulo: "Dividir uma despesa" },
+] as const;
+
+const FILTROS = [
+  { valor: "", texto: "Todos" },
+  { valor: "waquinha", texto: "Waquinhas" },
+  { valor: "rats", texto: "Rats" },
 ] as const;
 
 const enderecoDe = (g: GrupoNaLista) =>
@@ -52,11 +58,19 @@ function CartaoDoAcerto({ item }: { item: GrupoNaLista }) {
   );
 }
 
-export function Waquinhas() {
+export function Waquinhas({ criar }: { criar?: "waquinha" | "rats" }) {
   const [dados, setDados] = useState<Pagina<GrupoNaLista> | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [criando, setCriando] = useState<"waquinha" | "rats" | null>(null);
-  const [filtro, setFiltro] = useState({ busca: "", ordenacao: "recentes" as Ordenacao, pagina: 1, tamanho: 10 });
+  const [conhecendo, setConhecendo] = useState<"waquinha" | "rats" | null>(null);
+
+  // Endereço "#/waquinhas/criar/<modo>": abre o formulário uma vez e volta ao endereço da lista.
+  useEffect(() => {
+    if (!criar) return;
+    setCriando(criar);
+    window.history.replaceState(null, "", "#/waquinhas");
+  }, [criar]);
+  const [filtro, setFiltro] = useState({ busca: "", tipo: "" as "" | "waquinha" | "rats", ordenacao: "recentes" as Ordenacao, pagina: 1, tamanho: 10 });
   const [recarga, setRecarga] = useState(0);
   // Aviso deixado pela tela anterior (por exemplo, depois de excluir um grupo).
   const [aviso] = useState(() => window.sessionStorage.getItem("waca:aviso"));
@@ -95,15 +109,27 @@ export function Waquinhas() {
           <div key={c.tipo} className="criar-item">
             <button type="button" className={`criar-card ${c.tipo}`} onClick={() => setCriando(c.tipo)}>
               <IconeDoTipo tipo={c.tipo} />
-              <strong>Criar {c.nome}</strong>
+              <strong>Criar {MODOS[c.tipo].titulo}</strong>
               <small>{c.subtitulo}</small>
             </button>
-            <BotaoInfo rotulo={`O que é ${c.nome}`} texto={c.explicacao} />
+            <button type="button" className="info" aria-label={`Conhecer ${MODOS[c.tipo].titulo}`} aria-haspopup="dialog" onClick={() => setConhecendo(c.tipo)}>
+              <Icone nome="info-circle" />
+            </button>
           </div>
         ))}
       </div>
       <NovaWaquinha aberto={criando === "waquinha"} aoFechar={() => setCriando(null)} />
       <NovoRats aberto={criando === "rats"} aoFechar={() => setCriando(null)} />
+      {conhecendo && (
+        <PainelDoModo
+          modo={conhecendo}
+          aoFechar={() => setConhecendo(null)}
+          aoAgir={() => {
+            setConhecendo(null);
+            setCriando(conhecendo);
+          }}
+        />
+      )}
 
       <ConvitesDeRats aoMudar={() => setRecarga((n) => n + 1)} />
 
@@ -118,6 +144,29 @@ export function Waquinhas() {
           onChange={(e) => setFiltro({ ...filtro, busca: e.target.value, pagina: 1 })}
         />
       </div>
+      <div className="abas" role="group" aria-label="Filtrar grupos">
+        {FILTROS.map((f) => (
+          <button key={f.valor} type="button" aria-pressed={filtro.tipo === f.valor} onClick={() => setFiltro({ ...filtro, tipo: f.valor, pagina: 1 })}>
+            {f.texto}
+          </button>
+        ))}
+      </div>
+      <div className="filtros">
+        <select aria-label="Ordenar" value={filtro.ordenacao} onChange={(e) => setFiltro({ ...filtro, ordenacao: e.target.value as Ordenacao, pagina: 1 })}>
+          {ORDENACOES.map((o) => (
+            <option key={o.valor} value={o.valor}>
+              {o.texto}
+            </option>
+          ))}
+        </select>
+        <select aria-label="Itens por página" value={filtro.tamanho} onChange={(e) => setFiltro({ ...filtro, tamanho: Number(e.target.value), pagina: 1 })}>
+          {[10, 15, 20].map((n) => (
+            <option key={n} value={n}>
+              {n} por página
+            </option>
+          ))}
+        </select>
+      </div>
 
       {erro ? (
         <div role="alert">
@@ -131,9 +180,23 @@ export function Waquinhas() {
           Carregando…
         </p>
       ) : dados.itens.length === 0 ? (
-        <p className="vazio">
-          {filtro.busca.trim() ? `Nenhum grupo com “${filtro.busca.trim()}”. Tente outro nome.` : "Você ainda não tem grupos nem acertos em aberto. Crie o primeiro grupo acima."}
-        </p>
+        filtro.busca.trim() || filtro.tipo ? (
+          <p className="vazio">{filtro.busca.trim() ? `Nenhum grupo com “${filtro.busca.trim()}”. Tente outro nome.` : "Nenhum grupo deste tipo ainda."}</p>
+        ) : (
+          <div className="vazio-ilustrado">
+            <img src="/ilustracoes/EMPTY-01-sem-grupos.webp" alt="" width={640} height={364} />
+            <strong>Qual vai ser o primeiro plano?</strong>
+            <p>Crie uma Waquinha ou um Rats para começar.</p>
+            <div>
+              <button type="button" className="principal pequeno" onClick={() => setCriando("waquinha")}>
+                Criar Waquinha
+              </button>
+              <button type="button" className="secundario" onClick={() => setCriando("rats")}>
+                Criar Rats
+              </button>
+            </div>
+          </div>
+        )
       ) : (
         <ul className="grupos">
           {dados.itens.map((g) =>
@@ -191,22 +254,6 @@ export function Waquinhas() {
           )}
         </ul>
       )}
-      <div className="filtros rodape">
-        <select aria-label="Ordenar" value={filtro.ordenacao} onChange={(e) => setFiltro({ ...filtro, ordenacao: e.target.value as Ordenacao, pagina: 1 })}>
-          {ORDENACOES.map((o) => (
-            <option key={o.valor} value={o.valor}>
-              {o.texto}
-            </option>
-          ))}
-        </select>
-        <select aria-label="Itens por página" value={filtro.tamanho} onChange={(e) => setFiltro({ ...filtro, tamanho: Number(e.target.value), pagina: 1 })}>
-          {[10, 15, 20].map((n) => (
-            <option key={n} value={n}>
-              {n} por página
-            </option>
-          ))}
-        </select>
-      </div>
       {dados && <Paginacao pagina={dados.pagina} total={dados.total} totalDePaginas={dados.totalDePaginas} aoMudar={(pagina) => setFiltro({ ...filtro, pagina })} />}
     </main>
   );

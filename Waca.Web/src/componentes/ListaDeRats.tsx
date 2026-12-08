@@ -81,6 +81,7 @@ export function NovoRats({ aberto, aoFechar }: { aberto: boolean; aoFechar: () =
       titulo="Novo Rats"
       exemplo="Ex.: Rolê de sexta"
       confirmar="Criar Rats"
+      resumo={[["Imagem", imagem?.name ?? "Sem imagem"]]}
       aoFechar={() => {
         if (criado.current) recomecar();
         aoFechar();

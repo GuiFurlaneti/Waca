@@ -35,6 +35,12 @@ public static class OrigemFinanceira
 /// <summary>Quanto cada funcionalidade contribui para os valores em aberto.</summary>
 public sealed record TotalDaOrigem(string Origem, decimal AReceber, decimal APagar);
 
+/// <summary>
+/// Acertos da pessoa para o Início: o que falta no total e as parcelas vencidas ou que vencem até <see cref="Ate"/>.
+/// Não dependem do grupo escolhido, porque Acertos não pertencem a grupo nenhum.
+/// </summary>
+public sealed record AcertosNoPainel(decimal AReceber, decimal APagar, bool Tem, DateOnly Hoje, DateOnly Ate, IReadOnlyList<Acerto> Vencimentos);
+
 public sealed record PainelDaPessoa(
     decimal Saldo,
     decimal AReceber,
@@ -46,7 +52,8 @@ public sealed record PainelDaPessoa(
     IReadOnlyList<Gasto> PrincipaisGastos,
     IReadOnlyList<Movimento> Movimentos,
     IReadOnlyList<PontoDoSaldo> Evolucao,
-    IReadOnlyList<TotalDaOrigem> Origens);
+    IReadOnlyList<TotalDaOrigem> Origens,
+    AcertosNoPainel Acertos);
 
 /// <summary>
 /// Painel financeiro da própria pessoa, calculado só a partir dos registros (nada de saldo gravado à parte).
@@ -64,8 +71,12 @@ public sealed class ConsultarPainel(
     IRepositorioFinanceiro financeiro,
     IRepositorioDeRegistros registros,
     IRepositorioRats rats,
-    IRepositorioDeAcertos acertos)
+    IRepositorioDeAcertos acertos,
+    TimeProvider relogio)
 {
+    private const int DiasDeVencimentos = 7;
+    private const int MaximoDeVencimentos = 3;
+
     private sealed record Parte(GrupoNoPainel Grupo, decimal Pago, List<Movimento> Movimentos, List<Gasto> Gastos);
 
     /// <exception cref="RatsNaoEncontradoException">O grupo pedido não é um grupo da pessoa.</exception>
@@ -116,9 +127,15 @@ public sealed class ConsultarPainel(
             .ToList();
         var grupos = escolhidas.Select(p => p.Grupo).ToList();
 
+        var hoje = Calendario.Dia(relogio.GetUtcNow());
+        var ate = hoje.AddDays(DiasDeVencimentos);
+        var meusTotais = await acertos.TotaisAsync(eu, ct);
+        var meusAcertos = new AcertosNoPainel(meusTotais.AReceber, meusTotais.APagar, await acertos.TemAlgumAsync(eu, ct), hoje, ate,
+            await acertos.VencimentosAsync(eu, ate, MaximoDeVencimentos, ct));
+
         // Um grupo escolhido não inclui Acertos, que não pertencem a grupo nenhum.
         var pendentes = grupoId is null && (string.IsNullOrEmpty(origem) || origem == OrigemFinanceira.Acertos)
-            ? await acertos.TotaisAsync(eu, ct)
+            ? meusTotais
             : new TotaisDeAcertos(0m, 0m);
         TotalDaOrigem De(string nome, string tipo)
         {
@@ -147,7 +164,8 @@ public sealed class ConsultarPainel(
             [.. escolhidas.SelectMany(p => p.Gastos).OrderByDescending(g => g.Valor).ThenByDescending(g => g.Data).Take(5)],
             [.. Enumerable.Reverse(movimentos).Take(15)],
             evolucao,
-            origens);
+            origens,
+            meusAcertos);
     }
 
     private static Parte DaWaquinha(MinhaParticipacaoResumo minha, Participacao p, IReadOnlyList<RegistroDePagamento> meus)

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ErroDaApi, EVENTO_SESSAO_EXPIRADA, eu, obterPerfil } from "./api";
+import { ErroDaApi, EVENTO_SESSAO_EXPIRADA, eu, listarConvitesDeRats, listarConvitesRecebidos, listarGrupos, obterPerfil, salvarPrimeiroAcesso } from "./api";
 import { NavegacaoInferior, type Secao } from "./componentes/NavegacaoInferior";
 import { BoasVindas } from "./telas/BoasVindas";
 import { Inicio } from "./telas/Inicio";
@@ -13,12 +13,13 @@ import { Acertos } from "./telas/Acertos";
 import { ConviteRecebidoPorLink } from "./telas/ConviteRecebidoPorLink";
 import { MinhaParticipacao } from "./telas/MinhaParticipacao";
 import { NaoEncontrada } from "./telas/NaoEncontrada";
+import { PrimeiraExperiencia } from "./telas/PrimeiraExperiencia";
 
 /** Guarda o link aberto antes do login, para voltar a ele depois de entrar. */
 const CONVITE_PENDENTE = "waca:convite";
 
 type Sessao = { pessoaId: string; email: string; administrador: boolean; trocarSenha: boolean } | null | "carregando";
-type Rota = { tipo: "inicio" } | { tipo: "entrar" } | { tipo: "perfil" } | { tipo: "waquinhas" } | { tipo: "acertos"; abrir?: string } | { tipo: "vaquinha"; id: string } | { tipo: "rats"; id: string } | { tipo: "participacao"; id: string } | { tipo: "convite"; token: string } | { tipo: "desconhecida" };
+type Rota = { tipo: "inicio" } | { tipo: "entrar" } | { tipo: "perfil"; avisos?: boolean } | { tipo: "waquinhas"; criar?: "waquinha" | "rats" } | { tipo: "acertos"; abrir?: string } | { tipo: "vaquinha"; id: string } | { tipo: "rats"; id: string } | { tipo: "participacao"; id: string } | { tipo: "convite"; token: string } | { tipo: "desconhecida" };
 
 /** Rotas por hash: "#/" Home, "#/entrar", "#/waquinhas", "#/perfil", "#/vaquinhas/<id>" (organizador) e "#/participo/<id>". */
 function lerRota(): Rota {
@@ -26,8 +27,12 @@ function lerRota(): Rota {
   if (hash === "" || hash === "#" || hash === "#/") return { tipo: "inicio" };
   if (hash === "#/entrar") return { tipo: "entrar" };
   if (hash === "#/perfil" || hash === "#/conta") return { tipo: "perfil" };
+  if (hash === "#/perfil/notificacoes") return { tipo: "perfil", avisos: true };
   if (hash === "#/waquinhas") return { tipo: "waquinhas" };
+  const criar = /^#\/waquinhas\/criar\/(waquinha|rats)$/.exec(hash)?.[1];
+  if (criar) return { tipo: "waquinhas", criar: criar as "waquinha" | "rats" };
   if (hash === "#/acertos") return { tipo: "acertos" };
+  if (hash === "#/acertos/novo") return { tipo: "acertos", abrir: "novo" };
   const acerto = /^#\/acertos\/([0-9a-fA-F-]{36})$/.exec(hash)?.[1];
   if (acerto) return { tipo: "acertos", abrir: acerto };
   const token = /^#\/convite\/([A-Za-z0-9_-]{20,100})$/.exec(hash)?.[1];
@@ -84,12 +89,35 @@ export function App() {
 
   // A escolha de tema acompanha a conta: ao entrar, vale a que foi salva em qualquer aparelho.
   const conta = sessao && sessao !== "carregando" && !sessao.trocarSenha ? sessao.pessoaId : null;
+  // A primeira experiência também é da conta. "verificando" segura o Início até saber se ela cabe.
+  const [primeira, setPrimeira] = useState<"verificando" | "boas-vindas" | "escolha" | null>("verificando");
   useEffect(() => {
+    setPrimeira("verificando");
     if (!conta) return;
-    obterPerfil()
-      .then((p) => p.tema && window.wacaTema.definir(p.tema))
-      // Sem resposta, continua o tema deste aparelho; as telas mostram os próprios erros.
-      .catch(() => {});
+    let atual = true;
+    void (async () => {
+      try {
+        const p = await obterPerfil();
+        if (p.tema) window.wacaTema.definir(p.tema);
+        if (p.primeiroAcesso === "em_andamento") return atual && setPrimeira("escolha");
+        if (p.primeiroAcesso !== null) return atual && setPrimeira(null);
+        const [grupos, convites, convitesDeRats] = await Promise.all([
+          listarGrupos({ busca: "", ordenacao: "recentes", pagina: 1, tamanho: 5 }),
+          listarConvitesRecebidos(),
+          listarConvitesDeRats(),
+        ]);
+        if (grupos.total === 0 && convites.length === 0 && convitesDeRats.length === 0) return atual && setPrimeira("boas-vindas");
+        // Quem já usa o app não é interrompido.
+        if (grupos.total > 0) await salvarPrimeiroAcesso("concluido");
+        if (atual) setPrimeira(null);
+      } catch {
+        // Sem resposta, segue para o app; as telas mostram os próprios erros.
+        if (atual) setPrimeira(null);
+      }
+    })();
+    return () => {
+      atual = false;
+    };
   }, [conta]);
 
   // Uma ação autenticada recebeu 401: a sessão terminou. Volta para a entrada com um aviso.
@@ -161,7 +189,32 @@ export function App() {
       />
     );
 
-  const email = sessao.email;
+  // Só o Início cede lugar: quem chega por convite ou por outro endereço vai direto ao destino.
+  if (rota.tipo === "inicio" || rota.tipo === "entrar") {
+    if (primeira === "verificando")
+      return (
+        <main className="pagina" aria-busy="true">
+          <p className="apoio">Carregando…</p>
+        </main>
+      );
+    if (primeira)
+      return (
+        <PrimeiraExperiencia
+          passo={primeira}
+          aoMudarPasso={(passo) => {
+            setPrimeira(passo);
+            // A falha ao gravar não impede de continuar; no pior caso, a tela volta no próximo acesso.
+            if (passo === "escolha") void salvarPrimeiroAcesso("em_andamento").catch(() => {});
+          }}
+          aoEncerrar={(estado, destino) => {
+            setPrimeira(null);
+            void salvarPrimeiroAcesso(estado).catch(() => {});
+            window.location.hash = destino;
+          }}
+        />
+      );
+  }
+
   const comNavegacao = (secao: Secao, tela: React.ReactNode) => (
     <div className="com-navegacao">
       {tela}
@@ -170,9 +223,9 @@ export function App() {
   );
   switch (rota.tipo) {
     case "perfil":
-      return comNavegacao("perfil", <MeuPerfil aoSair={aoSair} administrador={sessao.administrador} />);
+      return comNavegacao("perfil", <MeuPerfil aoSair={aoSair} administrador={sessao.administrador} abrirAvisos={rota.avisos} />);
     case "waquinhas":
-      return comNavegacao("waquinhas", <Waquinhas />);
+      return comNavegacao("waquinhas", <Waquinhas criar={rota.criar} />);
     case "acertos":
       return comNavegacao("acertos", <Acertos abrir={rota.abrir} />);
     case "convite":
@@ -185,7 +238,7 @@ export function App() {
       return comNavegacao("waquinhas", <DetalheDaVaquinha key={rota.id} id={rota.id} />);
     case "inicio":
     case "entrar":
-      return comNavegacao("inicio", <Inicio email={email} />);
+      return comNavegacao("inicio", <Inicio />);
     default:
       return <NaoEncontrada />;
   }

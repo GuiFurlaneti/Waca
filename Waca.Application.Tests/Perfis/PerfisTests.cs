@@ -33,6 +33,14 @@ internal sealed class RepositorioDePerfisFalso : IRepositorioPerfis
         return Task.CompletedTask;
     }
 
+    public List<string> PrimeirosAcessos { get; } = [];
+
+    public Task SalvarPrimeiroAcessoAsync(Guid pessoaId, string estado, CancellationToken cancellationToken)
+    {
+        PrimeirosAcessos.Add(estado);
+        return Task.CompletedTask;
+    }
+
     public Task SalvarFotoAsync(Guid pessoaId, Foto? foto, CancellationToken cancellationToken)
     {
         if (foto is null)

@@ -45,7 +45,7 @@ public class MigrationTests(ServidorPostgres servidor)
         var tabelas = await banco.ConsultarAsync(
             "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name");
 
-        Assert.Equal(["__EFMigrationsHistory", "acertos", "acertos_alteracoes", "acertos_pagamentos", "alteracoes_cota", "chaves_pix", "convites", "detalhes_rats", "detalhes_vaquinha", "edicoes_de_grupo", "exclusoes_de_grupo", "idempotencia_vaquinhas", "links_convite", "pagamentos", "participacoes", "pendencias", "pendencias_partes", "perfis", "rats", "rats_convites", "rats_lancamentos", "rats_membros", "rats_operacoes", "rats_parcelas", "saidas", "vaquinhas"], tabelas.Select(l => (string)l[0]!));
+        Assert.Equal(["__EFMigrationsHistory", "acertos", "acertos_alteracoes", "acertos_pagamentos", "alteracoes_cota", "chaves_pix", "convites", "detalhes_rats", "detalhes_vaquinha", "edicoes_de_grupo", "exclusoes_de_grupo", "idempotencia_vaquinhas", "links_convite", "notificacoes", "notificacoes_preferencias", "pagamentos", "participacoes", "pendencias", "pendencias_partes", "perfis", "rats", "rats_convites", "rats_lancamentos", "rats_membros", "rats_operacoes", "rats_parcelas", "saidas", "vaquinhas"], tabelas.Select(l => (string)l[0]!));
     }
 
     [Fact]

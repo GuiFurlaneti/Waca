@@ -20,6 +20,8 @@ public sealed record PedidoDeChavePix(string? Tipo, string? Valor)
 
 public sealed record PedidoDeTema(string? Tema);
 
+public sealed record PedidoDePrimeiroAcesso(string? Estado);
+
 /// <summary>Imagem em Base64 (PNG, JPEG ou WebP, até 1 MB).</summary>
 public sealed record PedidoDeFoto(string? Conteudo)
 {
@@ -29,7 +31,7 @@ public sealed record PedidoDeFoto(string? Conteudo)
 public sealed record RespostaDeChavePix(Guid Id, string Tipo, string Valor);
 
 public sealed record RespostaDoPerfil(string Email, string? Nome, string? Telefone, string? CpfMascarado, bool TemFoto, IReadOnlyList<RespostaDeChavePix> ChavesPix, bool MostrarTelefone,
-    bool EmailEditavel = false, bool CpfDeAcesso = false, string? Tema = null, string? Apelido = null);
+    bool EmailEditavel = false, bool CpfDeAcesso = false, string? Tema = null, string? Apelido = null, string? PrimeiroAcesso = null);
 
 /// <summary>Perfil da própria pessoa (<c>/api/perfil</c>). Não existe rota para o perfil de terceiros.</summary>
 public static class EndpointsDePerfil
@@ -65,6 +67,13 @@ public static class EndpointsDePerfil
             ExecutarAsync(logs, async () =>
             {
                 await casos.DefinirTemaAsync(p?.Tema, ct);
+                return Results.NoContent();
+            }));
+
+        grupo.MapPost("primeiro-acesso", (PedidoDePrimeiroAcesso? p, MeuPerfilCasosDeUso casos, ILoggerFactory logs, CancellationToken ct) =>
+            ExecutarAsync(logs, async () =>
+            {
+                await casos.DefinirPrimeiroAcessoAsync(p?.Estado, ct);
                 return Results.NoContent();
             }));
 
@@ -131,7 +140,7 @@ public static class EndpointsDePerfil
     }
 
     private static RespostaDoPerfil Converter(MeuPerfil p) =>
-        new(p.Email, p.Nome, p.Telefone, p.CpfMascarado, p.TemFoto, [.. p.ChavesPix.Select(Converter)], p.MostrarTelefone, Tema: p.Tema, Apelido: p.Apelido);
+        new(p.Email, p.Nome, p.Telefone, p.CpfMascarado, p.TemFoto, [.. p.ChavesPix.Select(Converter)], p.MostrarTelefone, Tema: p.Tema, Apelido: p.Apelido, PrimeiroAcesso: p.PrimeiroAcesso);
 
     private static async Task<IResult> ExecutarAsync(ILoggerFactory logs, Func<Task<IResult>> acao)
     {

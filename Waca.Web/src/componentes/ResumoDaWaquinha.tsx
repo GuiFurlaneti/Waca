@@ -4,24 +4,15 @@ import { mensagemDe } from "../mensagens";
 import { categoria } from "./Categorias";
 import { moeda, nomeProprio, titulo } from "./Formato";
 import { Foto } from "./GradeDeMembros";
-import { Icone } from "./Icone";
 import { Modal } from "./Modal";
 import { cotaQuitada } from "./SituacaoDaCota";
 
-/** Botão (i) do topo da Waquinha: abre o resumo dela e das cotas. */
-export function BotaoDeResumo({ id, dados, imagem }: { id: string; dados: CabecalhoDoGrupo; imagem: number }) {
-  const [aberto, setAberto] = useState(false);
+/** Resumo da Waquinha, aberto pelo menu do grupo. */
+export function ModalDoResumo({ id, dados, imagem, aoFechar }: { id: string; dados: CabecalhoDoGrupo; imagem: number; aoFechar: () => void }) {
   return (
-    <>
-      <button type="button" className="botao-resumo" onClick={() => setAberto(true)} aria-label="Resumo da Waquinha" title="Resumo">
-        <Icone nome="info-lg" />
-      </button>
-      {aberto && (
-        <Modal titulo="Resumo da Waquinha" aoFechar={() => setAberto(false)}>
-          <Resumo id={id} dados={dados} imagem={imagem} />
-        </Modal>
-      )}
-    </>
+    <Modal titulo="Resumo da Waquinha" aoFechar={aoFechar}>
+      <Resumo id={id} dados={dados} imagem={imagem} />
+    </Modal>
   );
 }
 
@@ -51,7 +42,7 @@ function Resumo({ id, dados, imagem }: { id: string; dados: CabecalhoDoGrupo; im
           <dd>{dados.participantes}</dd>
         </div>
         <div>
-          <dt>Valor prospectado</dt>
+          <dt>Valor estimado</dt>
           <dd>{dados.valorProspectado ? moeda(dados.valorProspectado) : "Não definido"}</dd>
         </div>
         <div>

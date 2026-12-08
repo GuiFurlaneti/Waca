@@ -40,6 +40,14 @@ public class RatsHttpTests(ServidorPostgres servidor)
         Assert.Equal(HttpStatusCode.NoContent, despesa.StatusCode);
         var visao = await VerAsync(pedro, id);
         Assert.Equal(["50.00", "-50.00"], visao.Membros.Select(m => m.Saldo));
+        // Quem entra no mesmo instante é ordenado pelo identificador: o pagador é o primeiro da lista, seja quem for.
+        foreach (var cliente in new[] { joao, pedro })
+        {
+            var minha = await VerAsync(cliente, id);
+            var soOPagador = minha.Membros.Single(m => m.SouEu).PessoaId == idJoao;
+            Assert.Equal(soOPagador ? ("100.01", "50.01", "100.01") : ("100.01", "50.00", "0.00"), (minha.TotalDeDespesas, minha.MinhaParte, minha.JaAdiantei));
+            Assert.Equal([idJoao], minha.Pagadores);
+        }
         var operacoes = (await (await pedro.GetAsync($"/api/rats/{id}/operacoes")).Content.ReadFromJsonAsync<Waca.Api.Grupos.RespostaPaginada<RespostaDeOperacao>>(Ct))!;
         Assert.Equal(["50.01", "50.00"], operacoes.Itens[0].Parcelas.OrderByDescending(p => p.Valor).Select(p => p.Valor));
         Assert.Equal(HttpStatusCode.NotFound, (await fora.GetAsync($"/api/rats/{id}")).StatusCode);

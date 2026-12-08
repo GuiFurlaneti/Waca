@@ -51,7 +51,7 @@ public class PainelTests
         await casos.RegistrarDespesaAsync(id, new DadosDaDespesa("Pizza", "100", Eu, new DateOnly(2026, 12, 4), [Eu, Outro], null, "alimento"), null, TestContext.Current.CancellationToken);
 
         var acertos = new RepositorioDeAcertosFalso { Totais = totais ?? new(0m, 0m) };
-        return (new ConsultarPainel(new AtorFixo(Eu), convites, financeiro, financeiro, rats, acertos), id);
+        return (new ConsultarPainel(new AtorFixo(Eu), convites, financeiro, financeiro, rats, acertos, new RelogioFixo(Dia1.AddDays(5))), id);
     }
 
     [Fact]

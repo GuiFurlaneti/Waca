@@ -4,6 +4,7 @@ import { App } from "./App";
 import { InstalarApp } from "./componentes/InstalarApp";
 import "bootstrap-icons/font/bootstrap-icons.css";
 import "./estilos.css";
+import "./inicio.css";
 
 createRoot(document.getElementById("raiz")!).render(
   <StrictMode>

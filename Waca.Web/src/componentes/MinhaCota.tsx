@@ -11,7 +11,7 @@ const reais = (c: number) => moeda((c / 100).toFixed(2));
  * Situação da própria cota: quanto é, quanto já foi pago, quanto falta e o percentual quitado. Vem do servidor a cada
  * mudança de `versao`. Quem organiza sem ter cota (Waquinhas antigas) pode entrar por aqui, quando há `aoEntrar`.
  */
-export function MinhaCota({ vaquinhaId, versao, aoEntrar }: { vaquinhaId: string; versao: number; aoEntrar?: () => void }) {
+export function MinhaCota({ vaquinhaId, versao, aoEntrar, acao }: { vaquinhaId: string; versao: number; aoEntrar?: () => void; acao?: React.ReactNode }) {
   // undefined: carregando; null: não participa.
   const [visao, setVisao] = useState<VisaoDoParticipante | null | undefined>(undefined);
   const [erro, setErro] = useState<string | null>(null);
@@ -29,7 +29,13 @@ export function MinhaCota({ vaquinhaId, versao, aoEntrar }: { vaquinhaId: string
         {erro}
       </p>
     );
-  if (visao === null) return aoEntrar ? <EntrarNaWaquinha vaquinhaId={vaquinhaId} aoEntrar={aoEntrar} /> : null;
+  if (visao === null)
+    return (
+      <>
+        {aoEntrar && <EntrarNaWaquinha vaquinhaId={vaquinhaId} aoEntrar={aoEntrar} />}
+        {acao}
+      </>
+    );
   if (!visao) return null;
 
   const cota = centavos(visao.minhaCota);
@@ -40,36 +46,39 @@ export function MinhaCota({ vaquinhaId, versao, aoEntrar }: { vaquinhaId: string
   const percentual = cota > 0 ? Math.floor((pago * 100) / cota) : 0;
 
   return (
-    <section className="secao" aria-labelledby="minha-cota">
-      <div className="titulo-com-info">
-        <h2 id="minha-cota">Minha cota</h2>
-        <BotaoInfo rotulo="O que é a cota?" texto="Cota é o valor que você combinou de pagar nesta Waquinha. O que falta é a cota menos os seus pagamentos confirmados. Só o organizador pode alterá-la." />
+    <section className="contribuicao" aria-labelledby="minha-cota">
+      <div className="contribuicao-topo">
+        <div className="titulo-com-info">
+          <h2 id="minha-cota">Minha contribuição</h2>
+          <BotaoInfo rotulo="O que é a cota?" texto="Cota é o valor que você combinou de pagar nesta Waquinha. O que falta é a cota menos os seus pagamentos confirmados. Só o organizador pode alterá-la." />
+        </div>
+        <span className={falta === 0 ? "selo-situacao quitado" : "selo-situacao pendente"}>{falta === 0 ? "Quitada" : "Em andamento"}</span>
       </div>
-      <dl className="resumo-cota">
-        <div>
-          <dt>Minha cota</dt>
-          <dd>{reais(cota)}</dd>
-        </div>
-        <div>
-          <dt>Já paguei</dt>
-          <dd>{reais(pago)}</dd>
-        </div>
-        <div>
-          <dt>Falta pagar</dt>
-          <dd>{reais(falta)}</dd>
-        </div>
-        <div>
-          <dt>Quitado</dt>
-          <dd>{percentual}%</dd>
-        </div>
-      </dl>
+      <p className="contribuicao-cota">
+        <span>Minha cota</span>
+        <strong>{reais(cota)}</strong>
+      </p>
+      <div className="detalhe-totais">
+        <p>
+          <span>Já contribuí</span>
+          <strong>{reais(pago)}</strong>
+        </p>
+        <p>
+          <span>Falta contribuir</span>
+          <strong>{reais(falta)}</strong>
+        </p>
+      </div>
       <progress className="barra-cota" max={100} value={Math.min(percentual, 100)} aria-label="Percentual quitado da minha cota" />
+      <p className="contribuicao-linha">
+        <span>{percentual}% da sua cota</span>
+        <span>Desde {dataCurta(visao.ativadaEm)}</span>
+      </p>
       {excedente > 0 && (
         <p className="dica" role="status">
           Pago a mais: {reais(excedente)}
         </p>
       )}
-      <p className="apoio">Você participa desde {dataCurta(visao.ativadaEm)}.</p>
+      {acao}
     </section>
   );
 }

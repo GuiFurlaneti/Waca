@@ -17,6 +17,8 @@ import { lerComoBase64 } from "../componentes/Arquivo";
 import { Cabecalho } from "../componentes/Cabecalho";
 import { EnvioDeImagem } from "../componentes/EnvioDeImagem";
 import { Icone } from "../componentes/Icone";
+import { ListaDeModos } from "../componentes/Modos";
+import { PreferenciasDeAvisos } from "../componentes/Notificacoes";
 import { Modal } from "../componentes/Modal";
 import { mensagemDe } from "../mensagens";
 import { GerenciarUsuarios } from "../componentes/GerenciarUsuarios";
@@ -28,7 +30,7 @@ const TEMAS: { valor: EscolhaDeTema; texto: string; icone: string }[] = [
 ];
 
 const TIPOS: Record<TipoDeChavePix, string> = { cpf: "CPF", cnpj: "CNPJ", email: "E-mail", telefone: "Telefone", aleatoria: "Aleatória" };
-export function MeuPerfil({ aoSair, administrador }: { aoSair: () => void; administrador: boolean }) {
+export function MeuPerfil({ aoSair, administrador, abrirAvisos }: { aoSair: () => void; administrador: boolean; abrirAvisos?: boolean }) {
   const [perfil, setPerfil] = useState<Perfil | null>(null);
   const [nome, setNome] = useState("");
   const [apelido, setApelido] = useState("");
@@ -44,7 +46,8 @@ export function MeuPerfil({ aoSair, administrador }: { aoSair: () => void; admin
   const [trabalhando, setTrabalhando] = useState(false);
   const [tema, setTema] = useState(() => window.wacaTema.escolha());
   const [saida, setSaida] = useState<{ todos: boolean } | null>(null);
-  const [menuDaFoto, setMenuDaFoto] = useState<"opcoes" | "remover" | null>(null);
+  const [ajuda, setAjuda] = useState(false);
+  const [removendoFoto, setRemovendoFoto] = useState(false);
 
   function aplicar(p: Perfil) {
     setPerfil(p);
@@ -111,75 +114,61 @@ export function MeuPerfil({ aoSair, administrador }: { aoSair: () => void; admin
       )}
       {mensagemDeErro("carga")}
 
+      <section className="cartao ajuda-comecar" aria-labelledby="ajuda-comecar">
+        <h2 id="ajuda-comecar">Ajuda para começar</h2>
+        <p className="apoio">Reveja como juntar, dividir e acertar com o Waca.</p>
+        <button type="button" className="secundario" onClick={() => setAjuda(true)}>
+          Conhecer os modos
+        </button>
+      </section>
+      <PreferenciasDeAvisos aberta={abrirAvisos} />
+
       {perfil && (
         <>
-          <section className="secao saudacao" aria-label="Foto de perfil">
+          <section className="secao saudacao foto-do-perfil" aria-label="Foto de perfil">
             {perfil.temFoto ? (
-              <button type="button" className="foto-de-perfil" onClick={() => setMenuDaFoto("opcoes")} aria-label="Trocar ou remover a foto">
-                <img className="avatar grande-avatar" src={urlDaFoto(versaoDaFoto)} alt="Sua foto de perfil" />
-                <span aria-hidden="true">
-                  <Icone nome="camera" />
-                </span>
-              </button>
+              <img className="avatar grande-avatar" src={urlDaFoto(versaoDaFoto)} alt="Sua foto de perfil" />
             ) : (
-              <>
-                <span className="avatar grande-avatar vazio-avatar" aria-hidden="true">
-                  {(perfil.nome ?? (perfil.email || "?")).charAt(0).toUpperCase()}
-                </span>
-                <div className="acoes">
-                  <EnvioDeImagem
-                    rotulo="Importar foto"
-                    desabilitado={trabalhando}
-                    aoRecusar={(texto) => setErro({ onde: "foto", texto })}
-                    aoEscolher={enviarNovaFoto}
-                    textoConcluido="Imagem enviada"
-                  />
-                </div>
-              </>
+              <span className="avatar grande-avatar vazio-avatar" aria-hidden="true">
+                {(perfil.nome ?? (perfil.email || "?")).charAt(0).toUpperCase()}
+              </span>
             )}
-          </section>
-          {!menuDaFoto && mensagemDeErro("foto")}
-          {menuDaFoto && (
-            <Modal titulo={menuDaFoto === "remover" ? "Remover foto?" : "Foto de perfil"} aoFechar={() => setMenuDaFoto(null)}>
-              {menuDaFoto === "opcoes" ? (
-                <div className="menu-da-foto">
-                  <EnvioDeImagem
-                    rotulo="Trocar foto"
-                    desabilitado={trabalhando}
-                    aoRecusar={(texto) => setErro({ onde: "foto", texto })}
-                    aoEscolher={async (arquivo) => {
-                      const enviou = await enviarNovaFoto(arquivo);
-                      if (enviou) setMenuDaFoto(null);
-                      return enviou;
-                    }}
-                    textoConcluido="Imagem enviada"
-                  />
-                  <button type="button" className="secundario" disabled={trabalhando} onClick={() => setMenuDaFoto("remover")}>
-                    Remover foto
-                  </button>
-                </div>
-              ) : (
-                <>
-                  <p>Seu perfil passa a mostrar o avatar padrão. Os outros dados continuam iguais.</p>
-                  <button
-                    type="button"
-                    className="perigo largo"
-                    disabled={trabalhando}
-                    onClick={() =>
-                      void executar("foto", async () => {
-                        await removerFoto();
-                        setMenuDaFoto(null);
-                        await recarregar();
-                      }, "Foto removida.")
-                    }
-                  >
-                    Remover foto
-                  </button>
-                  <button type="button" className="secundario" onClick={() => setMenuDaFoto("opcoes")}>
-                    Cancelar
-                  </button>
-                </>
+            <div className="acoes">
+              <EnvioDeImagem
+                rotulo={perfil.temFoto ? "Trocar foto" : "Importar foto"}
+                desabilitado={trabalhando}
+                aoRecusar={(texto) => setErro({ onde: "foto", texto })}
+                aoEscolher={enviarNovaFoto}
+                textoConcluido="Imagem enviada"
+              />
+              {perfil.temFoto && (
+                <button type="button" className="secundario" disabled={trabalhando} onClick={() => setRemovendoFoto(true)}>
+                  Remover
+                </button>
               )}
+            </div>
+          </section>
+          {!removendoFoto && mensagemDeErro("foto")}
+          {removendoFoto && (
+            <Modal titulo="Remover foto?" aoFechar={() => setRemovendoFoto(false)}>
+              <p>Seu perfil passa a mostrar o avatar padrão. Os outros dados continuam iguais.</p>
+              <button
+                type="button"
+                className="perigo largo"
+                disabled={trabalhando}
+                onClick={() =>
+                  void executar("foto", async () => {
+                    await removerFoto();
+                    setRemovendoFoto(false);
+                    await recarregar();
+                  }, "Foto removida.")
+                }
+              >
+                Remover foto
+              </button>
+              <button type="button" className="secundario" onClick={() => setRemovendoFoto(false)}>
+                Cancelar
+              </button>
               {mensagemDeErro("foto")}
             </Modal>
           )}
@@ -347,6 +336,23 @@ export function MeuPerfil({ aoSair, administrador }: { aoSair: () => void; admin
         <p className="apoio">Automático acompanha o tema do seu aparelho.</p>
         {mensagemDeErro("tema")}
       </fieldset>
+
+      {ajuda && (
+        <Modal titulo="Conheça os modos" aoFechar={() => setAjuda(false)}>
+          <div className="ajuda-modos">
+            <p className="apoio">Juntar, dividir e acertar.</p>
+            <ListaDeModos
+              aoEscolher={(destino) => {
+                setAjuda(false);
+                window.location.hash = destino;
+              }}
+            />
+            <button type="button" className="discreto bloco" onClick={() => setAjuda(false)}>
+              Voltar ao perfil
+            </button>
+          </div>
+        </Modal>
+      )}
 
       {administrador && <GerenciarUsuarios />}
 

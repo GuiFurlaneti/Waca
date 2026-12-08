@@ -87,28 +87,24 @@ export function IconeDaCategoria({ codigo }: { codigo: string | null | undefined
 }
 
 export function SeletorDeCategoria({ valor, aoMudar }: { valor: string; aoMudar: (codigo: string) => void }) {
-  const nome = useId();
+  const id = useId();
   return (
-    <fieldset>
-      <legend>Categoria</legend>
-      <div className="lista-categorias">
-      {GRUPOS.map((g) => (
-        <div key={g.nome} role="group" aria-label={g.nome}>
-          <p className="apoio grupo-categorias" aria-hidden="true">
-            {g.nome}
-          </p>
-          <div className="grade-categorias">
+    <>
+      <label htmlFor={id}>Categoria</label>
+      <select id={id} value={valor} onChange={(e) => aoMudar(e.target.value)}>
+        <option value="" disabled>
+          Selecionar categoria
+        </option>
+        {GRUPOS.map((g) => (
+          <optgroup key={g.nome} label={g.nome}>
             {g.itens.map((c) => (
-              <label key={c.codigo} className={valor === c.codigo ? "categoria marcada" : "categoria"}>
-                <input type="radio" className="so-leitor" name={nome} checked={valor === c.codigo} onChange={() => aoMudar(c.codigo)} />
-                <IconeDaCategoria codigo={c.codigo} />
-                <span>{c.nome}</span>
-              </label>
+              <option key={c.codigo} value={c.codigo}>
+                {c.nome}
+              </option>
             ))}
-          </div>
-        </div>
-      ))}
-      </div>
-    </fieldset>
+          </optgroup>
+        ))}
+      </select>
+    </>
   );
 }

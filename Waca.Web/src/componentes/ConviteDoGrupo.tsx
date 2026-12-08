@@ -16,12 +16,16 @@ export function BotaoDeConvite({ tipo, id, nome }: { tipo: TipoDeGrupo; id: stri
       <button type="button" className="botao-convidar" onClick={() => setAberto(true)} aria-label={`Compartilhar ${nome}`} title="Compartilhar">
         <Icone nome="share" />
       </button>
-      {aberto && (
-        <Modal titulo={`Convidar para ${nome}`} aoFechar={() => setAberto(false)}>
-          <ConteudoDoConvite tipo={tipo} id={id} nome={nome} />
-        </Modal>
-      )}
+      {aberto && <ModalDeConvite tipo={tipo} id={id} nome={nome} aoFechar={() => setAberto(false)} />}
     </>
+  );
+}
+
+export function ModalDeConvite({ tipo, id, nome, aoFechar }: { tipo: TipoDeGrupo; id: string; nome: string; aoFechar: () => void }) {
+  return (
+    <Modal titulo={`Convidar para ${nome}`} aoFechar={aoFechar}>
+      <ConteudoDoConvite tipo={tipo} id={id} nome={nome} />
+    </Modal>
   );
 }
 

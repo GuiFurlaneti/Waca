@@ -2,25 +2,27 @@ import { useEffect, useRef, useState } from "react";
 import { baixarAcerto, cancelarPagamentoDoAcerto, criarAcerto, editarAcerto, editarParcelamento, excluirAcerto, excluirParcelamento, listarAcertos, listarPagamentosDoAcerto, listarParcelas, obterAcerto, registrarPagamentoDoAcerto, type Acerto, type FiltroDeAcertos, type FrequenciaDeAcerto, type PagamentoDeAcerto, type PedidoDeAcerto, type VisaoDosAcertos } from "../api";
 import { Cabecalho } from "../componentes/Cabecalho";
 import { Calendario } from "../componentes/Calendario";
-import { categoria, IconeDaCategoria, SeletorDeCategoria } from "../componentes/Categorias";
+import { categoria, SeletorDeCategoria } from "../componentes/Categorias";
 import { dia, hoje, moeda, registro, valorEmReais } from "../componentes/Formato";
 import { Icone, IconeAcertos } from "../componentes/Icone";
 import { Modal } from "../componentes/Modal";
+import { Ilustracao, PainelDoModo } from "../componentes/Modos";
 import { Paginacao } from "../componentes/Paginacao";
+import { Revisao } from "../componentes/Revisao";
 import { mensagemDe } from "../mensagens";
 
 const ABAS: { valor: FiltroDeAcertos; texto: string }[] = [
   { valor: "todos", texto: "Todos" },
-  { valor: "receber", texto: "A receber" },
   { valor: "pagar", texto: "A pagar" },
-  { valor: "baixados", texto: "Baixados" },
+  { valor: "receber", texto: "A receber" },
+  { valor: "baixados", texto: "Quitados" },
 ];
 
 const rotuloDoTipo = (a: Acerto) => (a.tipo === "receber" ? "A receber" : "A pagar");
 const somar = (valores: string[]) => String(valores.reduce((s, v) => s + Math.round(Number(v) * 100), 0) / 100);
 const progresso = (a: Acerto) => `${a.compromisso!.quitadas}/${a.compromisso!.parcelas} parcelas quitadas`;
 const jaPago = (a: Acerto) => (a.tipo === "receber" ? "Recebido" : "Pago");
-const situacao = (a: Acerto) => (a.baixadoEm ? "Paga" : Number(a.pago) > 0 ? "Parcialmente paga" : "Em aberto");
+const situacao = (a: Acerto) => (a.baixadoEm ? "Quitada" : a.data < hoje() ? "Vencida" : Number(a.pago) > 0 ? "Parcialmente paga" : "Pendente");
 
 const FREQUENCIAS: { valor: FrequenciaDeAcerto; nome: string; entre: string }[] = [
   { valor: "avista", nome: "À vista", entre: "" },
@@ -32,23 +34,118 @@ const FREQUENCIAS: { valor: FrequenciaDeAcerto; nome: string; entre: string }[] 
   { valor: "personalizado", nome: "Personalizado", entre: "" },
 ];
 
+/** Mesma conta do servidor: centavos inteiros, com a sobra nas primeiras parcelas. */
+function dividir(total: string, quantidade: number): string[] {
+  const centavos = Math.round(Number(total) * 100);
+  const cada = Math.floor(centavos / quantidade);
+  const sobra = centavos % quantidade;
+  return Array.from({ length: quantidade }, (_, i) => ((cada + (i < sobra ? 1 : 0)) / 100).toFixed(2));
+}
+
+/** Data da parcela `passos`, como o servidor: meses somados a partir da primeira, presos ao último dia do mês. */
+function vencimentoDaParcela(primeira: string, passos: number, frequencia: FrequenciaDeAcerto, dias: number): string {
+  const [a, m, d] = primeira.split("-").map(Number) as [number, number, number];
+  const meses = { bimestral: 2, trimestral: 3, semestral: 6, anual: 12 }[frequencia as string] ?? 1;
+  const data =
+    frequencia === "personalizado"
+      ? new Date(Date.UTC(a, m - 1, d + dias * passos))
+      : new Date(Date.UTC(a, m - 1 + meses * passos, Math.min(d, new Date(Date.UTC(a, m + meses * passos, 0)).getUTCDate())));
+  return data.toISOString().slice(0, 10);
+}
+
 type Janela =
   | { tipo: "novo" }
   | { tipo: "editar" | "detalhes" | "baixar" | "parcial" | "excluir"; acerto: Acerto }
   | { tipo: "cancelar"; acerto: Acerto; pagamento: PagamentoDeAcerto };
 
+const percentual = (pago: string, total: string) => (Number(total) > 0 ? Math.min(100, Math.floor((Number(pago) / Number(total)) * 100)) : 0);
+
+/** Cartão da referência: restante em destaque, progresso, situação e ações no "⋯". */
+function CartaoDoCompromisso({ acerto: a, aoVer, aoAbrir }: { acerto: Acerto; aoVer: () => void; aoAbrir: (janela: Janela) => void }) {
+  const total = a.compromisso?.total ?? a.valor;
+  const pago = a.compromisso?.pago ?? a.pago;
+  const restante = a.compromisso?.restante ?? a.restante;
+  const quitado = a.compromisso ? a.compromisso.quitadas === a.compromisso.parcelas : Boolean(a.baixadoEm);
+  const vencido = !quitado && !a.baixadoEm && a.data < hoje();
+  const parte = quitado ? 100 : percentual(pago, total);
+  const acoes: [string, () => void][] = [
+    [a.compromisso ? "Ver parcelas" : "Ver detalhes", aoVer],
+    ...(!a.compromisso && !a.baixadoEm
+      ? ([
+          ["Registrar pagamento parcial", () => aoAbrir({ tipo: "parcial", acerto: a })],
+          ["Dar baixa", () => aoAbrir({ tipo: "baixar", acerto: a })],
+          ["Editar", () => aoAbrir({ tipo: "editar", acerto: a })],
+          ["Excluir", () => aoAbrir({ tipo: "excluir", acerto: a })],
+        ] as [string, () => void][])
+      : []),
+  ];
+
+  return (
+    <li className="compromisso">
+      <div className="compromisso-topo">
+        <button type="button" className="compromisso-abrir" onClick={aoVer}>
+          <strong>{a.descricao}</strong>
+          <span>
+            {a.nome} · {categoria(a.categoria).nome}
+          </span>
+        </button>
+        <details className="menu-acoes" onKeyDown={(e) => e.key === "Escape" && (e.currentTarget.open = false)}>
+          <summary aria-label={`Ações de ${a.descricao}`}>
+            <Icone nome="three-dots" />
+          </summary>
+          <div>
+            {acoes.map(([rotulo, acao]) => (
+              <button
+                key={rotulo}
+                type="button"
+                onClick={(e) => {
+                  e.currentTarget.closest("details")!.open = false;
+                  acao();
+                }}
+              >
+                {rotulo}
+              </button>
+            ))}
+          </div>
+        </details>
+      </div>
+      <span className="compromisso-rotulo">Valor restante</span>
+      <p className="compromisso-restante">
+        <strong>{moeda(restante)}</strong>
+        <span className={`selo-acerto ${a.tipo}`}>{rotuloDoTipo(a)}</span>
+      </p>
+      <span className="compromisso-rotulo">Valor original {moeda(total)}</span>
+      <progress max={100} value={parte} aria-label={`${parte}% quitado`} />
+      <p className="compromisso-situacao">
+        <span>{a.compromisso ? progresso(a).replace("/", " de ") : quitado ? "Pagamento à vista quitado" : `${jaPago(a)} ${moeda(pago)}`}</span>
+        {quitado ? <span className="selo-situacao quitado">Quitado</span> : vencido ? <span className="selo-situacao vencido">Vencido</span> : null}
+      </p>
+      <span className="compromisso-rotulo">
+        {quitado && a.baixadoEm ? `Quitado em ${registro(a.baixadoEm)}` : `${vencido ? "Venceu" : "Vence"} ${dia(a.data)}`}
+      </span>
+    </li>
+  );
+}
+
 /** Pendências individuais da própria pessoa, sem relação com Waquinhas ou Rats. Os totais vêm do servidor. */
 export function Acertos({ abrir }: { abrir?: string }) {
-  const [filtro, setFiltro] = useState<{ aba: FiltroDeAcertos; pagina: number; tamanho: number }>({ aba: "todos", pagina: 1, tamanho: 10 });
+  const [filtro, setFiltro] = useState<{ aba: FiltroDeAcertos; busca: string; pagina: number; tamanho: number }>({ aba: "todos", busca: "", pagina: 1, tamanho: 10 });
+  const [explicando, setExplicando] = useState(false);
   const [dados, setDados] = useState<VisaoDosAcertos | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [janela, setJanela] = useState<Janela | null>(null);
   const [versao, setVersao] = useState(0);
 
-  // Veio da lista de grupos: abre os detalhes deste acerto.
+  // Veio da lista de grupos ou do Início: abre o formulário de um acerto novo ou os detalhes deste acerto.
   useEffect(() => {
     if (!abrir) return;
+    if (abrir === "novo") {
+      setJanela({ tipo: "novo" });
+      // Recarregar a página não deve reabrir o formulário.
+      window.history.replaceState(null, "", "#/acertos");
+      return;
+    }
     let atual = true;
     obterAcerto(abrir)
       .then((acerto) => atual && setJanela({ tipo: "detalhes", acerto }))
@@ -60,7 +157,7 @@ export function Acertos({ abrir }: { abrir?: string }) {
 
   useEffect(() => {
     let atual = true;
-    listarAcertos(filtro.aba, filtro.pagina, filtro.tamanho)
+    listarAcertos(filtro.aba, filtro.pagina, filtro.tamanho, filtro.busca)
       .then((d) => {
         if (!atual) return;
         // A página ficou vazia depois de uma baixa ou exclusão: volta uma.
@@ -103,37 +200,51 @@ export function Acertos({ abrir }: { abrir?: string }) {
     setJanela({ tipo: "detalhes", acerto });
   }
 
-  const liquido = Number(dados?.liquido ?? 0);
-
   return (
     <main className="pagina">
       <Cabecalho />
-      <h1 className="titulo-acertos">
-        <IconeAcertos /> Acertos
-      </h1>
-      <p className="apoio">Quem deve a você e a quem você deve, fora de Waquinhas e Rats. Só você vê estes registros.</p>
+      <div className="acertos-topo">
+        <h1 className="titulo-acertos">
+          <IconeAcertos /> Acertos
+        </h1>
+        <button type="button" className="discreto" aria-haspopup="dialog" onClick={() => setExplicando(true)}>
+          <Icone nome="info-circle" /> Como funciona?
+        </button>
+      </div>
+      <p className="apoio">Saiba quanto você tem a pagar ou a receber, e quando. Só você vê estes registros.</p>
+      {explicando && (
+        <PainelDoModo
+          modo="acertos"
+          aoFechar={() => setExplicando(false)}
+          aoAgir={() => {
+            setExplicando(false);
+            setJanela({ tipo: "novo" });
+          }}
+        />
+      )}
 
       {dados && (
-        <div className="totais-acertos">
-          <div className="receber">
-            <span>
-              <Icone nome="arrow-down-left" /> Tenho a receber
-            </span>
-            <strong>{moeda(dados.aReceber)}</strong>
+        <>
+          <div className="totais-acertos">
+            <div className="receber">
+              <span>
+                <Icone nome="arrow-down-right" /> Tenho a receber
+              </span>
+              <strong>{moeda(dados.aReceber)}</strong>
+            </div>
+            <div className="pagar">
+              <span>
+                <Icone nome="arrow-up-right" /> Tenho a pagar
+              </span>
+              <strong>{moeda(dados.aPagar)}</strong>
+            </div>
           </div>
-          <div className="pagar">
-            <span>
-              <Icone nome="arrow-up-right" /> Tenho a pagar
-            </span>
-            <strong>{moeda(dados.aPagar)}</strong>
-          </div>
-          <div>
-            <span>
-              <Icone nome="calculator" /> Saldo líquido
-            </span>
-            <strong className={liquido > 0 ? "em-dia" : liquido < 0 ? "devendo" : undefined}>{moeda(dados.liquido)}</strong>
-          </div>
-        </div>
+          <p className="diferenca-aberta">
+            <span>Diferença em aberto</span>
+            <strong>{moeda(dados.liquido)}</strong>
+            <small>É o valor a receber menos o valor a pagar. O resumo não compensa os acertos.</small>
+          </p>
+        </>
       )}
 
       <button type="button" className="principal" onClick={() => setJanela({ tipo: "novo" })}>
@@ -145,6 +256,7 @@ export function Acertos({ abrir }: { abrir?: string }) {
         </p>
       )}
 
+      <h2>Compromissos</h2>
       <div className="abas" role="group" aria-label="Filtrar acertos">
         {ABAS.map((a) => (
           <button
@@ -160,7 +272,15 @@ export function Acertos({ abrir }: { abrir?: string }) {
           </button>
         ))}
       </div>
-      <div className="filtros">
+      <div className="filtros busca-e-pagina">
+        <input
+          type="search"
+          aria-label="Buscar acertos por pessoa ou descrição"
+          placeholder="Buscar"
+          maxLength={80}
+          value={filtro.busca}
+          onChange={(e) => setFiltro({ ...filtro, busca: e.target.value, pagina: 1 })}
+        />
         <select
           aria-label="Itens por página"
           value={filtro.tamanho}
@@ -176,7 +296,7 @@ export function Acertos({ abrir }: { abrir?: string }) {
           ))}
         </select>
       </div>
-      {filtro.aba === "baixados" && <p className="apoio">Histórico: da baixa mais recente para a mais antiga.</p>}
+      {filtro.aba === "baixados" && <p className="apoio">Histórico: da quitação mais recente para a mais antiga.</p>}
 
       {erro ? (
         <div role="alert">
@@ -190,70 +310,26 @@ export function Acertos({ abrir }: { abrir?: string }) {
           Carregando…
         </p>
       ) : dados.itens.length === 0 ? (
-        <p className="vazio">{filtro.aba === "baixados" ? "Nenhum acerto baixado." : "Nenhum acerto aqui."}</p>
-      ) : (
-        <ul className="acertos">
-          {dados.itens.map((a) => (
-            <li key={a.parcelamentoId ?? a.id}>
-              <button type="button" className="acerto-linha" onClick={() => verDetalhes(a)}>
-                <IconeDaCategoria codigo={a.categoria} />
-                <span className="acerto-corpo">
-                  <strong>{a.nome}</strong>
-                  <span className="apoio">{a.descricao.length > 60 ? `${a.descricao.slice(0, 60)}…` : a.descricao}</span>
-                  {a.compromisso ? (
-                    <>
-                      <span className="apoio">
-                        {progresso(a)} · {categoria(a.categoria).nome}
-                      </span>
-                      <span className="apoio">
-                        {jaPago(a)} {moeda(a.compromisso.pago)} · Falta {moeda(a.compromisso.restante)}
-                      </span>
-                      <span className="apoio">
-                        {a.baixadoEm ? `Quitado em ${registro(a.baixadoEm)}` : `Próximo vencimento ${dia(a.data)} (${a.parcela}/${a.parcelas})`}
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <span className="apoio">
-                        {dia(a.data)} · {categoria(a.categoria).nome} · {a.baixadoEm ? `Baixado em ${registro(a.baixadoEm)}` : situacao(a) === "Em aberto" ? "Em aberto" : "Parcialmente pago"}
-                      </span>
-                      {!a.baixadoEm && Number(a.pago) > 0 && (
-                        <span className="apoio">
-                          {jaPago(a)} {moeda(a.pago)} · Falta {moeda(a.restante)}
-                        </span>
-                      )}
-                    </>
-                  )}
-                </span>
-                <span className="acerto-valor">
-                  <strong>{moeda(a.compromisso?.total ?? a.valor)}</strong>
-                  <span className={`selo-acerto ${a.baixadoEm ? "baixado" : a.tipo}`}>{rotuloDoTipo(a)}</span>
-                </span>
+        filtro.busca.trim() ? (
+          <p className="vazio">Nenhum acerto com “{filtro.busca.trim()}”.</p>
+        ) : filtro.aba !== "todos" ? (
+          <p className="vazio">{filtro.aba === "baixados" ? "Nenhum acerto quitado." : "Nenhum acerto aqui."}</p>
+        ) : (
+          <div className="vazio-ilustrado">
+            <Ilustracao nome="EMPTY-02-sem-acertos" largura={640} altura={364} />
+            <strong>Nenhum acerto por aqui ainda.</strong>
+            <p>Use Novo acerto para organizar o que você tem a pagar e a receber.</p>
+            <div>
+              <button type="button" className="principal pequeno" onClick={() => setJanela({ tipo: "novo" })}>
+                Novo acerto
               </button>
-              {a.compromisso && (
-                <div className="acoes">
-                  <button type="button" className="secundario" onClick={() => verDetalhes(a)}>
-                    <Icone nome="list-ul" /> Ver parcelas
-                  </button>
-                </div>
-              )}
-              {!a.compromisso && !a.baixadoEm && (
-                <div className="acoes">
-                  <button type="button" className="secundario" onClick={() => setJanela({ tipo: "parcial", acerto: a })}>
-                    <Icone nome="cash-coin" /> Registrar pagamento parcial
-                  </button>
-                  <button type="button" className="secundario" onClick={() => setJanela({ tipo: "baixar", acerto: a })}>
-                    <Icone nome="check2-circle" /> Dar baixa
-                  </button>
-                  <button type="button" className="secundario" onClick={() => setJanela({ tipo: "editar", acerto: a })}>
-                    <Icone nome="pencil" /> Editar
-                  </button>
-                  <button type="button" className="secundario" onClick={() => setJanela({ tipo: "excluir", acerto: a })}>
-                    <Icone nome="trash" /> Excluir
-                  </button>
-                </div>
-              )}
-            </li>
+            </div>
+          </div>
+        )
+      ) : (
+        <ul className="compromissos">
+          {dados.itens.map((a) => (
+            <CartaoDoCompromisso key={a.parcelamentoId ?? a.id} acerto={a} aoVer={() => verDetalhes(a)} aoAbrir={setJanela} />
           ))}
         </ul>
       )}
@@ -270,7 +346,7 @@ export function Acertos({ abrir }: { abrir?: string }) {
       )}
       {janela?.tipo === "detalhes" && (
         <Modal
-          titulo={janela.acerto.nome}
+          titulo="Detalhes do acerto"
           aoFechar={() => {
             setJanela(null);
             // Fechado, recarregar a página não deve reabrir o mesmo acerto.
@@ -375,26 +451,19 @@ function Detalhes({ acerto: a, versao, abrir }: { acerto: Acerto; versao: number
 
   const total = parcelas && somar(parcelas.map((p) => p.valor));
   const pago = parcelas && somar(parcelas.map((p) => p.pago));
+  const original = a.parcelamentoId ? total : atual.valor;
+  const quitadoAte = a.parcelamentoId ? pago : atual.pago;
+  const falta = original !== null && quitadoAte !== null ? String((Math.round(Number(original) * 100) - Math.round(Number(quitadoAte) * 100)) / 100) : null;
+  const quitado = a.parcelamentoId ? Boolean(parcelas?.every((p) => p.baixadoEm)) : Boolean(atual.baixadoEm);
+  const vencido = !quitado && (a.parcelamentoId ? Boolean(parcelas?.some((p) => !p.baixadoEm && p.data < hoje())) : !atual.baixadoEm && atual.data < hoje());
+  const parte = quitado ? 100 : original !== null && quitadoAte !== null ? percentual(quitadoAte, original) : 0;
   const linhas: [string, string | null][] = [
-    ["Tipo", a.tipo === "receber" ? "Tenho a receber" : "Tenho a pagar"],
-    ["Descrição", a.descricao],
-    ["Categoria", categoria(a.categoria).nome],
     ["Chave PIX", a.chavePix],
     ...(a.parcelamentoId
-      ? ([
-          ["Frequência", FREQUENCIAS.find((f) => f.valor === (a.frequencia ?? "mensal"))!.nome + (a.intervaloDias ? ` (a cada ${a.intervaloDias} dias)` : "")],
-          ["Total", total && moeda(total)],
-          ["Quitadas", parcelas && `${parcelas.filter((p) => p.baixadoEm).length}/${parcelas.length} parcelas`],
-          [jaPago(a), pago && moeda(pago)],
-          ["Falta", total && pago && moeda(String((Math.round(Number(total) * 100) - Math.round(Number(pago) * 100)) / 100))],
-        ] as [string, string | null][])
+      ? ([["Frequência", FREQUENCIAS.find((f) => f.valor === (a.frequencia ?? "mensal"))!.nome + (a.intervaloDias ? ` (a cada ${a.intervaloDias} dias)` : "")]] as [string, string | null][])
       : ([
-          ["Valor", moeda(atual.valor)],
-          [jaPago(a), moeda(atual.pago)],
-          ["Falta", moeda(atual.restante)],
-          ["Data", dia(atual.data)],
-          ["Situação", atual.baixadoEm ? "Baixado" : Number(atual.pago) > 0 ? "Parcialmente pago" : "Em aberto"],
-          ["Baixa em", atual.baixadoEm ? registro(atual.baixadoEm) : null],
+          ["Vencimento", dia(atual.data)],
+          ["Quitado em", atual.baixadoEm ? registro(atual.baixadoEm) : null],
           ["Cadastrado em", registro(atual.criadoEm)],
           ["Atualizado em", atual.atualizadoEm !== atual.criadoEm ? registro(atual.atualizadoEm) : null],
         ] as [string, string | null][])),
@@ -402,6 +471,48 @@ function Detalhes({ acerto: a, versao, abrir }: { acerto: Acerto; versao: number
 
   return (
     <>
+      <div className="detalhe-cabeca">
+        <h3>{a.descricao}</h3>
+        <p>
+          {a.nome} · {categoria(a.categoria).nome} · {rotuloDoTipo(a)}
+        </p>
+        {quitado ? <span className="selo-situacao quitado">Quitado</span> : vencido ? <span className="selo-situacao vencido">Vencido</span> : null}
+      </div>
+      {original !== null && falta !== null && (
+        <>
+          <div className={quitado || a.tipo === "receber" ? "detalhe-progresso receber" : "detalhe-progresso pagar"}>
+            <span>Valor restante</span>
+            <strong>{moeda(falta)}</strong>
+            <progress max={100} value={parte} aria-label={`${parte}% quitado`} />
+            <p>
+              <span>
+                {parcelas ? `${parcelas.filter((p) => p.baixadoEm).length} de ${parcelas.length} parcelas quitadas` : quitado ? "Pagamento à vista quitado" : "Pagamento à vista"}
+              </span>
+              <b>{parte}% quitado</b>
+            </p>
+          </div>
+          <div className="detalhe-totais">
+            <p>
+              <span>Valor original</span>
+              <strong>{moeda(original)}</strong>
+            </p>
+            <p>
+              <span>Total {jaPago(a).toLowerCase()}</span>
+              <strong>{moeda(quitadoAte!)}</strong>
+            </p>
+          </div>
+        </>
+      )}
+      {quitado && (
+        <div className="comemoracao">
+          <div>
+            <strong>Acerto quitado!</strong>
+            <p>Todas as parcelas estão registradas no histórico.</p>
+            <b>Uma conta a menos!</b>
+          </div>
+          <Ilustracao nome="SUCCESS-03-compromisso-quitado" largura={640} altura={640} />
+        </div>
+      )}
       <dl className="dados-acerto">
         {linhas
           .filter(([, v]) => v)
@@ -426,9 +537,9 @@ function Detalhes({ acerto: a, versao, abrir }: { acerto: Acerto; versao: number
               <li key={p.id}>
                 <div className="parcela-topo">
                   <strong>
-                    {p.parcela}/{p.parcelas} · {moeda(p.valor)}
+                    Parcela {p.parcela} de {p.parcelas} · {moeda(p.valor)}
                   </strong>
-                  <span className={`selo-acerto ${p.baixadoEm ? "baixado" : p.tipo}`}>{situacao(p)}</span>
+                  <span className={`selo-situacao ${p.baixadoEm ? "quitado" : p.data < hoje() ? "vencido" : "pendente"}`}>{situacao(p)}</span>
                 </div>
                 <p className="apoio">
                   Vencimento {dia(p.data)}
@@ -688,6 +799,8 @@ function Formulario({ acerto, aoSalvar, aoCancelar }: { acerto: Acerto | null; a
   const [conjunto, setConjunto] = useState<Acerto[] | null>(null);
   const [ciente, setCiente] = useState(false);
   const parcelas = Number(quantidade);
+  /** Pedido conferido, aguardando "Confirmar". Só na criação. */
+  const [revisao, setRevisao] = useState<PedidoDeAcerto | null>(null);
 
   async function escolherAlcance(inteiro: boolean) {
     setErro(null);
@@ -724,8 +837,17 @@ function Formulario({ acerto, aoSalvar, aoCancelar }: { acerto: Acerto | null; a
       setErro("Informe um intervalo de 1 a 365 dias.");
       return;
     }
-    setOcupado(true);
     const pedido: PedidoDeAcerto = { ...form, tipo: form.tipo, valor, ...(parcelado ? { parcelas, frequencia } : {}), ...(frequencia === "personalizado" ? { intervaloDias: dias } : {}) };
+    if (!acerto) {
+      setRevisao(pedido);
+      return;
+    }
+    await gravar(pedido);
+  }
+
+  async function gravar(pedido: PedidoDeAcerto) {
+    setErro(null);
+    setOcupado(true);
     try {
       if (conjunto) await editarParcelamento(acerto!.parcelamentoId!, pedido);
       else if (acerto) await editarAcerto(acerto.id, pedido);
@@ -737,20 +859,49 @@ function Formulario({ acerto, aoSalvar, aoCancelar }: { acerto: Acerto | null; a
     }
   }
 
+  if (revisao) {
+    const total = revisao.parcelas ?? 1;
+    const valores = dividir(revisao.valor, total);
+    const linhas: [string, string][] = [
+      ["Tipo", revisao.tipo === "pagar" ? "Tenho a pagar" : "Tenho a receber"],
+      ["Pessoa", revisao.nome],
+      ["Descrição", revisao.descricao],
+      ["Categoria", categoria(revisao.categoria).nome],
+      ["Total", moeda(revisao.valor)],
+      ...(revisao.chavePix ? ([["Chave Pix", revisao.chavePix]] as [string, string][]) : []),
+    ];
+    return (
+      <Revisao
+        titulo="Revisar acerto"
+        linhas={linhas}
+        nota="Ao confirmar, o compromisso e seus vencimentos aparecem em Acertos. Nenhum dinheiro é transferido."
+        confirmar="Confirmar registro"
+        ocupado={ocupado}
+        erro={erro}
+        aoConfirmar={() => void gravar(revisao)}
+        aoVoltar={() => {
+          setErro(null);
+          setRevisao(null);
+        }}
+      >
+        <h3>{total > 1 ? "Parcelas e vencimentos" : "Pagamento e vencimento"}</h3>
+        <ol className="revisao-parcelas" tabIndex={0} aria-label="Valores e vencimentos">
+          {valores.map((v, i) => (
+            <li key={i}>
+              <span>
+                {total > 1 && `Parcela ${i + 1} · `}
+                {dia(total > 1 ? vencimentoDaParcela(revisao.data, i, frequencia, Number(intervalo)) : revisao.data)}
+              </span>
+              <strong>{moeda(v)}</strong>
+            </li>
+          ))}
+        </ol>
+      </Revisao>
+    );
+  }
+
   return (
     <form noValidate onSubmit={enviar}>
-      {!acerto && (
-        <>
-          <label htmlFor="a-frequencia">Forma de pagamento</label>
-          <select id="a-frequencia" value={frequencia} onChange={(e) => setFrequencia(e.target.value as FrequenciaDeAcerto)}>
-            {FREQUENCIAS.map((f) => (
-              <option key={f.valor} value={f.valor}>
-                {f.nome}
-              </option>
-            ))}
-          </select>
-        </>
-      )}
       {acerto?.parcelamentoId && (
         <fieldset>
           <legend>O que editar?</legend>
@@ -763,22 +914,44 @@ function Formulario({ acerto, aoSalvar, aoCancelar }: { acerto: Acerto | null; a
         </fieldset>
       )}
       <fieldset>
-        <legend>Tipo</legend>
-        {(["receber", "pagar"] as const).map((t) => (
-          <label key={t} className="opcao">
+        <legend>Qual é o tipo de acerto?</legend>
+        {(["pagar", "receber"] as const).map((t) => (
+          <label key={t} className={form.tipo === t ? "escolha marcada" : "escolha"}>
             <input type="radio" name="tipo-do-acerto" checked={form.tipo === t} onChange={() => setForm({ ...form, tipo: t })} />
-            {t === "receber" ? "Tenho a receber" : "Tenho a pagar"}
+            <span>
+              <strong>{t === "pagar" ? "Tenho a pagar" : "Tenho a receber"}</strong>
+              <small>{t === "pagar" ? "Devo dinheiro a alguém." : "Alguém me deve dinheiro."}</small>
+            </span>
           </label>
         ))}
       </fieldset>
-      <label htmlFor="a-nome">Nome da pessoa</label>
+      <label htmlFor="a-nome">Pessoa</label>
       <input id="a-nome" maxLength={80} autoComplete="off" value={form.nome} onChange={(e) => setForm({ ...form, nome: e.target.value })} />
-      <label htmlFor="a-descricao">Descrição</label>
+      <label htmlFor="a-descricao">Do que se trata?</label>
       <input id="a-descricao" maxLength={200} placeholder="Ex.: empréstimo" value={form.descricao} onChange={(e) => setForm({ ...form, descricao: e.target.value })} />
-      <label htmlFor="a-valor">{parcelado || conjunto ? "Valor total (R$)" : "Valor (R$)"}</label>
+      <label htmlFor="a-valor">{acerto && !conjunto ? "Valor (R$)" : "Qual é o valor total? (R$)"}</label>
       <input id="a-valor" inputMode="decimal" autoComplete="off" placeholder="0,00" value={form.valor} onChange={(e) => setForm({ ...form, valor: e.target.value })} />
+      {!acerto && (
+        <fieldset>
+          <legend>Como será o pagamento?</legend>
+          {[false, true].map((emParcelas) => (
+            <label key={String(emParcelas)} className={parcelado === emParcelas ? "escolha marcada" : "escolha"}>
+              <input type="radio" name="forma-do-acerto" checked={parcelado === emParcelas} onChange={() => setFrequencia(emParcelas ? "mensal" : "avista")} />
+              <span>{emParcelas ? "Parcelado" : "À vista"}</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
       {parcelado && (
         <>
+          <label htmlFor="a-frequencia">De quanto em quanto tempo</label>
+          <select id="a-frequencia" value={frequencia} onChange={(e) => setFrequencia(e.target.value as FrequenciaDeAcerto)}>
+            {FREQUENCIAS.filter((f) => f.valor !== "avista").map((f) => (
+              <option key={f.valor} value={f.valor}>
+                {f.nome}
+              </option>
+            ))}
+          </select>
           <label htmlFor="a-parcelas">Quantidade de parcelas</label>
           <input id="a-parcelas" inputMode="numeric" autoComplete="off" value={quantidade} onChange={(e) => setQuantidade(e.target.value.replace(/\D/g, "").slice(0, 3))} />
           {frequencia === "personalizado" && (
@@ -794,9 +967,9 @@ function Formulario({ acerto, aoSalvar, aoCancelar }: { acerto: Acerto | null; a
           )}
         </>
       )}
-      <Calendario rotulo={parcelado ? "Data da primeira parcela" : conjunto ? "Vencimento da próxima parcela em aberto" : "Data"} permiteFuturo={parcelado || Boolean(acerto?.parcelamentoId)} valor={form.data} aoMudar={(data) => setForm({ ...form, data })} />
+      <Calendario rotulo={parcelado ? "Data da primeira parcela" : conjunto ? "Vencimento da próxima parcela em aberto" : "Data de vencimento"} permiteFuturo valor={form.data} aoMudar={(data) => setForm({ ...form, data })} />
       <SeletorDeCategoria valor={form.categoria} aoMudar={(c) => setForm({ ...form, categoria: c })} />
-      <label htmlFor="a-pix">Chave PIX da pessoa (opcional)</label>
+      <label htmlFor="a-pix">Chave Pix (opcional)</label>
       <input id="a-pix" maxLength={140} autoComplete="off" autoCapitalize="off" spellCheck={false} value={form.chavePix} onChange={(e) => setForm({ ...form, chavePix: e.target.value })} />
       {conjunto && (
         <>
@@ -815,7 +988,7 @@ function Formulario({ acerto, aoSalvar, aoCancelar }: { acerto: Acerto | null; a
         </p>
       )}
       <button className="principal" disabled={ocupado || (conjunto !== null && !ciente) || !form.tipo || !form.nome.trim() || !form.descricao.trim() || !form.valor.trim() || !form.categoria}>
-        {ocupado ? "Salvando…" : acerto ? "Salvar" : "Registrar"}
+        {ocupado ? "Salvando…" : acerto ? "Salvar alterações" : "Revisar acerto"}
       </button>
       <button type="button" className="secundario" onClick={aoCancelar}>
         Cancelar

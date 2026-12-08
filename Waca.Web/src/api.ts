@@ -380,6 +380,45 @@ export interface Perfil {
   cpfDeAcesso: boolean;
   /** Nulo enquanto a pessoa nunca escolheu. */
   tema: EscolhaDeTema | null;
+  /** Nulo enquanto a primeira experiência não começou. */
+  primeiroAcesso: EstadoDoPrimeiroAcesso | null;
+}
+
+export interface Aviso {
+  id: string;
+  modo: "acertos" | "waquinha" | "rats";
+  categoria: "lembretes" | "grupos" | "pagamentos" | "conquistas";
+  titulo: string;
+  descricao: string;
+  destino: string;
+  criadoEm: string;
+  lido: boolean;
+  situacao: string | null;
+}
+
+export interface CentralDeAvisos {
+  itens: Aviso[];
+  naoLidas: number;
+}
+
+export type TipoDeAviso = "antes" | "no_dia" | "depois" | "grupos" | "pagamentos" | "conquistas";
+
+export const obterAvisos = () => buscar<CentralDeAvisos>("/notificacoes");
+
+export async function marcarAvisoLido(id?: string): Promise<void> {
+  await enviar(id ? `/notificacoes/${encodeURIComponent(id)}/lida` : "/notificacoes/lidas", {});
+}
+
+export const obterPreferenciasDeAvisos = async () => (await buscar<{ desligadas: TipoDeAviso[] }>("/notificacoes/preferencias")).desligadas;
+
+export async function salvarPreferenciasDeAvisos(desligadas: TipoDeAviso[]): Promise<void> {
+  await enviar("/notificacoes/preferencias", { desligadas });
+}
+
+export type EstadoDoPrimeiroAcesso = "em_andamento" | "concluido" | "ignorado";
+
+export async function salvarPrimeiroAcesso(estado: EstadoDoPrimeiroAcesso): Promise<void> {
+  await enviar("/perfil/primeiro-acesso", { estado });
 }
 
 export async function salvarTema(tema: EscolhaDeTema): Promise<void> {
@@ -526,6 +565,11 @@ export interface VisaoDoRats {
   souCriador: boolean;
   somenteCriadorRegistra: boolean;
   criadorId: string;
+  /** Somas só das despesas que não foram canceladas. */
+  totalDeDespesas: string;
+  minhaParte: string;
+  jaAdiantei: string;
+  pagadores: string[];
 }
 
 export interface DespesaDoRats {
@@ -594,6 +638,27 @@ export interface Painel {
   movimentos: { quando: string; grupoId: string; grupo: string; descricao: string; efeito: string }[];
   evolucao: { data: string; saldo: string }[];
   origens: { origem: Origem; aReceber: string; aPagar: string }[];
+  acertos: AcertosNoPainel;
+}
+
+export interface Vencimento {
+  id: string;
+  tipo: "pagar" | "receber";
+  nome: string;
+  descricao: string;
+  data: string;
+  /** O que falta da parcela. */
+  valor: string;
+}
+
+/** Não depende do grupo escolhido. `vencimentos` traz até três parcelas vencidas ou que vencem até `ate`. */
+export interface AcertosNoPainel {
+  aReceber: string;
+  aPagar: string;
+  tem: boolean;
+  hoje: string;
+  ate: string;
+  vencimentos: Vencimento[];
 }
 
 export type Origem = "waquinhas" | "rats" | "acertos";
@@ -649,8 +714,11 @@ const ORDENS: Record<Ordenacao, { ordem: string; direcao: string }> = {
   za: { ordem: "nome", direcao: "desc" },
 };
 
-export const listarGrupos = (filtro: { busca: string; ordenacao: Ordenacao; pagina: number; tamanho: number }) =>
-  buscar<Pagina<GrupoNaLista>>(`/grupos${consulta({ busca: filtro.busca, ...ORDENS[filtro.ordenacao], pagina: filtro.pagina, tamanho: filtro.tamanho })}`);
+export const listarGrupos = (filtro: { busca: string; ordenacao: Ordenacao; pagina: number; tamanho: number; tipo?: "" | "waquinha" | "rats" }) =>
+  buscar<Pagina<GrupoNaLista>>(`/grupos${consulta({ busca: filtro.busca, tipo: filtro.tipo, ...ORDENS[filtro.ordenacao], pagina: filtro.pagina, tamanho: filtro.tamanho })}`);
+
+/** Waquinhas e Rats mais recentes, sem os Acertos. */
+export const listarPlanos = (busca: string) => buscar<Pagina<GrupoNaLista>>(`/grupos${consulta({ somenteGrupos: "true", busca, ordem: "atualizacao", direcao: "desc", pagina: 1, tamanho: 20 })}`);
 
 export interface Pendencia {
   id: string;
@@ -857,7 +925,7 @@ export interface VisaoDosAcertos extends Pagina<Acerto> {
   liquido: string;
 }
 
-export const listarAcertos = (filtro: FiltroDeAcertos, pagina: number, tamanho: number) => buscar<VisaoDosAcertos>(`/acertos${consulta({ filtro, pagina, tamanho })}`);
+export const listarAcertos = (filtro: FiltroDeAcertos, pagina: number, tamanho: number, busca = "") => buscar<VisaoDosAcertos>(`/acertos${consulta({ filtro, busca, pagina, tamanho })}`);
 
 export const obterAcerto = (id: string) => buscar<Acerto>(`/acertos/${encodeURIComponent(id)}`);
 

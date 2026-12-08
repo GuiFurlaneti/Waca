@@ -122,7 +122,7 @@ export function mensagemDe(erro: unknown): string {
         return {
           categoria: "Escolha uma categoria da lista.",
           imagem: "A imagem deve ser PNG, JPEG ou WebP válida.",
-          valorprospectado: "O valor prospectado deve ser maior que zero, com centavos exatos.",
+          valorprospectado: "O valor estimado deve ser maior que zero, com centavos exatos.",
           cotaporparticipante: "A cota deve ser maior que zero, com centavos exatos e de até R$ 10.000,00.",
         }[erro.campo ?? ""] ?? "A descrição pode ter até 500 caracteres.";
       case "chave_pix_repetida":
@@ -170,7 +170,7 @@ export function mensagemDe(erro: unknown): string {
             nome: "Informe um nome de até 80 caracteres.",
             descricao: "A descrição pode ter até 500 caracteres.",
             categoria: "Escolha uma categoria da lista.",
-            valorprospectado: "O valor prospectado deve ser maior que zero, com centavos exatos.",
+            valorprospectado: "O valor estimado deve ser maior que zero, com centavos exatos.",
             cotaporparticipante: "A cota deve ser maior que zero, com centavos exatos e de até R$ 10.000,00.",
             cota: "Informe a cota de quem entrar pelo link, maior que zero e com centavos exatos.",
             email: "Informe um e-mail válido.",

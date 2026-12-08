@@ -30,12 +30,12 @@ public sealed class RepositorioPerfis : IRepositorioPerfis
         var p = await _contexto.Perfis
             .AsNoTracking()
             .Where(x => x.PessoaId == pessoaId)
-            .Select(x => new { x.Nome, x.Telefone, x.MostrarTelefone, x.CpfCifrado, x.FotoTipo, x.EmailDeContato, x.Tema, x.Apelido })
+            .Select(x => new { x.Nome, x.Telefone, x.MostrarTelefone, x.CpfCifrado, x.FotoTipo, x.EmailDeContato, x.Tema, x.Apelido, x.PrimeiroAcesso })
             .SingleOrDefaultAsync(cancellationToken);
 
         return p is null
             ? DadosDoPerfil.Vazio
-            : new DadosDoPerfil(p.Nome, p.Telefone, p.CpfCifrado is null ? null : _protetor.Unprotect(p.CpfCifrado), p.FotoTipo, p.MostrarTelefone, p.EmailDeContato, p.Tema, p.Apelido);
+            : new DadosDoPerfil(p.Nome, p.Telefone, p.CpfCifrado is null ? null : _protetor.Unprotect(p.CpfCifrado), p.FotoTipo, p.MostrarTelefone, p.EmailDeContato, p.Tema, p.Apelido, p.PrimeiroAcesso);
     }
 
     public Task SalvarAsync(Guid pessoaId, DadosDoPerfil dados, CancellationToken cancellationToken) =>
@@ -51,6 +51,9 @@ public sealed class RepositorioPerfis : IRepositorioPerfis
 
     public Task SalvarTemaAsync(Guid pessoaId, string tema, CancellationToken cancellationToken) =>
         AlterarPerfilAsync(pessoaId, p => p.Tema = tema, cancellationToken);
+
+    public Task SalvarPrimeiroAcessoAsync(Guid pessoaId, string estado, CancellationToken cancellationToken) =>
+        AlterarPerfilAsync(pessoaId, p => p.PrimeiroAcesso = estado, cancellationToken);
 
     public async Task<Foto?> ObterFotoAsync(Guid pessoaId, CancellationToken cancellationToken)
     {

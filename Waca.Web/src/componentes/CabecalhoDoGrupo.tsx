@@ -12,35 +12,33 @@ import {
 import { mensagemDe } from "../mensagens";
 import { lerComoBase64 } from "./Arquivo";
 import { categoria as dadosDaCategoria, SeletorDeCategoria } from "./Categorias";
-import { BotaoDeConvite } from "./ConviteDoGrupo";
+import { ModalDeConvite } from "./ConviteDoGrupo";
 import { EnvioDeImagem } from "./EnvioDeImagem";
 import { ExcluirGrupo } from "./ExcluirGrupo";
 import { decimal, moeda, nomeProprio, titulo, valorEmReais } from "./Formato";
 import { Icone, IconeDoTipo } from "./Icone";
 import { Modal } from "./Modal";
-import { BotaoDeResumo } from "./ResumoDaWaquinha";
+import { ModalDoResumo } from "./ResumoDaWaquinha";
 import { CamposDoPlano, faltaConfirmar, planoInvalido, type Plano } from "./PlanoDaWaquinha";
 
 /**
- * Topo das telas de detalhe, igual para Waquinha e Rats: imagem, nome, descrição, participantes, total, ações e o
- * lápis de edição (só para o criador). `versao` muda quando algo do grupo muda.
+ * Topo das telas de detalhe, igual para Waquinha e Rats: nome, participantes, papel, menu de ações (edição só para o
+ * criador), descrição, capa e, na Waquinha, a arrecadação do grupo. `versao` muda quando algo do grupo muda.
  */
 export function CabecalhoDoGrupo({
   tipo,
   id,
   versao,
   aoEditar,
-  children,
 }: {
   tipo: TipoDeGrupo;
   id: string;
   versao: number;
   aoEditar: () => void;
-  children?: React.ReactNode;
 }) {
   const [dados, setDados] = useState<Dados | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const [editando, setEditando] = useState(false);
+  const [janela, setJanela] = useState<"editar" | "convite" | "resumo" | null>(null);
   const [imagem, setImagem] = useState(() => Date.now());
 
   const carregar = () =>
@@ -55,82 +53,63 @@ export function CabecalhoDoGrupo({
 
   if (!dados) return erro ? <p className="erro">{erro}</p> : <p className="apoio">Carregando…</p>;
   const nome = titulo(dados.nome);
+  const acoes: [string, typeof janela][] = [
+    ...(dados.souCriador ? ([["Editar grupo", "editar"]] as [string, typeof janela][]) : []),
+    ...(tipo === "rats" || dados.souCriador ? ([["Convidar pessoas", "convite"]] as [string, typeof janela][]) : []),
+    ...(tipo === "waquinha" ? ([["Resumo da Waquinha", "resumo"]] as [string, typeof janela][]) : []),
+  ];
 
   return (
     <header className="identidade">
-      {dados.temImagem && <img className="capa" src={urlDaImagemDoGrupo(tipo, id, imagem)} alt="" />}
       <div className="identidade-topo">
-        {!dados.temImagem && (
-          <span className="icone-categoria">
-            <IconeDoTipo tipo={tipo} />
-          </span>
-        )}
+        <span className="identidade-icone">
+          <IconeDoTipo tipo={tipo} />
+        </span>
         <div>
           <h1>{nome}</h1>
-          <span className="apoio">
-            <IconeDoTipo tipo={tipo} /> {tipo === "rats" ? "Rats" : "Waquinha"}
-            {dados.souCriador ? " · você criou" : ""}
-            {dados.categoria ? ` · ${dadosDaCategoria(dados.categoria).nome}` : ""}
-          </span>
+          <p className="identidade-linha">
+            <span>
+              {tipo === "rats" ? "Rats" : "Waquinha"} · {dados.participantes} {dados.participantes === 1 ? "participante" : "participantes"}
+              {dados.categoria ? ` · ${dadosDaCategoria(dados.categoria).nome}` : ""}
+            </span>
+            <span className="selo-situacao pendente">{dados.souCriador ? "Organizador" : "Participante"}</span>
+          </p>
         </div>
-        {dados.souCriador && (
-          <button type="button" className="lapis" onClick={() => setEditando(true)} aria-label="Editar o grupo" title="Editar">
-            <Icone nome="pencil" />
-          </button>
-        )}
-        {tipo === "rats" ? (
-          <BotaoDeConvite tipo={tipo} id={id} nome={nome} />
-        ) : (
-          <span className="acoes-empilhadas">
-            {dados.souCriador && <BotaoDeConvite tipo={tipo} id={id} nome={nome} />}
-            <BotaoDeResumo id={id} dados={dados} imagem={imagem} />
-          </span>
-        )}
+        <details className="menu-acoes menu-grupo" onKeyDown={(e) => e.key === "Escape" && (e.currentTarget.open = false)}>
+          <summary aria-label={`Ações de ${nome}`}>
+            <Icone nome="three-dots" />
+          </summary>
+          <div>
+            {acoes.map(([rotulo, destino]) => (
+              <button
+                key={rotulo}
+                type="button"
+                onClick={(e) => {
+                  e.currentTarget.closest("details")!.open = false;
+                  setJanela(destino);
+                }}
+              >
+                {rotulo}
+              </button>
+            ))}
+          </div>
+        </details>
       </div>
       {dados.descricao && <p className="descricao">{dados.descricao}</p>}
-      <div className={`resumo-com-acao ${tipo}`}>
-      <dl className="resumo-grupo">
-        <div>
-          <dt>
-            <Icone nome="people" /> Participantes
-          </dt>
-          <dd>{dados.participantes}</dd>
-        </div>
-        <div>
-          <dt>
-            <Icone nome="cash-stack" /> {tipo === "rats" ? "Total em despesas" : "Total combinado"}
-          </dt>
-          <dd>{moeda(dados.total)}</dd>
-        </div>
-        {dados.valorProspectado && (
-          <>
-            <div>
-              <dt>
-                <Icone nome="cash-coin" /> Valor prospectado
-              </dt>
-              <dd>{moeda(dados.valorProspectado)}</dd>
-            </div>
-            <div>
-              <dt>
-                <Icone nome="check2-circle" /> Arrecadado
-              </dt>
-              <dd>{moeda(dados.arrecadado ?? "0")}</dd>
-            </div>
-          </>
-        )}
-      </dl>
-      {children}
-      </div>
+      {dados.temImagem && <img className="capa" src={urlDaImagemDoGrupo(tipo, id, imagem)} alt="" />}
+      {tipo === "waquinha" && <Arrecadacao dados={dados} />}
       {dados.cotaPorParticipante && <p className="apoio">Cota por participante: {moeda(dados.cotaPorParticipante)}</p>}
-      {editando && (
-        <Modal titulo={tipo === "rats" ? "Editar Rats" : "Editar Waquinha"} aoFechar={() => setEditando(false)}>
+      {janela === "convite" && <ModalDeConvite tipo={tipo} id={id} nome={nome} aoFechar={() => setJanela(null)} />}
+      {janela === "resumo" && <ModalDoResumo id={id} dados={dados} imagem={imagem} aoFechar={() => setJanela(null)} />}
+      {janela === "editar" && (
+        <Modal titulo={tipo === "rats" ? "Editar Rats" : "Editar Waquinha"} aoFechar={() => setJanela(null)}>
           <Edicao
             tipo={tipo}
             id={id}
             dados={dados}
-            aoCancelar={() => setEditando(false)}
+            aoCancelar={() => setJanela(null)}
             aoSalvar={async () => {
-              setEditando(false);
+              setJanela(null);
               setImagem(Date.now());
               await carregar();
               aoEditar();
@@ -139,6 +118,42 @@ export function CabecalhoDoGrupo({
         </Modal>
       )}
     </header>
+  );
+}
+
+/** Quanto o grupo já juntou em relação à soma das cotas, e o valor estimado quando informado. */
+function Arrecadacao({ dados }: { dados: Dados }) {
+  const arrecadado = Math.round(Number(dados.arrecadado ?? 0) * 100);
+  const combinado = Math.round(Number(dados.total) * 100);
+  // Arredonda para baixo: 100% só aparece quando não falta nada.
+  const parte = combinado > 0 ? Math.floor((arrecadado * 100) / combinado) : 0;
+  const diferenca = moeda((Math.abs(combinado - arrecadado) / 100).toFixed(2));
+
+  return (
+    <section className="arrecadacao" aria-label="Arrecadação do grupo">
+      <h2>Arrecadação do grupo</h2>
+      <div className="arrecadacao-valores">
+        <p>
+          <span>Arrecadado</span>
+          <strong className="grande">{moeda(dados.arrecadado ?? "0")}</strong>
+        </p>
+        <p>
+          <span>Total combinado</span>
+          <strong>{moeda(dados.total)}</strong>
+        </p>
+      </div>
+      <progress max={100} value={Math.min(parte, 100)} aria-label={`${parte}% do total combinado`} />
+      <p className="arrecadacao-linha">
+        <span>{parte}% do total</span>
+        <span>{arrecadado > combinado ? `${diferenca} além do combinado` : `Faltam ${diferenca}`}</span>
+      </p>
+      {dados.valorProspectado && (
+        <p className="arrecadacao-linha estimado">
+          <span>Valor estimado</span>
+          <strong>{moeda(dados.valorProspectado)}</strong>
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -184,7 +199,7 @@ function Edicao({ tipo, id, dados, aoCancelar, aoSalvar }: { tipo: TipoDeGrupo; 
       return;
     }
     if (tipo === "waquinha" && (planoInvalido(plano) || faltaConfirmar(plano))) {
-      setErro(planoInvalido(plano) ? "Confira o valor prospectado e a cota." : "Confirme os valores ou ajuste a diferença antes de salvar.");
+      setErro(planoInvalido(plano) ? "Confira o valor estimado e a cota." : "Confirme os valores ou ajuste a diferença antes de salvar.");
       return;
     }
     setOcupado(true);

@@ -34,7 +34,7 @@ export function CamposDoPlano({ id, plano, aoMudar }: { id: string; plano: Plano
 
   return (
     <>
-      <label htmlFor={`${id}-meta`}>Valor prospectado (R$, opcional)</label>
+      <label htmlFor={`${id}-meta`}>Valor estimado (R$, opcional)</label>
       <input id={`${id}-meta`} inputMode="decimal" autoComplete="off" placeholder="Ex.: 1.200,00" value={plano.meta} onChange={(e) => mudar("meta", e.target.value)} />
       <label htmlFor={`${id}-cota`}>Cota por participante (R$, opcional)</label>
       <input id={`${id}-cota`} inputMode="decimal" autoComplete="off" placeholder="Ex.: 120,00" value={plano.cota} onChange={(e) => mudar("cota", e.target.value)} />
@@ -49,7 +49,7 @@ export function CamposDoPlano({ id, plano, aoMudar }: { id: string; plano: Plano
       {diferente && (
         <>
           <p className="erro">
-            A prévia ({moeda(diferente)}) é diferente do valor prospectado ({moeda(valorEmReais(plano.meta)!)}).
+            A prévia ({moeda(diferente)}) é diferente do valor estimado ({moeda(valorEmReais(plano.meta)!)}).
           </p>
           <label className="confirmacao">
             <input type="checkbox" checked={plano.confirmado} onChange={(e) => aoMudar({ ...plano, confirmado: e.target.checked })} /> Confirmo estes valores

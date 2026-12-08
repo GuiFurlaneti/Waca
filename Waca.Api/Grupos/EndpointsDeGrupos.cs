@@ -101,7 +101,7 @@ public static class EndpointsDeGrupos
     {
         var g = rotas.MapGroup("/api/grupos").RequireAuthorization();
 
-        g.MapGet("", (string? busca, string? ordem, string? direcao, int? pagina, int? tamanho, GruposCasosDeUso c, ILoggerFactory logs, CancellationToken ct) => Executar(logs, async () =>
+        g.MapGet("", (string? busca, string? ordem, string? direcao, int? pagina, int? tamanho, bool? somenteGrupos, string? tipo, GruposCasosDeUso c, ILoggerFactory logs, CancellationToken ct) => Executar(logs, async () =>
         {
             var criterio = (ordem, direcao) switch
             {
@@ -110,7 +110,7 @@ public static class EndpointsDeGrupos
                 (_, "asc") => OrdemDeGrupos.Antigos,
                 _ => OrdemDeGrupos.Recentes,
             };
-            var r = await c.ListarAsync(busca, criterio, Paginacao.De(pagina, tamanho), ct);
+            var r = await c.ListarAsync(busca, criterio, Paginacao.De(pagina, tamanho), somenteGrupos ?? false, ct, tipo is "waquinha" or "rats" ? tipo : null);
             return Results.Ok(Paginada(r, x => new RespostaDeGrupo(x.Tipo, x.Id, x.Nome, x.SouCriador, x.TemImagem, x.AtualizadoEm, x.Participantes,
                 D(x.Arrecadado), D(x.Combinado), D(x.APagar), D(x.Saldo), D(x.Despesas), x.Pendencias,
                 x.AcertoTipo is null ? null : new RespostaDeAcertoNaLista(x.AcertoTipo, x.Descricao!, x.Vencimento!.Value, D(x.Total)!, D(x.Restante)!, x.Parcelas, x.Quitadas))));

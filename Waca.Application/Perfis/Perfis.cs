@@ -5,7 +5,7 @@ using Waca.Domain.Perfis;
 namespace Waca.Application.Perfis;
 
 /// <summary>Dados do perfil como são guardados. CPF e valores PIX ficam em texto claro só na memória.</summary>
-public sealed record DadosDoPerfil(string? Nome, string? Telefone, string? Cpf, string? TipoDaFoto, bool MostrarTelefone = false, string? EmailDeContato = null, string? Tema = null, string? Apelido = null)
+public sealed record DadosDoPerfil(string? Nome, string? Telefone, string? Cpf, string? TipoDaFoto, bool MostrarTelefone = false, string? EmailDeContato = null, string? Tema = null, string? Apelido = null, string? PrimeiroAcesso = null)
 {
     public static DadosDoPerfil Vazio { get; } = new(null, null, null, null);
 
@@ -24,7 +24,7 @@ public sealed record ChavePixDoPerfil(Guid Id, TipoDeChavePix Tipo, string Valor
 public sealed record Foto(byte[] Conteudo, string Tipo);
 
 /// <summary>O que o próprio dono vê. O CPF sai sempre mascarado.</summary>
-public sealed record MeuPerfil(string Email, string? Nome, string? Telefone, string? CpfMascarado, bool TemFoto, IReadOnlyList<ChavePixDoPerfil> ChavesPix, bool MostrarTelefone = false, string? Tema = null, string? Apelido = null)
+public sealed record MeuPerfil(string Email, string? Nome, string? Telefone, string? CpfMascarado, bool TemFoto, IReadOnlyList<ChavePixDoPerfil> ChavesPix, bool MostrarTelefone = false, string? Tema = null, string? Apelido = null, string? PrimeiroAcesso = null)
 {
     public override string ToString() => nameof(MeuPerfil);
 }
@@ -45,6 +45,16 @@ public static class TemaDoPerfil
     public static bool Existe(string? tema) => tema is Claro or Escuro or Automatico;
 }
 
+/// <summary>Em que ponto está a primeira experiência. Nulo no banco significa que ela não começou.</summary>
+public static class PrimeiroAcessoDoPerfil
+{
+    public const string EmAndamento = "em_andamento";
+    public const string Concluido = "concluido";
+    public const string Ignorado = "ignorado";
+
+    public static bool Existe(string? estado) => estado is EmAndamento or Concluido or Ignorado;
+}
+
 /// <summary>A pessoa já tem o número máximo de chaves PIX, ou já cadastrou esta chave.</summary>
 public sealed class ChavePixRecusadaException(string motivo) : Exception("Chave PIX recusada.")
 {
@@ -60,6 +70,9 @@ public interface IRepositorioPerfis
 
     /// <summary>Grava só o tema, sem tocar nos demais dados.</summary>
     Task SalvarTemaAsync(Guid pessoaId, string tema, CancellationToken cancellationToken);
+
+    /// <summary>Grava só o ponto da primeira experiência.</summary>
+    Task SalvarPrimeiroAcessoAsync(Guid pessoaId, string estado, CancellationToken cancellationToken);
 
     Task<Foto?> ObterFotoAsync(Guid pessoaId, CancellationToken cancellationToken);
 
@@ -102,7 +115,8 @@ public sealed class MeuPerfilCasosDeUso(IAtorAtual atorAtual, IRepositorioPerfis
             chaves,
             dados.MostrarTelefone,
             dados.Tema,
-            dados.Apelido);
+            dados.Apelido,
+            dados.PrimeiroAcesso);
     }
 
     /// <exception cref="EntradaInvalidaException">Campo Nome, Telefone ou Cpf inválido; nada é gravado.</exception>
@@ -149,6 +163,22 @@ public sealed class MeuPerfilCasosDeUso(IAtorAtual atorAtual, IRepositorioPerfis
         await Repositorio(async () =>
         {
             await repositorio.SalvarTemaAsync(pessoaId, tema!, cancellationToken);
+            return true;
+        });
+    }
+
+    /// <exception cref="EntradaInvalidaException">Campo Estado desconhecido.</exception>
+    public async Task DefinirPrimeiroAcessoAsync(string? estado, CancellationToken cancellationToken)
+    {
+        var pessoaId = atorAtual.ExigirPessoaId();
+        if (!PrimeiroAcessoDoPerfil.Existe(estado))
+        {
+            throw new EntradaInvalidaException("Estado", "Estado desconhecido.", new FormatException());
+        }
+
+        await Repositorio(async () =>
+        {
+            await repositorio.SalvarPrimeiroAcessoAsync(pessoaId, estado!, cancellationToken);
             return true;
         });
     }

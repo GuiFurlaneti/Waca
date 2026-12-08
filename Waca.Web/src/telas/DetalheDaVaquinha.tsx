@@ -77,18 +77,22 @@ export function DetalheDaVaquinha({ id }: { id: string }) {
 
       {estado.tipo === "ok" && (
         <>
-          <CabecalhoDoGrupo tipo="waquinha" id={id} versao={versao} aoEditar={recarregarGrupo}>
-            <BotaoRegistrarPagamento vaquinhaId={id} versao={versao} aoRegistrar={() => {
-              setVersao((v) => v + 1);
-              setDoTopo((v) => v + 1);
-            }} />
-          </CabecalhoDoGrupo>
-          <p className="apoio">Criada em {formatarData(estado.vaquinha.criadaEm)}</p>
+          <CabecalhoDoGrupo tipo="waquinha" id={id} versao={versao} aoEditar={recarregarGrupo} />
 
-          <MinhaCota vaquinhaId={id} versao={versao} aoEntrar={() => {
-            recarregarGrupo();
-            setDoTopo((v) => v + 1);
-          }} />
+          <MinhaCota
+            vaquinhaId={id}
+            versao={versao}
+            aoEntrar={() => {
+              recarregarGrupo();
+              setDoTopo((v) => v + 1);
+            }}
+            acao={
+              <BotaoRegistrarPagamento vaquinhaId={id} versao={versao} aoRegistrar={() => {
+                setVersao((v) => v + 1);
+                setDoTopo((v) => v + 1);
+              }} />
+            }
+          />
 
           <Pendencias key={`pendencias-${grupo}`} tipo="waquinha" grupoId={id} aoMudar={recarregarGrupo} />
 
@@ -108,6 +112,7 @@ export function DetalheDaVaquinha({ id }: { id: string }) {
             <Historico key={`historico-${versao}`} buscar={(pagina) => obterHistoricoDaVaquinha(id, pagina)} doOrganizador />
           </Recolhivel>
 
+          <p className="apoio">Criada em {formatarData(estado.vaquinha.criadaEm)}</p>
           <AreaSecundaria key={`area-${versao}`} tipo="waquinha" grupoId={id} />
         </>
       )}

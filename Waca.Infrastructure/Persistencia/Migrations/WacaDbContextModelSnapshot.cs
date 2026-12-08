@@ -637,6 +637,76 @@ namespace Waca.Infrastructure.Persistencia.Migrations
                     b.ToTable("rats_membros", (string)null);
                 });
 
+            modelBuilder.Entity("Waca.Infrastructure.Persistencia.Entidades.NotificacaoRegistro", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Categoria")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("categoria");
+
+                    b.Property<string>("Chave")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("chave");
+
+                    b.Property<DateTimeOffset>("CriadaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criada_em");
+
+                    b.Property<bool>("Descartada")
+                        .HasColumnType("boolean")
+                        .HasColumnName("descartada");
+
+                    b.Property<string>("Descricao")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("descricao");
+
+                    b.Property<string>("Destino")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("destino");
+
+                    b.Property<DateTimeOffset?>("LidaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("lida_em");
+
+                    b.Property<string>("Modo")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("modo");
+
+                    b.Property<Guid>("PessoaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pessoa_id");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("titulo");
+
+                    b.HasKey("Id")
+                        .HasName("pk_notificacoes");
+
+                    b.HasIndex("PessoaId", "Chave")
+                        .IsUnique()
+                        .HasDatabaseName("ux_notificacoes_pessoa_chave");
+
+                    b.HasIndex("PessoaId", "CriadaEm")
+                        .HasDatabaseName("ix_notificacoes_pessoa_data");
+
+                    b.ToTable("notificacoes", (string)null);
+                });
+
             modelBuilder.Entity("Waca.Infrastructure.Persistencia.Entidades.OperacaoDeRatsRegistro", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1087,6 +1157,11 @@ namespace Waca.Infrastructure.Persistencia.Migrations
                         .HasColumnType("character varying(120)")
                         .HasColumnName("nome");
 
+                    b.Property<string>("PrimeiroAcesso")
+                        .HasMaxLength(12)
+                        .HasColumnType("character varying(12)")
+                        .HasColumnName("primeiro_acesso");
+
                     b.Property<string>("Telefone")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
@@ -1106,8 +1181,28 @@ namespace Waca.Infrastructure.Persistencia.Migrations
 
                             t.HasCheckConstraint("ck_perfis_foto_tamanho", "foto IS NULL OR octet_length(foto) <= 1048576");
 
+                            t.HasCheckConstraint("ck_perfis_primeiro_acesso", "primeiro_acesso IN ('em_andamento', 'concluido', 'ignorado')");
+
                             t.HasCheckConstraint("ck_perfis_tema", "tema IN ('claro', 'escuro', 'automatico')");
                         });
+                });
+
+            modelBuilder.Entity("Waca.Infrastructure.Persistencia.Entidades.PreferenciaDeNotificacaoRegistro", b =>
+                {
+                    b.Property<Guid>("PessoaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pessoa_id");
+
+                    b.Property<string>("Desligadas")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("desligadas");
+
+                    b.HasKey("PessoaId")
+                        .HasName("pk_notificacoes_preferencias");
+
+                    b.ToTable("notificacoes_preferencias", (string)null);
                 });
 
             modelBuilder.Entity("Waca.Infrastructure.Persistencia.Entidades.RatsRegistro", b =>

@@ -25,6 +25,7 @@ import { Modal } from "../componentes/Modal";
 import { Paginacao } from "../componentes/Paginacao";
 import { Pendencias } from "../componentes/Pendencias";
 import { Recolhivel } from "../componentes/Recolhivel";
+import { Revisao } from "../componentes/Revisao";
 import { mensagemDe } from "../mensagens";
 
 type Despesa = { descricao: string; valor: string; pagadorId: string; data: string; categoria: string; participantes: string[]; observacao: string; justificativa: string };
@@ -136,12 +137,7 @@ export function DetalheDoRats({ id }: { id: string }) {
       )}
       {rats && (
         <>
-          <CabecalhoDoGrupo tipo="rats" id={id} versao={versao} aoEditar={() => void carregar()}>
-            <button type="button" className="botao-despesa" disabled={!possoLancar} onClick={() => setDespesa({ id: null, inicial: despesaVazia(rats) })}>
-              + Nova despesa
-            </button>
-            {!possoLancar && <p className="apoio">Neste Rats, somente o criador registra movimentações.</p>}
-          </CabecalhoDoGrupo>
+          <CabecalhoDoGrupo tipo="rats" id={id} versao={versao} aoEditar={() => void carregar()} />
           <Pendencias key={`pendencias-${versao}`} tipo="rats" grupoId={id} aoMudar={() => void carregar()} />
 
           {aviso && (
@@ -150,29 +146,41 @@ export function DetalheDoRats({ id }: { id: string }) {
             </p>
           )}
 
-          <section className={`cartao-saldo compacto ${saldo > 0 ? "receber" : saldo < 0 ? "deve" : "zerado"}`} aria-label="Meu saldo nos rateios">
-            <p className="saldo-titulo">
-              <span className="saldo-icone">
-                <Icone nome={saldo > 0 ? "arrow-up-right" : saldo < 0 ? "arrow-down-left" : "check-lg"} />
-              </span>
-              Meu saldo nos rateios
+          <section className="cartao-despesas" aria-labelledby="despesas-do-evento">
+            <h2 id="despesas-do-evento">Despesas do evento</h2>
+            <p className="despesas-total">
+              <span>Total das despesas</span>
+              <strong>{moeda(rats.totalDeDespesas)}</strong>
             </p>
-            <strong className="saldo-valor">{moeda(String(Math.abs(saldo)))}</strong>
-            <p className="saldo-detalhe">
-              <strong>{saldo > 0 ? "Crédito acumulado" : saldo < 0 ? "Débito acumulado" : "Situação equilibrada"}</strong>
-            </p>
-            <details className="saldo-explicacao">
-              <summary aria-label="O que é este saldo?">
-                <Icone nome="chevron-down" />
-              </summary>
-              <p className="saldo-detalhe">
-                Resultado dos créditos e débitos acumulados neste rateio. Um saldo positivo indica que você tem créditos; um saldo negativo indica que você está devendo. Não é um depósito automático na sua conta.
+            <div className="detalhe-totais">
+              <p>
+                <span>Minha parte</span>
+                <strong>{moeda(rats.minhaParte)}</strong>
               </p>
-            </details>
+              <p>
+                <span>Já adiantei</span>
+                <strong>{moeda(rats.jaAdiantei)}</strong>
+              </p>
+            </div>
+            {rats.pagadores.length > 0 && <p className="apoio">Quem pagou · {new Intl.ListFormat("pt-BR").format(rats.pagadores.map(nome))}</p>}
           </section>
 
+          <section className={`situacao-rats ${saldo < 0 ? "deve" : ""}`} aria-labelledby="minha-situacao">
+            <h2 id="minha-situacao">Minha situação</h2>
+            <p>
+              <span>{saldo > 0 ? "Você tem a receber" : saldo < 0 ? "Você tem a pagar" : "Você está em dia"}</span>
+              <strong>{moeda(String(Math.abs(saldo)))}</strong>
+            </p>
+            <small>Saldo entre participantes. O Waca não movimenta dinheiro.</small>
+          </section>
+
+          <button type="button" className="principal" disabled={!possoLancar} onClick={() => setDespesa({ id: null, inicial: despesaVazia(rats) })}>
+            <Icone nome="plus-lg" /> Registrar despesa
+          </button>
+          {!possoLancar && <p className="apoio">Neste Rats, somente o criador registra movimentações.</p>}
+
           <section className="secao" aria-labelledby="participantes">
-            <h2 id="participantes">Quem faz parte</h2>
+            <h2 id="participantes">Como ficou a divisão?</h2>
             <GradeDeMembros
               tipo="rats"
               grupoId={id}
@@ -455,8 +463,17 @@ function FormularioDeDespesa({
   const chave = useRef<string>(crypto.randomUUID());
   const pagadorLivre = rats.souCriador && (rats.somenteCriadorRegistra || !!despesaId);
 
+  const [revisando, setRevisando] = useState(false);
+
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
+    setErro(null);
+    // Despesa nova passa pela revisão; correção grava direto.
+    if (!despesaId) setRevisando(true);
+    else await gravar();
+  }
+
+  async function gravar() {
     setErro(null);
     setOcupado(true);
     const dados = { ...form, valor: decimal(form.valor), data: form.data || null };
@@ -468,6 +485,34 @@ function FormularioDeDespesa({
       setErro(mensagemDe(f));
       setOcupado(false);
     }
+  }
+
+  if (revisando) {
+    const dividida = rats.membros.filter((m) => form.participantes.includes(m.pessoaId)).map((m) => nomeProprio(m.nome));
+    const pagador = rats.membros.find((m) => m.pessoaId === form.pagadorId);
+    return (
+      <Revisao
+        titulo="Revisar despesa"
+        linhas={[
+          ["Título", form.descricao.trim()],
+          ["Valor total", moeda(decimal(form.valor))],
+          ["Quem pagou", pagador ? nomeProprio(pagador.nome) : ""],
+          ["Data", form.data ? dia(form.data) : "Hoje"],
+          ["Categoria", categoria(form.categoria).nome],
+          ["Dividir entre", dividida.join(", ") || "Ninguém"],
+          ...(form.observacao.trim() ? ([["Observações", form.observacao.trim()]] as [string, string][]) : []),
+        ]}
+        nota={`Divisão em partes iguais entre ${dividida.length} ${dividida.length === 1 ? "pessoa" : "pessoas"}. Nenhum dinheiro é transferido.`}
+        confirmar="Confirmar despesa"
+        ocupado={ocupado}
+        erro={erro}
+        aoConfirmar={() => void gravar()}
+        aoVoltar={() => {
+          setErro(null);
+          setRevisando(false);
+        }}
+      />
+    );
   }
 
   return (
@@ -515,7 +560,7 @@ function FormularioDeDespesa({
         </p>
       )}
       <button className="principal" disabled={ocupado || !form.descricao.trim() || !form.valor.trim() || !form.categoria}>
-        {ocupado ? "Salvando…" : despesaId ? "Salvar correção" : "Registrar despesa"}
+        {ocupado ? "Salvando…" : despesaId ? "Salvar correção" : "Revisar despesa"}
       </button>
       <button type="button" className="secundario" onClick={aoCancelar}>
         Cancelar

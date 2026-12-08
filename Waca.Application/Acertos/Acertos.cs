@@ -168,9 +168,15 @@ public interface IRepositorioDeAcertos
 
     Task<Acerto?> ObterAsync(Guid donoId, Guid id, CancellationToken cancellationToken);
 
-    Task<Pagina<Acerto>> ListarAsync(Guid donoId, string filtro, Paginacao paginacao, CancellationToken cancellationToken);
+    Task<Pagina<Acerto>> ListarAsync(Guid donoId, string filtro, Paginacao paginacao, CancellationToken cancellationToken, string? busca = null);
 
     Task<TotaisDeAcertos> TotaisAsync(Guid donoId, CancellationToken cancellationToken);
+
+    /// <summary>Se a pessoa já anotou algum acerto que não foi excluído, quitado ou não.</summary>
+    Task<bool> TemAlgumAsync(Guid donoId, CancellationToken cancellationToken);
+
+    /// <summary>Parcelas em aberto com vencimento até <paramref name="ate"/>, das mais antigas para as mais novas.</summary>
+    Task<IReadOnlyList<Acerto>> VencimentosAsync(Guid donoId, DateOnly ate, int limite, CancellationToken cancellationToken);
 
     /// <exception cref="AcertoNaoEncontradoException">Não existe, é de outra pessoa ou foi excluído.</exception>
     /// <exception cref="AcertoBaixadoException">Os dados de um acerto baixado são preservados.</exception>
@@ -194,7 +200,7 @@ public sealed class MeusAcertos(IAtorAtual atorAtual, IRepositorioDeAcertos acer
     public const decimal ValorMaximo = 999_999_999.99m;
     public const int MaximoDeParcelas = 120;
 
-    public async Task<(Pagina<Acerto> Pagina, TotaisDeAcertos Totais)> ListarAsync(string? filtro, Paginacao paginacao, CancellationToken ct)
+    public async Task<(Pagina<Acerto> Pagina, TotaisDeAcertos Totais)> ListarAsync(string? filtro, Paginacao paginacao, CancellationToken ct, string? busca = null)
     {
         var eu = atorAtual.ExigirPessoaId();
         var escolhido = string.IsNullOrEmpty(filtro) ? FiltroDeAcertos.Todos : filtro;
@@ -203,7 +209,7 @@ public sealed class MeusAcertos(IAtorAtual atorAtual, IRepositorioDeAcertos acer
             throw Invalido("Filtro");
         }
 
-        return (await acertos.ListarAsync(eu, escolhido, paginacao, ct), await acertos.TotaisAsync(eu, ct));
+        return (await acertos.ListarAsync(eu, escolhido, paginacao, ct, busca), await acertos.TotaisAsync(eu, ct));
     }
 
     public async Task<Acerto> ObterAsync(Guid id, CancellationToken ct) =>

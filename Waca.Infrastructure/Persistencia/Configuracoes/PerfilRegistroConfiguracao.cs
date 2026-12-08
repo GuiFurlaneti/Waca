@@ -13,6 +13,7 @@ internal sealed class PerfilRegistroConfiguracao : IEntityTypeConfiguration<Perf
         {
             t.HasCheckConstraint("ck_perfis_foto", "(foto IS NULL) = (foto_tipo IS NULL)");
             t.HasCheckConstraint("ck_perfis_tema", "tema IN ('claro', 'escuro', 'automatico')");
+            t.HasCheckConstraint("ck_perfis_primeiro_acesso", "primeiro_acesso IN ('em_andamento', 'concluido', 'ignorado')");
             t.HasCheckConstraint("ck_perfis_foto_tamanho", "foto IS NULL OR octet_length(foto) <= 1048576");
         });
         builder.HasKey(p => p.PessoaId).HasName("pk_perfis");
@@ -24,6 +25,7 @@ internal sealed class PerfilRegistroConfiguracao : IEntityTypeConfiguration<Perf
         builder.Property(p => p.CpfCifrado).HasColumnName("cpf_cifrado").HasColumnType("text");
         builder.Property(p => p.EmailDeContato).HasColumnName("email_contato").HasColumnType("character varying(254)").HasMaxLength(254);
         builder.Property(p => p.Tema).HasColumnName("tema").HasColumnType("character varying(10)").HasMaxLength(10);
+        builder.Property(p => p.PrimeiroAcesso).HasColumnName("primeiro_acesso").HasColumnType("character varying(12)").HasMaxLength(12);
         builder.Property(p => p.Foto).HasColumnName("foto").HasColumnType("bytea");
         builder.Property(p => p.FotoTipo).HasColumnName("foto_tipo").HasColumnType("character varying(20)").HasMaxLength(20);
     }

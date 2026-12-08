@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Modal } from "./Modal";
+import { Icone } from "./Icone";
 import { editarRegistro, excluirRegistro, listarRegistros, registrarPagamento, type RegistroDePagamento, type VisaoDosRegistros } from "../api";
+import { Revisao } from "./Revisao";
 import { mensagemDe } from "../mensagens";
 import { Calendario } from "./Calendario";
 import { CATEGORIAS, categoria, IconeDaCategoria } from "./Categorias";
@@ -64,7 +66,7 @@ export function Pagamentos({ vaquinhaId, aoMudar }: { vaquinhaId: string; aoMuda
       )}
 
       {form && dados && (
-        <Modal titulo={form.id ? "Corrigir pagamento" : "Novo pagamento"} aoFechar={() => setForm(null)}>
+        <Modal titulo={form.id ? "Editar contribuição" : "Registrar contribuição"} aoFechar={() => setForm(null)}>
           <FormularioDePagamento
             vaquinhaId={vaquinhaId}
             dados={dados}
@@ -180,8 +182,17 @@ function FormularioDePagamento({
   const chave = useRef<string>(crypto.randomUUID());
   const destino = dados.podeRegistrarPara.find((p) => p.participacaoId === form.participacaoId);
 
+  const [revisando, setRevisando] = useState(false);
+
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
+    setErro(null);
+    // Registro novo passa pela revisão; correção grava direto.
+    if (!form.id) setRevisando(true);
+    else await gravar();
+  }
+
+  async function gravar() {
     setErro(null);
     setOcupado(true);
     const pedido = { participacaoId: form.participacaoId, titulo: form.titulo.trim(), valor: decimal(form.valor), data: form.data };
@@ -194,6 +205,28 @@ function FormularioDePagamento({
       setOcupado(false);
     }
   }
+
+  if (revisando)
+    return (
+      <Revisao
+        titulo="Revisar contribuição"
+        linhas={[
+          ["Quem pagou", destino ? nomeProprio(destino.nome) : "Você"],
+          ["Título", form.titulo.trim()],
+          ["Valor", moeda(decimal(form.valor))],
+          ["Data do pagamento", dia(form.data)],
+        ]}
+        nota="Ao confirmar, a contribuição conta no total do grupo. Nenhum dinheiro é transferido."
+        confirmar="Confirmar contribuição"
+        ocupado={ocupado}
+        erro={erro}
+        aoConfirmar={() => void gravar()}
+        aoVoltar={() => {
+          setErro(null);
+          setRevisando(false);
+        }}
+      />
+    );
 
   return (
     <form noValidate onSubmit={enviar}>
@@ -222,7 +255,7 @@ function FormularioDePagamento({
         </p>
       )}
       <button className="principal" disabled={ocupado || !form.participacaoId || !form.titulo.trim() || !form.valor.trim()}>
-        {ocupado ? "Salvando…" : form.id ? "Salvar correção" : "Registrar"}
+        {ocupado ? "Salvando…" : form.id ? "Salvar correção" : "Revisar contribuição"}
       </button>
       <button type="button" className="secundario" onClick={aoCancelar}>
         Cancelar
@@ -255,14 +288,14 @@ export function BotaoRegistrarPagamento({ vaquinhaId, versao, aoRegistrar }: { v
     <>
       <button
         type="button"
-        className="botao-despesa"
+        className="principal"
         onClick={() => {
           setAviso(null);
           // Busca de novo para mostrar o que falta da cota neste momento.
           void carregar().then((d) => d && setAberto(true));
         }}
       >
-        Registrar pagamento
+        <Icone nome="plus-lg" /> Registrar contribuição
       </button>
       {aviso && (
         <p className="dica" role="status">
@@ -270,7 +303,7 @@ export function BotaoRegistrarPagamento({ vaquinhaId, versao, aoRegistrar }: { v
         </p>
       )}
       {aberto && (
-        <Modal titulo="Novo pagamento" aoFechar={() => setAberto(false)}>
+        <Modal titulo="Registrar contribuição" aoFechar={() => setAberto(false)}>
           <FormularioDePagamento
             vaquinhaId={vaquinhaId}
             dados={dados}

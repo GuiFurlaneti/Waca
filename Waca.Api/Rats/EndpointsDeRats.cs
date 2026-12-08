@@ -63,7 +63,11 @@ public sealed record RespostaDoRats(
     IReadOnlyList<RespostaDeSugestao> Sugestoes,
     bool SouCriador,
     bool SomenteCriadorRegistra,
-    Guid CriadorId);
+    Guid CriadorId,
+    string TotalDeDespesas,
+    string MinhaParte,
+    string JaAdiantei,
+    IReadOnlyList<Guid> Pagadores);
 
 /// <summary>Rats (<c>/api/rats</c>): despesas compartilhadas com livro-razão imutável.</summary>
 public static partial class EndpointsDeRats
@@ -148,7 +152,11 @@ public static partial class EndpointsDeRats
 
     private static string D(decimal v) => v.ToString("0.00", CultureInfo.InvariantCulture);
 
-    private static RespostaDoRats Converter(VisaoDoRats v) => new(
+    private static RespostaDoRats Converter(VisaoDoRats v)
+    {
+        var despesas = RatsCasosDeUso.DespesasVigentes(v.Livro).ToList();
+        var eu = v.Membros.First(m => m.SouEu).PessoaId;
+        return new(
         v.Grupo.Id,
         v.Grupo.Nome,
         v.Grupo.Descricao,
@@ -156,7 +164,12 @@ public static partial class EndpointsDeRats
         [.. v.Sugestoes.Select(s => new RespostaDeSugestao(s.De, s.Para, D(s.Valor)))],
         v.Membros.Any(m => m.SouEu && m.PessoaId == v.Grupo.CriadoPor),
         v.Grupo.SomenteCriadorRegistra,
-        v.Grupo.CriadoPor);
+        v.Grupo.CriadoPor,
+        D(despesas.Sum(o => o.Valor)),
+        D(despesas.SelectMany(o => o.Parcelas).Where(p => p.PessoaId == eu).Sum(p => p.Valor)),
+        D(despesas.Where(o => o.De == eu).Sum(o => o.Valor)),
+        [.. despesas.Where(o => o.De is not null).Select(o => o.De!.Value).Distinct()]);
+    }
 
     private static RespostaDeOperacao Resposta(Operacao o, ILookup<Guid, Lancamento> lancamentos, IReadOnlySet<Guid> estornadas) => new(
         o.Id, o.Tipo.ToString().ToLowerInvariant(), o.AutorId, o.CriadaEm, o.Descricao, D(o.Valor), o.De, o.Para, o.Data, o.Observacao,

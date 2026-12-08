@@ -14,7 +14,8 @@ namespace Waca.Application.Grupos;
 /// <summary>Persistência da lista única, das saídas, das pendências e das páginas de histórico.</summary>
 public interface IRepositorioGrupos
 {
-    Task<Pagina<GrupoNaLista>> ListarAsync(Guid pessoaId, string? busca, OrdemDeGrupos ordem, Paginacao paginacao, CancellationToken ct);
+    /// <param name="somenteGrupos">Deixa os Acertos de fora, para quem só quer Waquinhas e Rats.</param>
+    Task<Pagina<GrupoNaLista>> ListarAsync(Guid pessoaId, string? busca, OrdemDeGrupos ordem, Paginacao paginacao, bool somenteGrupos, CancellationToken ct, string? tipo = null);
 
     /// <summary>Nome do grupo e id de quem o criou; nulo se não existe.</summary>
     Task<(string Nome, Guid CriadorId)?> ObterAsync(string tipo, Guid grupoId, CancellationToken ct);
@@ -72,8 +73,8 @@ public sealed class GruposCasosDeUso(
     ILocalizadorDeContas contas,
     TimeProvider relogio)
 {
-    public Task<Pagina<GrupoNaLista>> ListarAsync(string? busca, OrdemDeGrupos ordem, Paginacao paginacao, CancellationToken ct) =>
-        grupos.ListarAsync(atorAtual.ExigirPessoaId(), busca, ordem, paginacao, ct);
+    public Task<Pagina<GrupoNaLista>> ListarAsync(string? busca, OrdemDeGrupos ordem, Paginacao paginacao, bool somenteGrupos, CancellationToken ct, string? tipo = null) =>
+        grupos.ListarAsync(atorAtual.ExigirPessoaId(), busca, ordem, paginacao, somenteGrupos, ct, tipo);
 
     /// <summary>
     /// Membros, pendências e saídas. Na Waquinha, pendências e saídas são só do criador (DEC-018: cada participante vê

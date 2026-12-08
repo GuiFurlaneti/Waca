@@ -2,9 +2,9 @@ import { useRef, useState } from "react";
 import { criarVaquinha, definirDescricao, definirImagem } from "../api";
 import { AvisoAoUsuario, mensagemDe } from "../mensagens";
 import { lerComoBase64 } from "./Arquivo";
-import { SeletorDeCategoria } from "./Categorias";
+import { categoria as nomeDaCategoria, SeletorDeCategoria } from "./Categorias";
 import { EnvioDeImagem } from "./EnvioDeImagem";
-import { valorEmReais } from "./Formato";
+import { moeda, valorEmReais } from "./Formato";
 import { ModalDeCriacao, type DadosDoGrupo } from "./ModalDeCriacao";
 import { CamposDoPlano, faltaConfirmar, PLANO_VAZIO, planoInvalido } from "./PlanoDaWaquinha";
 
@@ -63,6 +63,13 @@ export function NovaWaquinha({ aberto, aoFechar }: { aberto: boolean; aoFechar: 
         aoFechar();
       }}
       aoCriar={criar}
+      resumo={[
+        ["Categoria", nomeDaCategoria(categoria).nome],
+        ["Valor estimado", valorEmReais(plano.meta) ? moeda(valorEmReais(plano.meta)!) : "Não informado"],
+        ["Cota por participante", valorEmReais(plano.cota) ? moeda(valorEmReais(plano.cota)!) : "Não informada"],
+        ["Minha cota", valorEmReais(minhaCota) ? moeda(valorEmReais(minhaCota)!) : "Não informada"],
+        ["Imagem", imagem?.name ?? "Sem imagem"],
+      ]}
     >
       <SeletorDeCategoria valor={categoria} aoMudar={setCategoria} />
       <CamposDoPlano id="nova" plano={plano} aoMudar={setPlano} />

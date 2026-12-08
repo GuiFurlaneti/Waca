@@ -17,6 +17,10 @@ public sealed record RespostaDePonto(DateOnly Data, string Saldo);
 
 public sealed record RespostaDeOrigem(string Origem, string AReceber, string APagar);
 
+public sealed record RespostaDeVencimento(Guid Id, string Tipo, string Nome, string Descricao, DateOnly Data, string Valor);
+
+public sealed record RespostaDosAcertosNoPainel(string AReceber, string APagar, bool Tem, DateOnly Hoje, DateOnly Ate, IReadOnlyList<RespostaDeVencimento> Vencimentos);
+
 public sealed record RespostaDoPainel(
     string Saldo,
     string AReceber,
@@ -28,7 +32,8 @@ public sealed record RespostaDoPainel(
     IReadOnlyList<RespostaDeGasto> PrincipaisGastos,
     IReadOnlyList<RespostaDeMovimento> Movimentos,
     IReadOnlyList<RespostaDePonto> Evolucao,
-    IReadOnlyList<RespostaDeOrigem> Origens);
+    IReadOnlyList<RespostaDeOrigem> Origens,
+    RespostaDosAcertosNoPainel Acertos);
 
 /// <summary>Painel da própria pessoa (<c>GET /api/painel?grupo=…</c>).</summary>
 public static class EndpointsDoPainel
@@ -48,7 +53,9 @@ public static class EndpointsDoPainel
                     [.. p.PrincipaisGastos.Select(g => new RespostaDeGasto(g.Descricao, g.Grupo, D(g.Valor), g.Data, g.Categoria))],
                     [.. p.Movimentos.Select(m => new RespostaDeMovimento(m.Quando, m.GrupoId, m.Grupo, m.Descricao, D(m.Efeito)))],
                     [.. p.Evolucao.Select(e => new RespostaDePonto(e.Data, D(e.Saldo)))],
-                    [.. p.Origens.Select(o => new RespostaDeOrigem(o.Origem, D(o.AReceber), D(o.APagar)))]));
+                    [.. p.Origens.Select(o => new RespostaDeOrigem(o.Origem, D(o.AReceber), D(o.APagar)))],
+                    new RespostaDosAcertosNoPainel(D(p.Acertos.AReceber), D(p.Acertos.APagar), p.Acertos.Tem, p.Acertos.Hoje, p.Acertos.Ate,
+                        [.. p.Acertos.Vencimentos.Select(a => new RespostaDeVencimento(a.Id, a.Conteudo.Tipo, a.Conteudo.Nome, a.Conteudo.Descricao, a.Conteudo.Data, D(a.Restante)))])));
             }
             catch (AtorNaoIdentificadoException)
             {

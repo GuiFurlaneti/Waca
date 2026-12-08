@@ -24,6 +24,8 @@ internal sealed class PerfilRegistro
     /// <summary>"claro", "escuro" ou "automatico"; nulo se nunca escolhido.</summary>
     public string? Tema { get; set; }
 
+    public string? PrimeiroAcesso { get; set; }
+
     public byte[]? Foto { get; set; }
 
     public string? FotoTipo { get; set; }

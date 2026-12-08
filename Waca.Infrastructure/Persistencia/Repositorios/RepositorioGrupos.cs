@@ -67,11 +67,11 @@ public sealed class RepositorioGrupos(WacaDbContext contexto) : IRepositorioGrup
             GROUP BY coalesce(a.parcelamento_id, a.id)
             HAVING bool_or(a.excluido_em IS NULL AND a.baixado_em IS NULL)
         ), filtrados AS (
-            SELECT * FROM grupos WHERE @busca IS NULL OR nome ILIKE @busca ESCAPE '\'
+            SELECT * FROM grupos WHERE (@busca IS NULL OR nome ILIKE @busca ESCAPE '\') AND (NOT @somente_grupos OR tipo <> 'acerto') AND (@tipo IS NULL OR tipo = @tipo)
         )
         """;
 
-    public async Task<Pagina<GrupoNaLista>> ListarAsync(Guid pessoaId, string? busca, OrdemDeGrupos ordem, Paginacao paginacao, CancellationToken ct)
+    public async Task<Pagina<GrupoNaLista>> ListarAsync(Guid pessoaId, string? busca, OrdemDeGrupos ordem, Paginacao paginacao, bool somenteGrupos, CancellationToken ct, string? tipo = null)
     {
         // Só textos fixos entram na consulta; o que vem da pessoa vai por parâmetro.
         var (por, porNaPagina) = ordem switch
@@ -85,6 +85,8 @@ public sealed class RepositorioGrupos(WacaDbContext contexto) : IRepositorioGrup
         [
             new("pessoa", pessoaId),
             new("busca", NpgsqlDbType.Text) { Value = string.IsNullOrWhiteSpace(busca) ? DBNull.Value : Busca.Padrao(busca) },
+            new("somente_grupos", somenteGrupos),
+            new("tipo", NpgsqlDbType.Text) { Value = (object?)tipo ?? DBNull.Value },
             new("tamanho", paginacao.Tamanho),
             new("pular", paginacao.Pular),
         ];

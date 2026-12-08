@@ -55,10 +55,10 @@ public static class EndpointsDeAcertos
     {
         var grupo = rotas.MapGroup("/api/acertos").RequireAuthorization();
 
-        grupo.MapGet("", (string? filtro, int? pagina, int? tamanho, MeusAcertos casos, ILoggerFactory logs, CancellationToken ct) =>
+        grupo.MapGet("", (string? filtro, string? busca, int? pagina, int? tamanho, MeusAcertos casos, ILoggerFactory logs, CancellationToken ct) =>
             ExecutarAsync(logs, async () =>
             {
-                var (p, totais) = await casos.ListarAsync(filtro, Paginacao.De(pagina, tamanho), ct);
+                var (p, totais) = await casos.ListarAsync(filtro, Paginacao.De(pagina, tamanho), ct, busca);
                 return Results.Ok(new RespostaDosAcertos(
                     D(totais.AReceber), D(totais.APagar), D(totais.Liquido), [.. p.Itens.Select(Converter)], p.Numero, p.Tamanho, p.Total, p.TotalDePaginas));
             }));

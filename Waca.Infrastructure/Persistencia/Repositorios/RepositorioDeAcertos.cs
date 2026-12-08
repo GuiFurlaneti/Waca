@@ -124,10 +124,16 @@ public sealed class RepositorioDeAcertos : IRepositorioDeAcertos
     /// Um item por compromisso: o acerto avulso, ou o parcelamento inteiro representado pela próxima parcela em aberto
     /// (a última, se todas foram quitadas). Está baixado quando nenhuma parcela resta em aberto.
     /// </summary>
-    public async Task<Pagina<Acerto>> ListarAsync(Guid donoId, string filtro, Paginacao paginacao, CancellationToken cancellationToken)
+    public async Task<Pagina<Acerto>> ListarAsync(Guid donoId, string filtro, Paginacao paginacao, CancellationToken cancellationToken, string? busca = null)
     {
-        var grupos = Meus(donoId)
-            .AsNoTracking()
+        var meus = Meus(donoId).AsNoTracking();
+        if (!string.IsNullOrWhiteSpace(busca))
+        {
+            var padrao = Busca.Padrao(busca);
+            meus = meus.Where(a => EF.Functions.ILike(a.Nome, padrao, "\\") || EF.Functions.ILike(a.Descricao, padrao, "\\"));
+        }
+
+        var grupos = meus
             .GroupBy(a => a.ParcelamentoId ?? a.Id)
             .Select(g => new
             {
@@ -177,6 +183,19 @@ public sealed class RepositorioDeAcertos : IRepositorioDeAcertos
         });
 
         return new Pagina<Acerto>([.. itens], paginacao.Pagina, paginacao.Tamanho, total);
+    }
+
+    public Task<bool> TemAlgumAsync(Guid donoId, CancellationToken cancellationToken) => Meus(donoId).AnyAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<Acerto>> VencimentosAsync(Guid donoId, DateOnly ate, int limite, CancellationToken cancellationToken)
+    {
+        var registros = await Meus(donoId).AsNoTracking()
+            .Where(a => a.BaixadoEm == null && a.Data <= ate)
+            .OrderBy(a => a.Data).ThenBy(a => a.CriadoEm).ThenBy(a => a.Id)
+            .Take(limite)
+            .ToListAsync(cancellationToken);
+        var pagos = await PagosAsync(registros.Select(r => r.Id), cancellationToken);
+        return [.. registros.Select(r => Converter(r, pago: Pago(r, pagos)))];
     }
 
     public async Task<TotaisDeAcertos> TotaisAsync(Guid donoId, CancellationToken cancellationToken)

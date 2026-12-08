@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { EVENTO_PERFIL_ALTERADO, obterPerfil, urlDaFoto, type Perfil } from "../api";
-import { Icone, IconeWaquinha } from "./Icone";
+import { Icone } from "./Icone";
+import { Sino } from "./Notificacoes";
 
 /** Primeira letra do primeiro e do último nome. */
 function iniciais(nome: string): string {
@@ -32,9 +33,9 @@ export function Cabecalho() {
   return (
     <header className="topo">
       <a className="marca" href="#/" aria-label="Waca, início">
-        <IconeWaquinha />
-        <span>Waca</span>
+        <img src="/marca/waca.png" alt="" width={188} height={64} />
       </a>
+      <Sino />
       <a className="atalho-perfil" href="#/perfil" aria-label="Meu perfil">
         {perfil?.temFoto ? <img src={urlDaFoto(versao)} alt="" /> : nome?.trim() ? <span aria-hidden="true">{iniciais(nome)}</span> : <Icone nome="person" />}
       </a>

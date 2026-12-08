@@ -71,6 +71,7 @@ public sealed class WacaDbContext(DbContextOptions<WacaDbContext> options) : DbC
         RatsConfiguracoes.Aplicar(modelBuilder);
         GruposConfiguracoes.Aplicar(modelBuilder);
         AcertosConfiguracoes.Aplicar(modelBuilder);
+        NotificacaoConfiguracoes.Aplicar(modelBuilder);
 
         // Grupos excluídos somem de toda consulta feita pelo EF; as consultas em SQL filtram por conta própria.
         modelBuilder.Entity<VaquinhaRegistro>().HasQueryFilter(v => !ExclusoesDeGrupo.Any(e => e.GrupoId == v.Id));

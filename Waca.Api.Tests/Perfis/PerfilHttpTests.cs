@@ -58,6 +58,29 @@ public class PerfilHttpTests(ServidorPostgres servidor)
     }
 
     [Fact]
+    public async Task Primeiro_acesso_e_gravado_por_pessoa_e_so_aceita_os_estados_previstos()
+    {
+        await using var ambiente = await AmbienteHttp.CriarAsync(servidor);
+        var api = ambiente.CriarApi();
+        using var ana = api.CriarCliente();
+        using var davi = api.CriarCliente();
+        await ana.EntrarAsync("ana@exemplo.com");
+        await davi.EntrarAsync("davi@exemplo.com");
+        Assert.Null((await PerfilAsync(ana)).PrimeiroAcesso);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await ana.PostJsonAsync("/api/perfil/primeiro-acesso", new { estado = "em_andamento" })).StatusCode);
+        Assert.Equal("em_andamento", (await PerfilAsync(ana)).PrimeiroAcesso);
+        Assert.Equal(HttpStatusCode.NoContent, (await ana.PostJsonAsync("/api/perfil/primeiro-acesso", new { estado = "ignorado" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await ana.PostJsonAsync("/api/perfil/primeiro-acesso", new { estado = "outro" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await ana.PostJsonAsync("/api/perfil/primeiro-acesso", new { estado = "concluido" }, comCsrf: false)).StatusCode);
+        // Salvar os dados do perfil não apaga o registro.
+        await ana.PostJsonAsync("/api/perfil", new { nome = "Ana Souza" });
+
+        Assert.Equal("ignorado", (await PerfilAsync(ana)).PrimeiroAcesso);
+        Assert.Null((await PerfilAsync(davi)).PrimeiroAcesso);
+    }
+
+    [Fact]
     public async Task Cpf_e_chaves_pix_sao_cifrados_no_banco_e_o_cpf_sai_mascarado()
     {
         await using var ambiente = await AmbienteHttp.CriarAsync(servidor);

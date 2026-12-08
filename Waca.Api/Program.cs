@@ -2,6 +2,7 @@ using Waca.Api.Acertos;
 using Waca.Api.Autenticacao;
 using Waca.Api.Convites;
 using Waca.Api.Grupos;
+using Waca.Api.Notificacoes;
 using Waca.Api.Painel;
 using Waca.Api.Pagamentos;
 using Waca.Api.Perfis;
@@ -20,6 +21,7 @@ builder.AdicionarWaquinhasWaca();
 builder.AdicionarRatsWaca();
 builder.AdicionarGruposWaca();
 builder.AdicionarAcertosWaca();
+builder.AdicionarNotificacoesWaca();
 
 var app = builder.Build();
 
@@ -40,6 +42,7 @@ app.MapearRats();
 app.MapearPainel();
 app.MapearGrupos();
 app.MapearAcertos();
+app.MapearNotificacoes();
 app.MapearAdministracao();
 
 app.Run();

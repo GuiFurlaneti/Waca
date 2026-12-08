@@ -13,6 +13,18 @@ internal sealed class RepositorioDeAcertosFalso : IRepositorioDeAcertos
 
     public TotaisDeAcertos Totais { get; set; } = new(0m, 0m);
 
+    public List<Acerto> Vencimentos { get; } = [];
+
+    public (DateOnly Ate, int Limite)? VencimentosPedidos { get; private set; }
+
+    public Task<bool> TemAlgumAsync(Guid donoId, CancellationToken cancellationToken) => Task.FromResult(Criados.Count > 0 || Vencimentos.Count > 0);
+
+    public Task<IReadOnlyList<Acerto>> VencimentosAsync(Guid donoId, DateOnly ate, int limite, CancellationToken cancellationToken)
+    {
+        VencimentosPedidos = (ate, limite);
+        return Task.FromResult<IReadOnlyList<Acerto>>(Vencimentos);
+    }
+
     public List<(Guid Id, ConteudoDoAcerto Conteudo)> Parcelas { get; } = [];
 
     public Task<Guid> CriarParcelasAsync(Guid donoId, Guid parcelamentoId, IReadOnlyList<(Guid Id, ConteudoDoAcerto Conteudo)> parcelas, string? chave,
@@ -54,7 +66,7 @@ internal sealed class RepositorioDeAcertosFalso : IRepositorioDeAcertos
 
     public Task<Acerto?> ObterAsync(Guid donoId, Guid id, CancellationToken cancellationToken) => Task.FromResult<Acerto?>(null);
 
-    public Task<Pagina<Acerto>> ListarAsync(Guid donoId, string filtro, Paginacao paginacao, CancellationToken cancellationToken) =>
+    public Task<Pagina<Acerto>> ListarAsync(Guid donoId, string filtro, Paginacao paginacao, CancellationToken cancellationToken, string? busca = null) =>
         Task.FromResult(new Pagina<Acerto>([], paginacao.Pagina, paginacao.Tamanho, 0));
 
     public Task EditarAsync(Guid donoId, Guid id, ConteudoDoAcerto conteudo, DateTimeOffset agora, CancellationToken cancellationToken) => Task.CompletedTask;
