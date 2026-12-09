@@ -105,6 +105,58 @@ export async function criarUsuario(usuario: { nome: string; cpf: string; senha: 
   await enviar("/admin/usuarios", usuario);
 }
 
+export interface UsuarioDaLista {
+  id: string;
+  nome: string | null;
+  cpfMascarado: string;
+  papel: string;
+}
+
+export interface UsuarioAdministrado {
+  id: string;
+  nome: string | null;
+  apelido: string | null;
+  cpf: string | null;
+  emailDaConta: string | null;
+  emailDeContato: string | null;
+  telefone: string | null;
+  mostrarTelefone: boolean;
+  temFoto: boolean;
+  papel: string;
+  chavesPix: { id: string; tipo: string; valor: string }[];
+}
+
+export type EdicaoDeUsuario = Partial<{ nome: string; apelido: string; cpf: string; telefone: string; email: string; mostrarTelefone: boolean }>;
+
+const doUsuario = (id: string) => `/admin/usuarios/${encodeURIComponent(id)}`;
+
+export const listarUsuarios = (busca: string, pagina: number, tamanho: number) =>
+  buscar<Pagina<UsuarioDaLista>>(`/admin/usuarios${consulta({ busca, pagina, tamanho })}`);
+
+export const obterUsuario = (id: string) => buscar<UsuarioAdministrado>(doUsuario(id));
+
+export async function editarUsuario(id: string, alteracao: EdicaoDeUsuario): Promise<void> {
+  await enviar(doUsuario(id), alteracao);
+}
+
+export async function redefinirSenhaDoUsuario(id: string, novaSenha: string): Promise<void> {
+  await enviar(`${doUsuario(id)}/senha`, { novaSenha });
+}
+
+export async function adicionarChavePixDoUsuario(id: string, tipo: string, valor: string): Promise<void> {
+  await enviar(`${doUsuario(id)}/chaves-pix`, { tipo, valor });
+}
+
+export async function removerChavePixDoUsuario(id: string, chaveId: string): Promise<void> {
+  await enviar(`${doUsuario(id)}/chaves-pix/${encodeURIComponent(chaveId)}/remover`, {});
+}
+
+export const urlDaFotoDoUsuario = (id: string, versao: number) => `${BASE}${doUsuario(id)}/foto?v=${versao}`;
+
+export async function definirFotoDoUsuario(id: string, conteudoBase64: string | null): Promise<void> {
+  await (conteudoBase64 === null ? enviar(`${doUsuario(id)}/foto/remover`, {}) : enviar(`${doUsuario(id)}/foto`, { conteudo: conteudoBase64 }));
+}
+
 export async function trocarSenha(senhaAtual: string, novaSenha: string): Promise<void> {
   await enviar("/autenticacao/senha", { senhaAtual, novaSenha });
 }
@@ -907,6 +959,8 @@ export interface PedidoDeAcerto {
   frequencia?: FrequenciaDeAcerto;
   /** Só com frequência "personalizado": de quantos em quantos dias. */
   intervaloDias?: number;
+  /** Só na criação: já pago na hora, abatido do total e registrado como pagamento. */
+  entrada?: string;
 }
 
 export type FrequenciaDeAcerto = "avista" | "mensal" | "bimestral" | "trimestral" | "semestral" | "anual" | "personalizado";
@@ -928,6 +982,16 @@ export interface PagamentoDeAcerto {
   registradoEm: string;
   /** Cancelado continua no histórico, sem contar. */
   canceladoEm: string | null;
+  /** "quitacao_desfeita" quando o cancelamento veio de desfazer a quitação. */
+  motivoDoCancelamento?: string | null;
+}
+
+/** A última quitação, se ainda puder ser desfeita. `operacao` volta no pedido de desfazer. */
+export interface QuitacaoDesfazivel {
+  disponivel: boolean;
+  valor?: string;
+  operacao?: string;
+  pagamentos?: number;
 }
 
 export interface Acerto extends Omit<PedidoDeAcerto, "chavePix" | "parcelas" | "frequencia" | "intervaloDias"> {
@@ -1001,6 +1065,15 @@ export async function registrarPagamentoDoAcerto(id: string, pagamento: { valor:
 
 export async function cancelarPagamentoDoAcerto(id: string, pagamentoId: string): Promise<void> {
   await enviar(`${pagamentosDo(id)}/${encodeURIComponent(pagamentoId)}/cancelar`, {});
+}
+
+const quitacaoDo = (id: string, doConjunto: boolean) => (doConjunto ? doParcelamento(id) : `/acertos/${encodeURIComponent(id)}`);
+
+export const ultimaQuitacao = (id: string, doConjunto = false) => buscar<QuitacaoDesfazivel>(`${quitacaoDo(id, doConjunto)}/ultima-quitacao`);
+
+/** Reverte só a última quitação: o histórico fica e o acerto volta aos pendentes. */
+export async function desfazerUltimaQuitacao(id: string, operacao: string, doConjunto = false): Promise<void> {
+  await enviar(`${quitacaoDo(id, doConjunto)}/desfazer-quitacao`, { operacao });
 }
 
 export async function excluirAcerto(id: string): Promise<void> {

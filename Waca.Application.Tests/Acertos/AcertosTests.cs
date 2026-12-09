@@ -27,9 +27,18 @@ internal sealed class RepositorioDeAcertosFalso : IRepositorioDeAcertos
 
     public List<(Guid Id, ConteudoDoAcerto Conteudo)> Parcelas { get; } = [];
 
+    /// <summary>A entrada recebida em cada criação.</summary>
+    public List<decimal> Entradas { get; } = [];
+
+    public Task<QuitacaoDesfazivel?> UltimaQuitacaoAsync(Guid donoId, Guid compromissoId, CancellationToken cancellationToken) => Task.FromResult<QuitacaoDesfazivel?>(null);
+
+    public Task<QuitacaoDesfazivel> DesfazerUltimaQuitacaoAsync(Guid donoId, Guid compromissoId, DateTimeOffset operacao, DateTimeOffset agora, CancellationToken cancellationToken) =>
+        throw new QuitacaoNaoDesfazivelException();
+
     public Task<Guid> CriarParcelasAsync(Guid donoId, Guid parcelamentoId, IReadOnlyList<(Guid Id, ConteudoDoAcerto Conteudo)> parcelas, string? chave,
-        DateTimeOffset agora, CancellationToken cancellationToken, string frequencia = FrequenciaDeAcerto.Mensal, int? intervaloDias = null)
+        DateTimeOffset agora, CancellationToken cancellationToken, string frequencia = FrequenciaDeAcerto.Mensal, int? intervaloDias = null, decimal entrada = 0m)
     {
+        Entradas.Add(entrada);
         Parcelas.AddRange(parcelas);
         return Task.FromResult(parcelas[0].Id);
     }
@@ -61,8 +70,9 @@ internal sealed class RepositorioDeAcertosFalso : IRepositorioDeAcertos
 
     public Task CancelarPagamentoAsync(Guid donoId, Guid id, Guid pagamentoId, DateTimeOffset agora, CancellationToken cancellationToken) => Task.CompletedTask;
 
-    public Task<Guid> CriarAsync(Guid donoId, Guid id, ConteudoDoAcerto conteudo, string? chave, DateTimeOffset agora, CancellationToken cancellationToken)
+    public Task<Guid> CriarAsync(Guid donoId, Guid id, ConteudoDoAcerto conteudo, string? chave, DateTimeOffset agora, CancellationToken cancellationToken, decimal entrada = 0m)
     {
+        Entradas.Add(entrada);
         Criados.Add((donoId, conteudo));
         return Task.FromResult(id);
     }
@@ -95,6 +105,38 @@ public class AcertosTests
 
     private static DadosDoAcerto Dados(string? tipo = "receber", string? nome = "joão McDonald", string? descricao = "empréstimo do iPhone", string? valor = "150.00", string? categoria = "outros", string? pix = "  Chave@Exemplo.com ") =>
         new(tipo, nome, descricao, new DateOnly(2026, 12, 1), categoria, valor, pix);
+
+    [Theory]
+    [InlineData(null, 0)]
+    [InlineData("", 0)]
+    [InlineData("0", 0)]
+    [InlineData("0.00", 0)]
+    [InlineData("25.50", 25.50)]
+    public async Task Entrada_inicial_e_opcional_e_chega_ao_repositorio(string? entrada, double esperada)
+    {
+        var repositorio = new RepositorioDeAcertosFalso();
+
+        await Casos(repositorio).CriarAsync(Dados() with { Entrada = entrada }, null, TestContext.Current.CancellationToken);
+        await Casos(repositorio).CriarAsync(Dados() with { Entrada = entrada, Parcelas = 3, Frequencia = FrequenciaDeAcerto.Mensal }, null, TestContext.Current.CancellationToken);
+
+        Assert.Equal([(decimal)esperada, (decimal)esperada], repositorio.Entradas);
+    }
+
+    [Theory]
+    [InlineData("-1")]
+    [InlineData("abc")]
+    [InlineData("10.555")]
+    [InlineData("150.00")]
+    [InlineData("200")]
+    public async Task Entrada_negativa_invalida_ou_que_cobre_o_total_e_recusada(string entrada)
+    {
+        var repositorio = new RepositorioDeAcertosFalso();
+
+        var erro = await Assert.ThrowsAsync<EntradaInvalidaException>(() => Casos(repositorio).CriarAsync(Dados() with { Entrada = entrada }, null, TestContext.Current.CancellationToken));
+
+        Assert.Equal("Entrada", erro.Campo);
+        Assert.Empty(repositorio.Criados);
+    }
 
     [Fact]
     public async Task Grava_para_o_ator_com_capitalizacao_e_chave_pix_como_digitada()

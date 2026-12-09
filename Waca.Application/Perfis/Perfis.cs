@@ -126,6 +126,22 @@ public sealed class MeuPerfilCasosDeUso(IAtorAtual atorAtual, IRepositorioPerfis
         var pessoaId = atorAtual.ExigirPessoaId();
         var atual = await Repositorio(() => repositorio.ObterAsync(pessoaId, cancellationToken));
 
+        var novo = Aplicar(atual, alteracao);
+
+        await Repositorio(async () =>
+        {
+            await repositorio.SalvarAsync(pessoaId, novo, cancellationToken);
+            return true;
+        });
+        return await ObterAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Aplica a alteração parcial aos dados atuais, com as mesmas validações para a própria pessoa e para a administração.
+    /// </summary>
+    /// <exception cref="EntradaInvalidaException">Campo inválido; nada é alterado.</exception>
+    public static DadosDoPerfil Aplicar(DadosDoPerfil atual, AlteracaoDoPerfil alteracao)
+    {
         var novo = atual with
         {
             Nome = Aplicar(alteracao.Nome, atual.Nome, t => DadosPessoais.NormalizarNome(t) is { } n ? Nomes.Capitalizar(n) : null, "Nome"),
@@ -138,17 +154,7 @@ public sealed class MeuPerfilCasosDeUso(IAtorAtual atorAtual, IRepositorioPerfis
         };
 
         // No primeiro preenchimento do nome, o apelido começa igual a ele.
-        if (atual.Nome is null && novo.Apelido is null)
-        {
-            novo = novo with { Apelido = novo.Nome };
-        }
-
-        await Repositorio(async () =>
-        {
-            await repositorio.SalvarAsync(pessoaId, novo, cancellationToken);
-            return true;
-        });
-        return await ObterAsync(cancellationToken);
+        return atual.Nome is null && novo.Apelido is null ? novo with { Apelido = novo.Nome } : novo;
     }
 
     /// <exception cref="EntradaInvalidaException">Campo Tema desconhecido.</exception>
@@ -245,7 +251,8 @@ public sealed class MeuPerfilCasosDeUso(IAtorAtual atorAtual, IRepositorioPerfis
         });
     }
 
-    private static string? TipoDaImagem(byte[] c) => c switch
+    /// <summary>PNG, JPEG ou WebP pelo conteúdo; nulo para qualquer outra coisa.</summary>
+    public static string? TipoDaImagem(byte[] c) => c switch
     {
         [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, ..] => "image/png",
         [0xFF, 0xD8, 0xFF, ..] => "image/jpeg",

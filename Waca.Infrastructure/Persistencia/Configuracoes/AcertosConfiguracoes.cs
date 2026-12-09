@@ -56,6 +56,7 @@ internal static class AcertosConfiguracoes
             b.Property(p => p.Chave).HasColumnName("chave").HasMaxLength(100);
             b.Property(p => p.RegistradoEm).HasColumnName("registrado_em").HasColumnType(Instante);
             b.Property(p => p.CanceladoEm).HasColumnName("cancelado_em").HasColumnType(Instante);
+            b.Property(p => p.MotivoDoCancelamento).HasColumnName("motivo_cancelamento").HasMaxLength(30);
             b.HasIndex(p => p.AcertoId).HasDatabaseName("ix_acertos_pagamentos_acerto_id");
             b.HasIndex(p => new { p.AcertoId, p.Chave }).HasDatabaseName("ux_acertos_pagamentos_chave").IsUnique().HasFilter("chave IS NOT NULL");
         });

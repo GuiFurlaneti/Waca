@@ -239,6 +239,56 @@ namespace Waca.Infrastructure.Persistencia.Migrations
                     b.ToTable("acertos_alteracoes", (string)null);
                 });
 
+            modelBuilder.Entity("Waca.Infrastructure.Persistencia.Entidades.AuditoriaAdministrativaRegistro", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid>("AdministradorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("administrador_id");
+
+                    b.Property<string>("Campos")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("campos");
+
+                    b.Property<DateTimeOffset>("OcorridoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ocorrido_em");
+
+                    b.Property<string>("Operacao")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("operacao");
+
+                    b.Property<string>("Resultado")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("resultado");
+
+                    b.Property<Guid?>("UsuarioId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("usuario_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_auditoria_administrativa");
+
+                    b.HasIndex("OcorridoEm")
+                        .HasDatabaseName("ix_auditoria_administrativa_data");
+
+                    b.HasIndex("UsuarioId", "OcorridoEm")
+                        .HasDatabaseName("ix_auditoria_administrativa_usuario");
+
+                    b.ToTable("auditoria_administrativa", (string)null);
+                });
+
             modelBuilder.Entity("Waca.Infrastructure.Persistencia.Entidades.ChavePixRegistro", b =>
                 {
                     b.Property<Guid>("Id")
@@ -845,6 +895,11 @@ namespace Waca.Infrastructure.Persistencia.Migrations
                     b.Property<DateOnly>("Data")
                         .HasColumnType("date")
                         .HasColumnName("data");
+
+                    b.Property<string>("MotivoDoCancelamento")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("motivo_cancelamento");
 
                     b.Property<string>("Observacao")
                         .HasMaxLength(200)

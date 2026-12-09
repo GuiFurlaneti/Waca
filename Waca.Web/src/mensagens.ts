@@ -46,6 +46,13 @@ export function mensagemDe(erro: unknown): string {
             nome: "Informe o nome completo (de 2 a 120 caracteres).",
             cpf: "CPF inválido. Confira os números.",
             senha: "A senha precisa de 8 a 128 caracteres, variados e diferentes do CPF.",
+            apelido: "O apelido pode ter até 120 caracteres.",
+            telefone: "Informe o telefone com DDD.",
+            email: "Informe um e-mail válido.",
+            novasenha: "A nova senha precisa de 8 a 128 caracteres, variados e diferentes do CPF.",
+            foto: "A foto deve ser PNG, JPEG ou WebP, com até 1 MB.",
+            tipo: "Tipo de chave PIX desconhecido.",
+            valor: "Chave PIX inválida para o tipo escolhido.",
           }[erro.campo ?? ""] ?? "Confira os dados informados."
         );
       case "email_invalido":
@@ -104,12 +111,20 @@ export function mensagemDe(erro: unknown): string {
             valor: "Informe um valor maior que zero, com centavos exatos.",
             chavepix: "A chave PIX pode ter até 140 caracteres.",
             parcelas: "Informe de 1 a 120 parcelas.",
+            entrada: "A entrada deve ser um valor positivo, com centavos exatos e menor que o total.",
+            operacao: "Não foi possível identificar a quitação a desfazer.",
           }[erro.campo ?? ""] ?? "Confira os dados informados."
         );
       case "acerto_acima_do_restante":
         return "O valor é maior do que falta. Confira o restante e informe até esse valor.";
       case "acerto_abaixo_do_pago":
         return "O novo valor precisa ser maior do que o já pago.";
+      case "acerto_em_aberto":
+        return "Este acerto não está quitado.";
+      case "quitacao_nao_desfazivel":
+        return "Não há quitação que possa ser desfeita neste acerto.";
+      case "quitacao_mudou":
+        return "A quitação mudou desde que você abriu esta tela. Atualize e confira de novo.";
       case "acerto_baixado":
         return "Este acerto já foi baixado.";
       case "ja_estornada":

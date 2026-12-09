@@ -177,7 +177,7 @@ button.principal.pequeno { width: auto; min-height: 44px; margin-top: 0; padding
 .linha-do-tempo .icone { width: 24px; text-align: center; flex: none; }
 .linha-do-tempo .quando { display: block; margin: 2px 0 0; }
 .com-navegacao { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
-.navegacao { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--paper);
+.navegacao { position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--paper);
   border-top: 1px solid var(--line); padding: 6px 0 calc(6px + env(safe-area-inset-bottom)); z-index: 10; }
 .navegacao a { display: grid; justify-items: center; gap: 2px; min-height: 48px; text-decoration: none; color: var(--muted); font-size: 12px; }
 .navegacao svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; padding: 0 14px; box-sizing: content-box; border-radius: 999px; }
@@ -1159,3 +1159,12 @@ button.principal.acao-do-grupo, button.sair { min-height: 44px; }
 main details > summary { min-height: 44px; align-content: center; }
 button.convidar-pessoas.discreto { padding-inline: 0; }
 .ordenar-e-exibir .filtros label { display: grid; flex: 1; gap: 4px; min-width: 140px; margin: 0; }
+
+/* Painel do administrador */
+.tabela-rolavel { overflow-x: auto; margin: 12px 0; }
+.tabela-usuarios { width: 100%; border-collapse: collapse; }
+.tabela-usuarios th, .tabela-usuarios td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line, rgba(0, 0, 0, 0.12)); vertical-align: middle; }
+.tabela-usuarios td:last-child, .tabela-usuarios th:last-child { text-align: right; width: 1%; white-space: nowrap; }
+.tabela-usuarios td:nth-child(2) { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.foto-do-usuario { border-radius: 50%; object-fit: cover; display: block; margin: 4px 0 8px; }
+.lista-simples { list-style: none; padding: 0; margin: 0 0 8px; }

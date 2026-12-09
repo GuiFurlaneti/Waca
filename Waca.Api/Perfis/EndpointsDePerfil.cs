@@ -40,6 +40,7 @@ public static class EndpointsDePerfil
     {
         builder.Services.AddScoped<IRepositorioPerfis, RepositorioPerfis>();
         builder.Services.AddScoped<MeuPerfilCasosDeUso>();
+        builder.Services.AddScoped<Waca.Infrastructure.Administracao.AdministracaoDeUsuarios>();
         return builder;
     }
 

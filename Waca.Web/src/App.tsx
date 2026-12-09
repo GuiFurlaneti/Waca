@@ -13,13 +13,14 @@ import { Acertos } from "./telas/Acertos";
 import { ConviteRecebidoPorLink } from "./telas/ConviteRecebidoPorLink";
 import { MinhaParticipacao } from "./telas/MinhaParticipacao";
 import { NaoEncontrada } from "./telas/NaoEncontrada";
+import { Painel } from "./telas/Painel";
 import { PrimeiraExperiencia } from "./telas/PrimeiraExperiencia";
 
 /** Guarda o link aberto antes do login, para voltar a ele depois de entrar. */
 const CONVITE_PENDENTE = "waca:convite";
 
 type Sessao = { pessoaId: string; email: string; administrador: boolean; trocarSenha: boolean } | null | "carregando";
-type Rota = { tipo: "inicio" } | { tipo: "entrar" } | { tipo: "perfil"; avisos?: boolean } | { tipo: "waquinhas"; criar?: "waquinha" | "rats" } | { tipo: "acertos"; abrir?: string } | { tipo: "vaquinha"; id: string } | { tipo: "rats"; id: string } | { tipo: "participacao"; id: string } | { tipo: "convite"; token: string } | { tipo: "desconhecida" };
+type Rota = { tipo: "inicio" } | { tipo: "entrar" } | { tipo: "perfil"; avisos?: boolean } | { tipo: "painel" } | { tipo: "waquinhas"; criar?: "waquinha" | "rats" } | { tipo: "acertos"; abrir?: string } | { tipo: "vaquinha"; id: string } | { tipo: "rats"; id: string } | { tipo: "participacao"; id: string } | { tipo: "convite"; token: string } | { tipo: "desconhecida" };
 
 /** Rotas por hash: "#/" Home, "#/entrar", "#/waquinhas", "#/perfil", "#/vaquinhas/<id>" (organizador) e "#/participo/<id>". */
 function lerRota(): Rota {
@@ -28,6 +29,7 @@ function lerRota(): Rota {
   if (hash === "#/entrar") return { tipo: "entrar" };
   if (hash === "#/perfil" || hash === "#/conta") return { tipo: "perfil" };
   if (hash === "#/perfil/notificacoes") return { tipo: "perfil", avisos: true };
+  if (hash === "#/painel") return { tipo: "painel" };
   if (hash === "#/waquinhas") return { tipo: "waquinhas" };
   const criar = /^#\/waquinhas\/criar\/(waquinha|rats)$/.exec(hash)?.[1];
   if (criar) return { tipo: "waquinhas", criar: criar as "waquinha" | "rats" };
@@ -228,12 +230,14 @@ export function App() {
   const comNavegacao = (secao: Secao, tela: React.ReactNode) => (
     <div className="com-navegacao">
       {tela}
-      <NavegacaoInferior atual={secao} />
+      <NavegacaoInferior atual={secao} administrador={sessao.administrador} />
     </div>
   );
   switch (rota.tipo) {
     case "perfil":
-      return comNavegacao("perfil", <MeuPerfil aoSair={aoSair} administrador={sessao.administrador} abrirAvisos={rota.avisos} />);
+      return comNavegacao("perfil", <MeuPerfil aoSair={aoSair} abrirAvisos={rota.avisos} />);
+    case "painel":
+      return sessao.administrador ? comNavegacao("painel", <Painel />) : <NaoEncontrada />;
     case "waquinhas":
       return comNavegacao("waquinhas", <Waquinhas criar={rota.criar} />);
     case "acertos":

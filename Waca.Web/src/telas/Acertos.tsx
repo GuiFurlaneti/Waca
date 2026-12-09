@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { baixarAcerto, cancelarPagamentoDoAcerto, criarAcerto, editarAcerto, editarParcelamento, excluirAcerto, excluirParcelamento, listarAcertos, listarPagamentosDoAcerto, listarParcelas, obterAcerto, quitarParcelamento, registrarEntradaDoParcelamento, registrarPagamentoDoAcerto, type Acerto, type FiltroDeAcertos, type FrequenciaDeAcerto, type PagamentoDeAcerto, type PedidoDeAcerto, type VisaoDosAcertos } from "../api";
+import { baixarAcerto, cancelarPagamentoDoAcerto, criarAcerto, desfazerUltimaQuitacao, ultimaQuitacao, type QuitacaoDesfazivel, editarAcerto, editarParcelamento, excluirAcerto, excluirParcelamento, listarAcertos, listarPagamentosDoAcerto, listarParcelas, obterAcerto, quitarParcelamento, registrarEntradaDoParcelamento, registrarPagamentoDoAcerto, type Acerto, type FiltroDeAcertos, type FrequenciaDeAcerto, type PagamentoDeAcerto, type PedidoDeAcerto, type VisaoDosAcertos } from "../api";
 import { Cabecalho } from "../componentes/Cabecalho";
 import { Calendario } from "../componentes/Calendario";
 import { categoria, SeletorDeCategoria } from "../componentes/Categorias";
@@ -58,7 +58,9 @@ type Janela =
   | { tipo: "novo" }
   /** `inteiro`: a ação vale para o parcelamento todo, não só para a parcela. */
   | { tipo: "editar" | "detalhes" | "baixar" | "parcial" | "excluir" | "quitar"; acerto: Acerto; inteiro?: boolean }
-  | { tipo: "cancelar"; acerto: Acerto; pagamento: PagamentoDeAcerto };
+  | { tipo: "cancelar"; acerto: Acerto; pagamento: PagamentoDeAcerto }
+  /** `acerto` é a parcela aberta ou o item da lista; `conjunto`, quando a quitação é a do contrato inteiro. */
+  | { tipo: "desfazer"; acerto: Acerto; quitacao: QuitacaoDesfazivel; conjunto: boolean };
 
 const percentual = (pago: string, total: string) => (Number(total) > 0 ? Math.min(100, Math.floor((Number(pago) / Number(total)) * 100)) : 0);
 
@@ -456,6 +458,20 @@ export function Acertos({ abrir }: { abrir?: string }) {
           <QuitarContrato acerto={janela.acerto} aoSalvar={() => void registrado(janela.acerto, "Contrato quitado.")} aoCancelar={fechar} />
         </Modal>
       )}
+      {janela?.tipo === "desfazer" && (
+        <Modal titulo="Desfazer última quitação" aoFechar={fechar}>
+          <Confirmacao
+            texto={`Desfazer a última quitação de "${janela.acerto.descricao}" (${janela.acerto.nome})? O acerto será reaberto e voltará para os pendentes, com ${moeda(janela.quitacao.valor ?? "0")} em aberto novamente. Os registros anteriores continuam no histórico, marcados como cancelados.`}
+            rotulo="Confirmar e reabrir"
+            perigo
+            acao={async () => {
+              await desfazerUltimaQuitacao(janela.conjunto ? janela.acerto.parcelamentoId! : janela.acerto.id, janela.quitacao.operacao!, janela.conjunto);
+              encerrar("Quitação desfeita. O acerto voltou para os pendentes.");
+            }}
+            aoCancelar={fechar}
+          />
+        </Modal>
+      )}
       {janela?.tipo === "cancelar" && (
         <Modal titulo="Cancelar pagamento" aoFechar={fechar}>
           <Confirmacao
@@ -517,6 +533,7 @@ function Detalhes({
   const [parcelas, setParcelas] = useState<Acerto[] | null>(null);
   const [atual, setAtual] = useState(a);
   const [erro, setErro] = useState<string | null>(null);
+  const [desfazivel, setDesfazivel] = useState<QuitacaoDesfazivel | null>(null);
 
   useEffect(() => {
     let vigente = true;
@@ -547,6 +564,20 @@ function Detalhes({
   const quitadoAte = a.parcelamentoId ? pago : atual.pago;
   const falta = original !== null && quitadoAte !== null ? String((Math.round(Number(original) * 100) - Math.round(Number(quitadoAte) * 100)) / 100) : null;
   const quitado = a.parcelamentoId ? Boolean(parcelas?.every((p) => p.baixadoEm)) : Boolean(atual.baixadoEm);
+
+  // Só quem está quitado pergunta; a API diz se existe uma operação de quitação que ainda possa ser desfeita.
+  useEffect(() => {
+    let vigente = true;
+    setDesfazivel(null);
+    if (quitado) {
+      ultimaQuitacao(a.parcelamentoId ?? a.id, Boolean(a.parcelamentoId))
+        .then((q) => vigente && setDesfazivel(q.disponivel ? q : null))
+        .catch(() => undefined);
+    }
+    return () => {
+      vigente = false;
+    };
+  }, [quitado, a.id, a.parcelamentoId, versao]);
   const vencido = !quitado && (a.parcelamentoId ? Boolean(parcelas?.some((p) => !p.baixadoEm && p.data < hoje())) : !atual.baixadoEm && atual.data < hoje());
   const parte = quitado ? 100 : original !== null && quitadoAte !== null ? percentual(quitadoAte, original) : 0;
   const linhas: [string, string | null][] = [
@@ -605,6 +636,13 @@ function Detalhes({
             {celebrar && <b>Uma conta a menos!</b>}
           </div>
           <Ilustracao nome="SUCCESS-03-compromisso-quitado" largura={640} altura={640} />
+        </div>
+      )}
+      {quitado && desfazivel && (
+        <div className="acoes">
+          <button type="button" className="secundario" onClick={() => abrir({ tipo: "desfazer", acerto: a, quitacao: desfazivel, conjunto: Boolean(a.parcelamentoId) })}>
+            <Icone nome="arrow-counterclockwise" /> Desfazer última quitação
+          </button>
         </div>
       )}
       <dl className="dados-acerto">
@@ -736,7 +774,7 @@ function Movimentos({ acerto, versao, abrir, aberto = false }: { acerto: Acerto;
             {m.observacao && <p className="apoio">{m.observacao}</p>}
             <p className="apoio">
               Registrado por você em {registro(m.registradoEm)}
-              {m.canceladoEm && ` · Cancelado em ${registro(m.canceladoEm)}`}
+              {m.canceladoEm && ` · Cancelado em ${registro(m.canceladoEm)}${m.motivoDoCancelamento === "quitacao_desfeita" ? " (quitação desfeita)" : ""}`}
             </p>
             {!m.canceladoEm && (
               <button type="button" className="secundario" onClick={() => abrir({ tipo: "cancelar", acerto, pagamento: m })}>
@@ -968,6 +1006,8 @@ function Formulario({ acerto, inteiro = false, aoSalvar, aoCancelar }: { acerto:
   const [frequencia, setFrequencia] = useState<FrequenciaDeAcerto>("avista");
   const [quantidade, setQuantidade] = useState("");
   const [intervalo, setIntervalo] = useState("");
+  /** Só na criação: o que já foi pago na hora. Vazio ou zero não registra nada. */
+  const [entrada, setEntrada] = useState("");
   const parcelado = frequencia !== "avista";
   /** Presente quando se edita o parcelamento inteiro. */
   const [conjunto, setConjunto] = useState<Acerto[] | null>(null);
@@ -1020,7 +1060,16 @@ function Formulario({ acerto, inteiro = false, aoSalvar, aoCancelar }: { acerto:
       setErro("Informe um intervalo de 1 a 365 dias.");
       return;
     }
-    const pedido: PedidoDeAcerto = { ...form, tipo: form.tipo, valor, ...(parcelado ? { frequencia, ...(acerto ? {} : { parcelas }) } : {}), ...(frequencia === "personalizado" ? { intervaloDias: dias } : {}) };
+    const entradaEmReais = !acerto && entrada.trim() ? valorEmReais(entrada) : null;
+    if (!acerto && entrada.trim() && !entradaEmReais && Number(entrada.replace(/./g, "").replace(",", ".")) !== 0) {
+      setErro("Informe a entrada como um valor positivo em reais, como 200,00, ou deixe em branco.");
+      return;
+    }
+    if (entradaEmReais && Math.round(Number(entradaEmReais) * 100) >= Math.round(Number(valor) * 100)) {
+      setErro("A entrada precisa ser menor que o valor total.");
+      return;
+    }
+    const pedido: PedidoDeAcerto = { ...form, tipo: form.tipo, valor, ...(entradaEmReais ? { entrada: entradaEmReais } : {}), ...(parcelado ? { frequencia, ...(acerto ? {} : { parcelas }) } : {}), ...(frequencia === "personalizado" ? { intervaloDias: dias } : {}) };
     if (!acerto) {
       setRevisao(pedido);
       return;
@@ -1051,6 +1100,12 @@ function Formulario({ acerto, inteiro = false, aoSalvar, aoCancelar }: { acerto:
       ["Descrição", revisao.descricao],
       ["Categoria", categoria(revisao.categoria).nome],
       ["Total", moeda(revisao.valor)],
+      ...(revisao.entrada
+        ? ([
+            ["Entrada", moeda(revisao.entrada)],
+            ["Restante", moeda(String((Math.round(Number(revisao.valor) * 100) - Math.round(Number(revisao.entrada) * 100)) / 100))],
+          ] as [string, string][])
+        : []),
       ...(revisao.chavePix ? ([["Chave Pix", revisao.chavePix]] as [string, string][]) : []),
     ];
     return (
@@ -1125,6 +1180,13 @@ function Formulario({ acerto, inteiro = false, aoSalvar, aoCancelar }: { acerto:
             </label>
           ))}
         </fieldset>
+      )}
+      {!acerto && (
+        <>
+          <label htmlFor="a-entrada">Valor de entrada (R$, opcional)</label>
+          <input id="a-entrada" inputMode="decimal" autoComplete="off" placeholder="0,00" value={entrada} onChange={(e) => setEntrada(e.target.value)} />
+          <p className="apoio">O que já foi pago agora. Fica registrado como pagamento no histórico e abate o restante.</p>
+        </>
       )}
       {parcelado && (
         <>

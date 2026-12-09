@@ -34,6 +34,8 @@ public sealed class WacaDbContext(DbContextOptions<WacaDbContext> options) : DbC
 
     internal DbSet<PerfilRegistro> Perfis => Set<PerfilRegistro>();
 
+    internal DbSet<AuditoriaAdministrativaRegistro> AuditoriaAdministrativa => Set<AuditoriaAdministrativaRegistro>();
+
     internal DbSet<ChavePixRegistro> ChavesPix => Set<ChavePixRegistro>();
 
     internal DbSet<DetalhesDaVaquinhaRegistro> Detalhes => Set<DetalhesDaVaquinhaRegistro>();
@@ -74,6 +76,7 @@ public sealed class WacaDbContext(DbContextOptions<WacaDbContext> options) : DbC
         GruposConfiguracoes.Aplicar(modelBuilder);
         AcertosConfiguracoes.Aplicar(modelBuilder);
         NotificacaoConfiguracoes.Aplicar(modelBuilder);
+        AuditoriaConfiguracoes.Aplicar(modelBuilder);
 
         // Grupos excluídos somem de toda consulta feita pelo EF; as consultas em SQL filtram por conta própria.
         modelBuilder.Entity<VaquinhaRegistro>().HasQueryFilter(v => !ExclusoesDeGrupo.Any(e => e.GrupoId == v.Id));

@@ -23,7 +23,7 @@ public sealed class RepositorioDeAcertos : IRepositorioDeAcertos
         _protetor = protecao.CreateProtector("Waca.Acertos.v1");
     }
 
-    public async Task<Guid> CriarAsync(Guid donoId, Guid id, ConteudoDoAcerto conteudo, string? chave, DateTimeOffset agora, CancellationToken cancellationToken)
+    public async Task<Guid> CriarAsync(Guid donoId, Guid id, ConteudoDoAcerto conteudo, string? chave, DateTimeOffset agora, CancellationToken cancellationToken, decimal entrada = 0m)
     {
         if (chave is not null && await IdDaChaveAsync(donoId, chave, cancellationToken) is { } existente)
         {
@@ -33,6 +33,8 @@ public sealed class RepositorioDeAcertos : IRepositorioDeAcertos
         var registro = new AcertoRegistro { Id = id, DonoId = donoId, ChaveDeCriacao = chave, CriadoEm = agora, AtualizadoEm = agora };
         Copiar(conteudo, registro);
         _contexto.Add(registro);
+        // A entrada vai no mesmo SaveChanges (uma transação): nunca há acerto sem a entrada nem entrada sem o acerto.
+        GravarEntradaInicial([registro], entrada, agora);
         try
         {
             await _contexto.SaveChangesAsync(cancellationToken);
@@ -48,13 +50,14 @@ public sealed class RepositorioDeAcertos : IRepositorioDeAcertos
     }
 
     public async Task<Guid> CriarParcelasAsync(Guid donoId, Guid parcelamentoId, IReadOnlyList<(Guid Id, ConteudoDoAcerto Conteudo)> parcelas,
-        string? chave, DateTimeOffset agora, CancellationToken cancellationToken, string frequencia = FrequenciaDeAcerto.Mensal, int? intervaloDias = null)
+        string? chave, DateTimeOffset agora, CancellationToken cancellationToken, string frequencia = FrequenciaDeAcerto.Mensal, int? intervaloDias = null, decimal entrada = 0m)
     {
         if (chave is not null && await IdDaChaveAsync(donoId, chave, cancellationToken) is { } existente)
         {
             return existente;
         }
 
+        var criadas = new List<AcertoRegistro>();
         for (var i = 0; i < parcelas.Count; i++)
         {
             var registro = new AcertoRegistro
@@ -64,8 +67,10 @@ public sealed class RepositorioDeAcertos : IRepositorioDeAcertos
             };
             Copiar(parcelas[i].Conteudo, registro);
             _contexto.Add(registro);
+            criadas.Add(registro);
         }
 
+        GravarEntradaInicial(criadas, entrada, agora);
         try
         {
             // Um único SaveChanges: uma transação, então não há parcelamento pela metade.
@@ -201,6 +206,115 @@ public sealed class RepositorioDeAcertos : IRepositorioDeAcertos
                 Registrar(registro, [("exclusao", null, null)], agora);
             }
         }, cancellationToken);
+
+    public async Task<QuitacaoDesfazivel?> UltimaQuitacaoAsync(Guid donoId, Guid compromissoId, CancellationToken cancellationToken)
+    {
+        var registros = await DoCompromisso(donoId, compromissoId).AsNoTracking().ToListAsync(cancellationToken);
+        var pagamentos = await PagamentosAtivosAsync(registros.Select(r => r.Id), cancellationToken);
+        return OperacaoQueQuitou(registros, pagamentos);
+    }
+
+    public async Task<QuitacaoDesfazivel> DesfazerUltimaQuitacaoAsync(Guid donoId, Guid compromissoId, DateTimeOffset operacao, DateTimeOffset agora, CancellationToken cancellationToken)
+    {
+        await using var transacao = await _contexto.Database.BeginTransactionAsync(cancellationToken);
+        // Bloqueadas, duas tentativas simultâneas não desfazem a mesma operação duas vezes.
+        var registros = await _contexto.Acertos
+            .FromSql($"SELECT * FROM acertos WHERE (parcelamento_id = {compromissoId} OR (id = {compromissoId} AND parcelamento_id IS NULL)) AND dono_id = {donoId} AND excluido_em IS NULL ORDER BY parcela FOR UPDATE")
+            .ToListAsync(cancellationToken);
+        if (registros.Count == 0)
+        {
+            throw new AcertoNaoEncontradoException();
+        }
+
+        if (registros.Any(r => r.BaixadoEm is null))
+        {
+            throw new AcertoEmAbertoException();
+        }
+
+        var ids = registros.Select(r => r.Id).ToList();
+        var pagamentos = await _contexto.PagamentosDeAcertos.Where(p => ids.Contains(p.AcertoId) && p.CanceladoEm == null).ToListAsync(cancellationToken);
+        var quitacao = OperacaoQueQuitou(registros, pagamentos) ?? throw new QuitacaoNaoDesfazivelException();
+        if (quitacao.Operacao != operacao)
+        {
+            throw new QuitacaoMudouException();
+        }
+
+        // Nada é apagado: os pagamentos da operação ficam cancelados, com o motivo, e as parcelas que ela baixou reabrem.
+        var daOperacao = pagamentos.Where(p => p.RegistradoEm == quitacao.Operacao).ToList();
+        foreach (var pagamento in daOperacao)
+        {
+            pagamento.CanceladoEm = agora;
+            pagamento.MotivoDoCancelamento = MotivoDeCancelamento.QuitacaoDesfeita;
+            Registrar(registros.Single(r => r.Id == pagamento.AcertoId),
+                [("pagamento_cancelado", pagamento.Valor.ToString("0.00", CultureInfo.InvariantCulture), null)], agora);
+        }
+
+        var reabertas = registros.Where(r => r.BaixadoEm == quitacao.Operacao).ToList();
+        foreach (var registro in reabertas)
+        {
+            registro.BaixadoEm = null;
+            Registrar(registro, [("reabertura", null, null)], agora);
+        }
+
+        // Quem desfez fica no histórico: o acerto é de uma pessoa só, a dona.
+        Registrar(reabertas[0], [("quitacao_desfeita", quitacao.Valor.ToString("0.00", CultureInfo.InvariantCulture), donoId.ToString("N"))], agora);
+        await _contexto.SaveChangesAsync(cancellationToken);
+        await transacao.CommitAsync(cancellationToken);
+        return quitacao;
+    }
+
+    /// <summary>
+    /// A operação que levou o compromisso à quitação: os pagamentos feitos no instante da última baixa. Só vale se cada parcela
+    /// baixada nele tiver pagamento naquele instante e, sem ele, ainda faltar dinheiro (histórico consistente).
+    /// </summary>
+    private static QuitacaoDesfazivel? OperacaoQueQuitou(IReadOnlyList<AcertoRegistro> registros, IEnumerable<PagamentoDeAcertoRegistro> ativos)
+    {
+        if (registros.Count == 0 || registros.Any(r => r.BaixadoEm is null))
+        {
+            return null;
+        }
+
+        var instante = registros.Max(r => r.BaixadoEm)!.Value;
+        var pagamentos = ativos.ToList();
+        var daOperacao = pagamentos.Where(p => p.RegistradoEm == instante).ToList();
+        var reabertas = registros.Where(r => r.BaixadoEm == instante).ToList();
+        var consistente = daOperacao.Count > 0 && reabertas.All(r =>
+            daOperacao.Any(p => p.AcertoId == r.Id)
+            && pagamentos.Where(p => p.AcertoId == r.Id && p.RegistradoEm != instante).Sum(p => p.Valor) < r.Valor);
+        return consistente ? new QuitacaoDesfazivel(daOperacao.Sum(p => p.Valor), instante, daOperacao.Count) : null;
+    }
+
+    /// <summary>Distribui a entrada inicial pelas parcelas, da primeira em diante, como a entrada feita depois da criação.</summary>
+    private void GravarEntradaInicial(IReadOnlyList<AcertoRegistro> criadas, decimal entrada, DateTimeOffset agora)
+    {
+        var sobra = entrada;
+        foreach (var registro in criadas)
+        {
+            var parte = Math.Min(sobra, registro.Valor);
+            if (parte <= 0)
+            {
+                break;
+            }
+
+            _contexto.Add(new PagamentoDeAcertoRegistro { Id = Guid.CreateVersion7(), AcertoId = registro.Id, Valor = parte, Data = Calendario.Dia(agora), Observacao = "Entrada inicial", RegistradoEm = agora });
+            if (parte == registro.Valor)
+            {
+                registro.BaixadoEm = agora;
+                Registrar(registro, [("baixa", null, null)], agora);
+            }
+
+            sobra -= parte;
+        }
+    }
+
+    private IQueryable<AcertoRegistro> DoCompromisso(Guid donoId, Guid compromissoId) =>
+        Meus(donoId).Where(a => a.ParcelamentoId == compromissoId || (a.Id == compromissoId && a.ParcelamentoId == null));
+
+    private async Task<List<PagamentoDeAcertoRegistro>> PagamentosAtivosAsync(IEnumerable<Guid> acertos, CancellationToken ct)
+    {
+        var ids = acertos.ToList();
+        return await _contexto.PagamentosDeAcertos.AsNoTracking().Where(p => ids.Contains(p.AcertoId) && p.CanceladoEm == null).ToListAsync(ct);
+    }
 
     public async Task<Acerto?> ObterAsync(Guid donoId, Guid id, CancellationToken cancellationToken)
     {
@@ -344,7 +458,7 @@ public sealed class RepositorioDeAcertos : IRepositorioDeAcertos
         return await _contexto.PagamentosDeAcertos.AsNoTracking()
             .Where(p => p.AcertoId == id)
             .OrderBy(p => p.RegistradoEm).ThenBy(p => p.Id)
-            .Select(p => new PagamentoDeAcerto(p.Id, p.Valor, p.Data, p.Observacao, p.RegistradoEm, p.CanceladoEm))
+            .Select(p => new PagamentoDeAcerto(p.Id, p.Valor, p.Data, p.Observacao, p.RegistradoEm, p.CanceladoEm, p.MotivoDoCancelamento))
             .ToListAsync(cancellationToken);
     }
 

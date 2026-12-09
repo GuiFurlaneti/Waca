@@ -97,6 +97,10 @@ public static partial class DadosPessoais
     public static string MascararCpf(string cpf) =>
         cpf is { Length: 11 } ? $"***.{cpf[3..6]}.{cpf[6..9]}-**" : "***";
 
+    /// <summary>CPF para a tabela do painel: só os dois últimos dígitos aparecem (<c>***.***.***-02</c>).</summary>
+    public static string MascararCpfPeloFim(string cpf) =>
+        cpf is { Length: 11 } ? $"***.***.***-{cpf[9..]}" : "***.***.***-**";
+
     private static string SoDigitos(string texto) => new([.. texto.Where(char.IsAsciiDigit)]);
 
     private static int Verificador(string d, int quantidade, int pesoInicial)

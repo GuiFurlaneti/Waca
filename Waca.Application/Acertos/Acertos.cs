@@ -60,7 +60,7 @@ public static class FrequenciaDeAcerto
 
 /// <summary>O que a pessoa informa. Dono e instantes são sempre preenchidos pelo servidor.</summary>
 public sealed record DadosDoAcerto(string? Tipo, string? Nome, string? Descricao, DateOnly? Data, string? Categoria, string? Valor, string? ChavePix, int? Parcelas = null,
-    string? Frequencia = null, int? IntervaloDias = null)
+    string? Frequencia = null, int? IntervaloDias = null, string? Entrada = null)
 {
     /// <summary>Não expõe dados pessoais em logs.</summary>
     public override string ToString() => nameof(DadosDoAcerto);
@@ -82,7 +82,8 @@ public sealed record Compromisso(decimal Total, decimal Pago, int Parcelas, int 
 }
 
 /// <summary>Pagamento (parcial ou o que restava na baixa). Nunca é apagado: um engano é cancelado e continua no histórico.</summary>
-public sealed record PagamentoDeAcerto(Guid Id, decimal Valor, DateOnly Data, string? Observacao, DateTimeOffset RegistradoEm, DateTimeOffset? CanceladoEm)
+public sealed record PagamentoDeAcerto(Guid Id, decimal Valor, DateOnly Data, string? Observacao, DateTimeOffset RegistradoEm, DateTimeOffset? CanceladoEm,
+    string? MotivoDoCancelamento = null)
 {
     public override string ToString() => nameof(PagamentoDeAcerto);
 }
@@ -118,6 +119,27 @@ public sealed class ValorAbaixoDoPagoException() : Exception("O valor ficaria me
 
 public sealed class PagamentoJaCanceladoException() : Exception("O pagamento já foi cancelado.");
 
+/// <summary>Só um acerto totalmente quitado tem quitação a desfazer.</summary>
+public sealed class AcertoEmAbertoException() : Exception("O acerto não está quitado.");
+
+/// <summary>Não há uma operação de quitação consistente que possa ser desfeita.</summary>
+public sealed class QuitacaoNaoDesfazivelException() : Exception("Não há quitação que possa ser desfeita.");
+
+/// <summary>A última operação já não é a que foi mostrada para confirmação.</summary>
+public sealed class QuitacaoMudouException() : Exception("A última operação mudou; confira de novo.");
+
+/// <summary>
+/// A última operação que quitou o compromisso. <see cref="Operacao"/> identifica o instante dela e volta no pedido de
+/// desfazer, para que só a operação mostrada seja revertida.
+/// </summary>
+public sealed record QuitacaoDesfazivel(decimal Valor, DateTimeOffset Operacao, int Pagamentos);
+
+/// <summary>Valor motivo do cancelamento de pagamentos feito ao desfazer a última quitação.</summary>
+public static class MotivoDeCancelamento
+{
+    public const string QuitacaoDesfeita = "quitacao_desfeita";
+}
+
 /// <summary>
 /// Porta dos acertos. Toda operação recebe o dono e ignora o que for de outra pessoa ou tiver sido excluído. As
 /// alterações guardam os valores anteriores.
@@ -125,13 +147,14 @@ public sealed class PagamentoJaCanceladoException() : Exception("O pagamento já
 public interface IRepositorioDeAcertos
 {
     /// <summary>Repetir a chave do mesmo dono não cria de novo e devolve o identificador já gravado.</summary>
-    Task<Guid> CriarAsync(Guid donoId, Guid id, ConteudoDoAcerto conteudo, string? chave, DateTimeOffset agora, CancellationToken cancellationToken);
+    /// <param name="entrada">Entrada inicial, gravada como pagamento na mesma transação da criação; zero se não houver.</param>
+    Task<Guid> CriarAsync(Guid donoId, Guid id, ConteudoDoAcerto conteudo, string? chave, DateTimeOffset agora, CancellationToken cancellationToken, decimal entrada = 0m);
 
     /// <summary>
     /// Grava todas as parcelas de uma vez ou nenhuma. Repetir a chave não cria de novo. Devolve o id da primeira.
     /// </summary>
     Task<Guid> CriarParcelasAsync(Guid donoId, Guid parcelamentoId, IReadOnlyList<(Guid Id, ConteudoDoAcerto Conteudo)> parcelas, string? chave,
-        DateTimeOffset agora, CancellationToken cancellationToken, string frequencia = FrequenciaDeAcerto.Mensal, int? intervaloDias = null);
+        DateTimeOffset agora, CancellationToken cancellationToken, string frequencia = FrequenciaDeAcerto.Mensal, int? intervaloDias = null, decimal entrada = 0m);
 
     /// <summary>
     /// Registra um pagamento com o acerto bloqueado; ao zerar o que falta, o acerto é baixado. Repetir a chave no mesmo
@@ -177,6 +200,20 @@ public interface IRepositorioDeAcertos
     /// <exception cref="AcertoNaoEncontradoException">Não há parcelas desta pessoa com esse identificador.</exception>
     /// <exception cref="AcertoBaixadoException">Não há parcela em aberto.</exception>
     Task ExcluirParcelasAbertasAsync(Guid donoId, Guid parcelamentoId, DateTimeOffset agora, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// A operação que quitou o compromisso (acerto avulso ou parcelamento), se estiver quitado e o histórico for consistente.
+    /// </summary>
+    Task<QuitacaoDesfazivel?> UltimaQuitacaoAsync(Guid donoId, Guid compromissoId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Em uma transação, cancela os pagamentos da última operação de quitação e reabre o que ela baixou. Nada é apagado.
+    /// </summary>
+    /// <exception cref="AcertoNaoEncontradoException">Não existe, é de outra pessoa ou foi excluído.</exception>
+    /// <exception cref="AcertoEmAbertoException">Já está em aberto: a quitação já foi desfeita.</exception>
+    /// <exception cref="QuitacaoNaoDesfazivelException">Histórico financeiro sem operação consistente.</exception>
+    /// <exception cref="QuitacaoMudouException"><paramref name="operacao"/> não é mais a última operação.</exception>
+    Task<QuitacaoDesfazivel> DesfazerUltimaQuitacaoAsync(Guid donoId, Guid compromissoId, DateTimeOffset operacao, DateTimeOffset agora, CancellationToken cancellationToken);
 
     Task<Acerto?> ObterAsync(Guid donoId, Guid id, CancellationToken cancellationToken);
 
@@ -262,9 +299,10 @@ public sealed class MeusAcertos(IAtorAtual atorAtual, IRepositorioDeAcertos acer
         }
 
         var conteudo = Validar(dados);
+        var entrada = Entrada(dados.Entrada, conteudo.Valor);
         if (quantidade == 1)
         {
-            return acertos.CriarAsync(eu, gerador.NovoId(), conteudo, chave, relogio.GetUtcNow(), ct);
+            return acertos.CriarAsync(eu, gerador.NovoId(), conteudo, chave, relogio.GetUtcNow(), ct, entrada);
         }
 
         if (FrequenciaDeAcerto.Vencimento(conteudo.Data, quantidade - 1, frequencia, dias).Year > 2100)
@@ -275,8 +313,34 @@ public sealed class MeusAcertos(IAtorAtual atorAtual, IRepositorioDeAcertos acer
         var parcelas = Dividir(conteudo.Valor, quantidade)
             .Select((valor, i) => (gerador.NovoId(), conteudo with { Valor = valor, Data = FrequenciaDeAcerto.Vencimento(conteudo.Data, i, frequencia, dias) }))
             .ToList();
-        return acertos.CriarParcelasAsync(eu, gerador.NovoId(), parcelas, chave, relogio.GetUtcNow(), ct, frequencia, dias);
+        return acertos.CriarParcelasAsync(eu, gerador.NovoId(), parcelas, chave, relogio.GetUtcNow(), ct, frequencia, dias, entrada);
     }
+
+    /// <summary>Vazio ou zero é sem entrada. A entrada é parte do valor: tem de ser menor do que o total.</summary>
+    private static decimal Entrada(string? texto, decimal total)
+    {
+        if (string.IsNullOrWhiteSpace(texto))
+        {
+            return 0m;
+        }
+
+        if (!decimal.TryParse(texto, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var valor)
+            || valor < 0 || decimal.Round(valor, 2) != valor || valor >= total)
+        {
+            throw Invalido("Entrada");
+        }
+
+        return valor;
+    }
+
+    /// <summary>A operação que quitou o compromisso, para o aviso antes de desfazer; nulo se não houver.</summary>
+    public Task<QuitacaoDesfazivel?> UltimaQuitacaoAsync(Guid compromissoId, CancellationToken ct) =>
+        acertos.UltimaQuitacaoAsync(atorAtual.ExigirPessoaId(), compromissoId, ct);
+
+    public Task<QuitacaoDesfazivel> DesfazerUltimaQuitacaoAsync(Guid compromissoId, string? operacao, CancellationToken ct) =>
+        DateTimeOffset.TryParse(operacao, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var instante)
+            ? acertos.DesfazerUltimaQuitacaoAsync(atorAtual.ExigirPessoaId(), compromissoId, instante, relogio.GetUtcNow(), ct)
+            : throw Invalido("Operacao");
 
     public Task RegistrarPagamentoAsync(Guid id, DadosDoPagamento dados, string? chave, CancellationToken ct)
     {

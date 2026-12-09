@@ -34,6 +34,9 @@ internal sealed class PagamentoDeAcertoRegistro
     public string? Chave { get; set; }
     public DateTimeOffset RegistradoEm { get; set; }
     public DateTimeOffset? CanceladoEm { get; set; }
+
+    /// <summary>Por que foi cancelado, quando não é um cancelamento comum (por exemplo, quitação desfeita).</summary>
+    public string? MotivoDoCancelamento { get; set; }
 }
 
 /// <summary>Um campo alterado, ou a baixa e a exclusão. Só recebe inserções.</summary>

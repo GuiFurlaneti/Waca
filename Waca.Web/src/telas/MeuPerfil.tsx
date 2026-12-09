@@ -21,7 +21,6 @@ import { ListaDeModos } from "../componentes/Modos";
 import { PreferenciasDeAvisos } from "../componentes/Notificacoes";
 import { Modal } from "../componentes/Modal";
 import { mensagemDe } from "../mensagens";
-import { GerenciarUsuarios } from "../componentes/GerenciarUsuarios";
 
 const TEMAS: { valor: EscolhaDeTema; texto: string; icone: string }[] = [
   { valor: "claro", texto: "Claro", icone: "sun" },
@@ -30,7 +29,7 @@ const TEMAS: { valor: EscolhaDeTema; texto: string; icone: string }[] = [
 ];
 
 const TIPOS: Record<TipoDeChavePix, string> = { cpf: "CPF", cnpj: "CNPJ", email: "E-mail", telefone: "Telefone", aleatoria: "Aleatória" };
-export function MeuPerfil({ aoSair, administrador, abrirAvisos }: { aoSair: () => void; administrador: boolean; abrirAvisos?: boolean }) {
+export function MeuPerfil({ aoSair, abrirAvisos }: { aoSair: () => void; abrirAvisos?: boolean }) {
   const [perfil, setPerfil] = useState<Perfil | null>(null);
   const [nome, setNome] = useState("");
   const [apelido, setApelido] = useState("");
@@ -353,8 +352,6 @@ export function MeuPerfil({ aoSair, administrador, abrirAvisos }: { aoSair: () =
           </div>
         </Modal>
       )}
-
-      {administrador && <GerenciarUsuarios />}
 
       <div className="secao centro">
         <button type="button" className="sair" onClick={() => setSaida({ todos: false })}>

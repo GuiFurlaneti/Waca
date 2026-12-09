@@ -8,7 +8,7 @@ namespace Waca.Api.Acertos;
 
 /// <summary>Valor em texto decimal com ponto; dono e instantes nunca vêm do cliente.</summary>
 public sealed record PedidoDeAcerto(string? Tipo, string? Nome, string? Descricao, DateOnly? Data, string? Categoria, string? Valor, string? ChavePix, int? Parcelas = null,
-    string? Frequencia = null, int? IntervaloDias = null)
+    string? Frequencia = null, int? IntervaloDias = null, string? Entrada = null)
 {
     public override string ToString() => nameof(PedidoDeAcerto);
 }
@@ -18,10 +18,19 @@ public sealed record PedidoDePagamentoDeAcerto(string? Valor, DateOnly? Data, st
     public override string ToString() => nameof(PedidoDePagamentoDeAcerto);
 }
 
-public sealed record RespostaDePagamentoDeAcerto(Guid Id, string Valor, DateOnly Data, string? Observacao, DateTimeOffset RegistradoEm, DateTimeOffset? CanceladoEm)
+public sealed record RespostaDePagamentoDeAcerto(Guid Id, string Valor, DateOnly Data, string? Observacao, DateTimeOffset RegistradoEm, DateTimeOffset? CanceladoEm,
+    string? MotivoDoCancelamento = null)
 {
     public override string ToString() => nameof(RespostaDePagamentoDeAcerto);
 }
+
+public sealed record PedidoParaDesfazerQuitacao(string? Operacao)
+{
+    public override string ToString() => nameof(PedidoParaDesfazerQuitacao);
+}
+
+/// <summary><c>Operacao</c> volta no pedido de desfazer, para só a operação mostrada ser revertida.</summary>
+public sealed record RespostaDaQuitacao(bool Disponivel, string? Valor = null, DateTimeOffset? Operacao = null, int? Pagamentos = null);
 
 public sealed record RespostaDosPagamentosDeAcerto(IReadOnlyList<RespostaDePagamentoDeAcerto> Itens);
 
@@ -90,7 +99,7 @@ public static class EndpointsDeAcertos
 
         grupo.MapGet("{id:guid}/pagamentos", (Guid id, MeusAcertos casos, ILoggerFactory logs, CancellationToken ct) =>
             ExecutarAsync(logs, async () => Results.Ok(new RespostaDosPagamentosDeAcerto(
-                [.. (await casos.ListarPagamentosAsync(id, ct)).Select(p => new RespostaDePagamentoDeAcerto(p.Id, D(p.Valor), p.Data, p.Observacao, p.RegistradoEm, p.CanceladoEm))]))));
+                [.. (await casos.ListarPagamentosAsync(id, ct)).Select(p => new RespostaDePagamentoDeAcerto(p.Id, D(p.Valor), p.Data, p.Observacao, p.RegistradoEm, p.CanceladoEm, p.MotivoDoCancelamento))]))));
 
         grupo.MapPost("{id:guid}/pagamentos", (Guid id, PedidoDePagamentoDeAcerto? p, HttpContext http, MeusAcertos casos, ILoggerFactory logs, CancellationToken ct) =>
             ExecutarAsync(logs, async () =>
@@ -106,6 +115,12 @@ public static class EndpointsDeAcertos
                 await casos.CancelarPagamentoAsync(id, pagamentoId, ct);
                 return Results.NoContent();
             }));
+
+        grupo.MapGet("{id:guid}/ultima-quitacao", (Guid id, MeusAcertos casos, ILoggerFactory logs, CancellationToken ct) =>
+            ExecutarAsync(logs, async () => Results.Ok(Quitacao(await casos.UltimaQuitacaoAsync(id, ct)))));
+
+        grupo.MapPost("{id:guid}/desfazer-quitacao", (Guid id, PedidoParaDesfazerQuitacao? p, MeusAcertos casos, ILoggerFactory logs, CancellationToken ct) =>
+            ExecutarAsync(logs, async () => Results.Ok(Quitacao(await casos.DesfazerUltimaQuitacaoAsync(id, p?.Operacao, ct)))));
 
         grupo.MapPost("{id:guid}/excluir", (Guid id, MeusAcertos casos, ILoggerFactory logs, CancellationToken ct) =>
             ExecutarAsync(logs, async () =>
@@ -139,6 +154,12 @@ public static class EndpointsDeAcertos
                 return Results.StatusCode(StatusCodes.Status201Created);
             }));
 
+        grupo.MapGet("parcelamentos/{id:guid}/ultima-quitacao", (Guid id, MeusAcertos casos, ILoggerFactory logs, CancellationToken ct) =>
+            ExecutarAsync(logs, async () => Results.Ok(Quitacao(await casos.UltimaQuitacaoAsync(id, ct)))));
+
+        grupo.MapPost("parcelamentos/{id:guid}/desfazer-quitacao", (Guid id, PedidoParaDesfazerQuitacao? p, MeusAcertos casos, ILoggerFactory logs, CancellationToken ct) =>
+            ExecutarAsync(logs, async () => Results.Ok(Quitacao(await casos.DesfazerUltimaQuitacaoAsync(id, p?.Operacao, ct)))));
+
         grupo.MapPost("parcelamentos/{id:guid}/excluir", (Guid id, MeusAcertos casos, ILoggerFactory logs, CancellationToken ct) =>
             ExecutarAsync(logs, async () =>
             {
@@ -149,7 +170,9 @@ public static class EndpointsDeAcertos
         return rotas;
     }
 
-    private static DadosDoAcerto Dados(PedidoDeAcerto? p) => new(p?.Tipo, p?.Nome, p?.Descricao, p?.Data, p?.Categoria, p?.Valor, p?.ChavePix, p?.Parcelas, p?.Frequencia, p?.IntervaloDias);
+    private static DadosDoAcerto Dados(PedidoDeAcerto? p) => new(p?.Tipo, p?.Nome, p?.Descricao, p?.Data, p?.Categoria, p?.Valor, p?.ChavePix, p?.Parcelas, p?.Frequencia, p?.IntervaloDias, p?.Entrada);
+
+    private static RespostaDaQuitacao Quitacao(QuitacaoDesfazivel? q) => q is null ? new(false) : new(true, D(q.Valor), q.Operacao, q.Pagamentos);
 
     private static RespostaDeAcerto Converter(Acerto a) => new(
         a.Id, a.Conteudo.Tipo, a.Conteudo.Nome, a.Conteudo.Descricao, a.Conteudo.Data, a.Conteudo.Categoria, D(a.Conteudo.Valor), a.Conteudo.ChavePix,
@@ -193,6 +216,18 @@ public static class EndpointsDeAcertos
         catch (PagamentoJaCanceladoException)
         {
             return Results.Json(new { erro = "ja_estornada" }, statusCode: StatusCodes.Status409Conflict);
+        }
+        catch (AcertoEmAbertoException)
+        {
+            return Results.Json(new { erro = "acerto_em_aberto" }, statusCode: StatusCodes.Status409Conflict);
+        }
+        catch (QuitacaoNaoDesfazivelException)
+        {
+            return Results.Json(new { erro = "quitacao_nao_desfazivel" }, statusCode: StatusCodes.Status409Conflict);
+        }
+        catch (QuitacaoMudouException)
+        {
+            return Results.Json(new { erro = "quitacao_mudou" }, statusCode: StatusCodes.Status409Conflict);
         }
         catch (Exception falha) when (falha is not OperationCanceledException)
         {

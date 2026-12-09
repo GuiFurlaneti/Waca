@@ -109,7 +109,9 @@ public static class EndpointsDeAcesso
 
     public static IEndpointRouteBuilder MapearAdministracao(this IEndpointRouteBuilder rotas)
     {
-        rotas.MapPost(RotaDeUsuarios, CriarUsuarioAsync).RequireAuthorization();
+        var grupo = rotas.MapGroup(RotaDeUsuarios).RequireAuthorization();
+        grupo.MapPost("", CriarUsuarioAsync);
+        Waca.Api.Administracao.EndpointsDeUsuariosAdministrativos.Mapear(grupo);
         return rotas;
     }
 
@@ -118,6 +120,7 @@ public static class EndpointsDeAcesso
         HttpContext contexto,
         ContasPorCpf contas,
         IRepositorioPerfis perfis,
+        Waca.Infrastructure.Administracao.AdministracaoDeUsuarios administracao,
         ILoggerFactory logs,
         CancellationToken ct)
     {
@@ -150,6 +153,7 @@ public static class EndpointsDeAcesso
         var (resultado, id) = await contas.CriarAsync(cpf, pedido.Senha!, sessao.PessoaId, administrador: false, ct);
         if (resultado != ResultadoDoAcessoPorCpf.Feito)
         {
+            await administracao.RegistrarAsync(sessao.PessoaId, null, "criar_usuario", "cpf", Waca.Infrastructure.Administracao.ResultadoAuditado.Conflito);
             return Results.Json(new { erro = "cpf_ja_cadastrado" }, statusCode: StatusCodes.Status409Conflict);
         }
 
@@ -163,6 +167,7 @@ public static class EndpointsDeAcesso
             throw;
         }
 
+        await administracao.RegistrarAsync(sessao.PessoaId, id, "criar_usuario", "nome,cpf", Waca.Infrastructure.Administracao.ResultadoAuditado.Sucesso);
         logs.CreateLogger(typeof(EndpointsDeAcesso)).LogInformation("Conta {ContaId} criada pelo administrador {AdministradorId}.", id, sessao.PessoaId);
         return Results.Json(new { id }, statusCode: StatusCodes.Status201Created);
     }

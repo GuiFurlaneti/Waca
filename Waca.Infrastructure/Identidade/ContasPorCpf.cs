@@ -169,6 +169,41 @@ public sealed class ContasPorCpf(WacaIdentidadeDbContext contexto, ChaveiroDeDes
     public async Task<IReadOnlyList<string>> SemCpfAsync(CancellationToken ct) =>
         await contexto.Users.AsNoTracking().Where(u => u.CpfIndice == null).OrderBy(u => u.Email).Select(u => u.Email ?? u.UserName!).ToListAsync(ct);
 
+    /// <summary>
+    /// Troca o CPF de acesso (só o índice; o perfil guarda o CPF cifrado). Não mexe no identificador, na senha nem nas sessões.
+    /// Devolve o índice anterior, para desfazer se a gravação do perfil falhar.
+    /// </summary>
+    public async Task<(ResultadoDoAcessoPorCpf Resultado, string? IndiceAnterior)> TrocarCpfAsync(Guid pessoaId, string cpf, CancellationToken ct)
+    {
+        var atual = await contexto.Users.AsNoTracking().Where(u => u.Id == pessoaId).Select(u => new { u.CpfIndice }).SingleOrDefaultAsync(ct);
+        if (atual is null)
+        {
+            return (ResultadoDoAcessoPorCpf.ContaNaoEncontrada, null);
+        }
+
+        var indice = Indice(cpf);
+        try
+        {
+            await contexto.Users.Where(u => u.Id == pessoaId).ExecuteUpdateAsync(s => s.SetProperty(u => u.CpfIndice, indice), ct);
+            return (ResultadoDoAcessoPorCpf.Feito, atual.CpfIndice);
+        }
+        catch (Exception e) when (e is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } || e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            return (ResultadoDoAcessoPorCpf.CpfJaCadastrado, null);
+        }
+    }
+
+    /// <summary>Volta o índice do CPF ao valor que tinha antes de <see cref="TrocarCpfAsync"/>.</summary>
+    public Task RestaurarCpfAsync(Guid pessoaId, string? indiceAnterior) =>
+        contexto.Users.Where(u => u.Id == pessoaId).ExecuteUpdateAsync(s => s.SetProperty(u => u.CpfIndice, indiceAnterior), CancellationToken.None);
+
+    /// <summary>Se a senha, só com os dígitos, é o CPF da conta cujo índice foi informado.</summary>
+    public bool SenhaEhOCpf(string senha, string? indiceDoCpf)
+    {
+        var digitos = new string([.. senha.Where(char.IsAsciiDigit)]);
+        return digitos.Length == 11 && indiceDoCpf is not null && Indice(digitos) == indiceDoCpf;
+    }
+
     /// <summary>Desfaz uma criação cujo restante falhou.</summary>
     public Task RemoverRecemCriadaAsync(Guid id) => contexto.Users.Where(u => u.Id == id).ExecuteDeleteAsync(CancellationToken.None);
 
