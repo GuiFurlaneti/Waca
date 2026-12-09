@@ -1218,7 +1218,7 @@ function Formulario({ acerto, inteiro = false, aoSalvar, aoCancelar }: { acerto:
         </>
       )}
       <Calendario rotulo={conjunto ? "Vencimento da próxima parcela em aberto" : parcelado ? "Data da primeira parcela" : "Data de vencimento"} permiteFuturo valor={form.data} aoMudar={(data) => setForm({ ...form, data })} />
-      <SeletorDeCategoria compacto valor={form.categoria} aoMudar={(c) => setForm({ ...form, categoria: c })} />
+      <SeletorDeCategoria valor={form.categoria} aoMudar={(c) => setForm({ ...form, categoria: c })} />
       {/* Já preenchida (edição), a chave aparece aberta para não passar despercebida. */}
       <details className="opcionais" open={acerto?.chavePix ? true : undefined}>
         <summary>Detalhes opcionais</summary>
