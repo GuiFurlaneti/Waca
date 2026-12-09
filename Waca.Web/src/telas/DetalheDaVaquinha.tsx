@@ -78,14 +78,15 @@ export function DetalheDaVaquinha({ id }: { id: string }) {
       {estado.tipo === "ok" && (
         <>
           <CabecalhoDoGrupo tipo="waquinha" id={id} versao={versao} aoEditar={recarregarGrupo} />
-          <BotaoRegistrarPagamento vaquinhaId={id} versao={versao} aoRegistrar={() => {
-              setVersao((v) => v + 1);
-              setDoTopo((v) => v + 1);
-            }} />
-
           <MinhaCota
             vaquinhaId={id}
             versao={versao}
+            acao={
+              <BotaoRegistrarPagamento vaquinhaId={id} versao={versao} aoRegistrar={() => {
+                setVersao((v) => v + 1);
+                setDoTopo((v) => v + 1);
+              }} />
+            }
             aoEntrar={() => {
               recarregarGrupo();
               setDoTopo((v) => v + 1);
@@ -102,7 +103,7 @@ export function DetalheDaVaquinha({ id }: { id: string }) {
           <Recolhivel
             titulo="Contribuições"
             icone="pie-chart"
-            explicacao="Contribuição é o valor que cada participante combinou de pagar nesta Waquinha, e pode ser diferente de uma pessoa para outra. Ela é definida no convite e você pode alterá-la em Editar grupo, sem baixar do que a pessoa já pagou. Cada participante vê apenas a própria."
+            explicacao="Contribuição é o valor que cada participante combinou de pagar nesta Vaquinha, e pode ser diferente de uma pessoa para outra. Ela é definida no convite e você pode alterá-la em Editar grupo, sem baixar do que a pessoa já pagou. Cada participante vê apenas a própria."
           >
             <Participantes key={`cotas-${versao}`} vaquinhaId={id} />
           </Recolhivel>

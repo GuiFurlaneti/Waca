@@ -59,7 +59,7 @@ export function CabecalhoDoGrupo({
   const acoes: [string, typeof janela][] = [
     ...(dados.souCriador ? ([["Editar grupo", "editar"]] as [string, typeof janela][]) : []),
     ...(tipo === "rats" || dados.souCriador ? ([["Convidar pessoas", "convite"]] as [string, typeof janela][]) : []),
-    ...(tipo === "waquinha" ? ([["Resumo da Waquinha", "resumo"]] as [string, typeof janela][]) : []),
+    ...(tipo === "waquinha" ? ([["Resumo da Vaquinha", "resumo"]] as [string, typeof janela][]) : []),
   ];
 
   return (
@@ -72,7 +72,7 @@ export function CabecalhoDoGrupo({
           <h1>{nome}</h1>
           <p className="identidade-linha">
             <span>
-              {tipo === "rats" ? "Rats" : "Waquinha"} · {dados.participantes} {dados.participantes === 1 ? "participante" : "participantes"}
+              {tipo === "rats" ? "Rateio" : "Vaquinha"} · {dados.participantes} {dados.participantes === 1 ? "participante" : "participantes"}
               {dados.categoria ? ` · ${dadosDaCategoria(dados.categoria).nome}` : ""}
             </span>
             <span className="selo-situacao pendente">{dados.souDono ? "Organizador" : dados.souCriador ? "Administrador" : "Participante"}</span>
@@ -98,6 +98,11 @@ export function CabecalhoDoGrupo({
           </div>
         </details>
       </div>
+      {(tipo === "rats" || dados.souCriador) && (
+        <button type="button" className="discreto convidar-pessoas" aria-haspopup="dialog" onClick={() => setJanela("convite")}>
+          <Icone nome="share" /> Convidar pessoas
+        </button>
+      )}
       {dados.descricao && <p className="descricao">{dados.descricao}</p>}
       {dados.temImagem && <img className="capa" src={urlDaImagemDoGrupo(tipo, id, imagem)} alt="" />}
       {tipo === "waquinha" && <Arrecadacao id={id} dados={dados} />}
@@ -105,7 +110,7 @@ export function CabecalhoDoGrupo({
       {janela === "convite" && <ModalDeConvite tipo={tipo} id={id} nome={nome} aoFechar={() => setJanela(null)} />}
       {janela === "resumo" && <ModalDoResumo id={id} dados={dados} imagem={imagem} aoFechar={() => setJanela(null)} />}
       {janela === "editar" && (
-        <Modal titulo={tipo === "rats" ? "Editar Rats" : "Editar Waquinha"} aoFechar={() => setJanela(null)}>
+        <Modal titulo={tipo === "rats" ? "Editar Rateio" : "Editar Vaquinha"} aoFechar={() => setJanela(null)}>
           <Edicao
             tipo={tipo}
             id={id}
@@ -168,6 +173,7 @@ function Arrecadacao({ id, dados }: { id: string; dados: Dados }) {
           <strong>{moeda(dados.valorProspectado)}</strong>
         </p>
       )}
+      <p className="apoio">Total combinado é a soma das contribuições definidas{dados.valorProspectado ? "; valor estimado é o previsto para o plano" : ""}.</p>
     </section>
   );
 }
@@ -284,7 +290,7 @@ function Edicao({
           <SeletorDeCategoria valor={categoria} aoMudar={setCategoria} />
           <p className="apoio">
             {dados.categoria
-              ? "Todos os pagamentos desta Waquinha contam nesta categoria. Mudar não altera valores nem o histórico."
+              ? "Todos os pagamentos desta Vaquinha contam nesta categoria. Mudar não altera valores nem o histórico."
               : "Enquanto não houver categoria, cada pagamento antigo conta na própria. Ao escolher uma, todos passam a contar nela."}
           </p>
           <CamposDoPlano id="g" plano={plano} aoMudar={setPlano} />

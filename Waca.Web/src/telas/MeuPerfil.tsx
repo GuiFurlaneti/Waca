@@ -122,6 +122,31 @@ export function MeuPerfil({ aoSair, administrador, abrirAvisos }: { aoSair: () =
         </button>
       </section>
       <PreferenciasDeAvisos aberta={abrirAvisos} />
+      <fieldset className="secao temas">
+        <legend>Aparência</legend>
+        <div>
+          {TEMAS.map((t) => (
+            <label key={t.valor} className={tema === t.valor ? "marcado" : undefined}>
+              <input
+                type="radio"
+                name="tema"
+                className="so-leitor"
+                checked={tema === t.valor}
+                onChange={() => {
+                  // Muda na hora; o servidor só guarda para os outros aparelhos.
+                  setTema(t.valor);
+                  window.wacaTema.definir(t.valor);
+                  void executar("tema", () => salvarTema(t.valor));
+                }}
+              />
+              <Icone nome={t.icone} />
+              {t.texto}
+            </label>
+          ))}
+        </div>
+        <p className="apoio">Automático acompanha o tema do seu aparelho.</p>
+        {mensagemDeErro("tema")}
+      </fieldset>
 
       {perfil && (
         <>
@@ -254,7 +279,7 @@ export function MeuPerfil({ aoSair, administrador, abrirAvisos }: { aoSair: () =
 
           <section className="secao" aria-labelledby="pix">
             <h2 id="pix">Chaves PIX</h2>
-            <p className="apoio">Quem divide uma Waquinha com você vê estas chaves. Uma chave do tipo CPF mostra o seu CPF a essas pessoas.</p>
+            <p className="apoio">Quem divide uma Vaquinha com você vê estas chaves. Uma chave do tipo CPF mostra o seu CPF a essas pessoas.</p>
             {perfil.chavesPix.length === 0 ? (
               <p className="vazio">Nenhuma chave cadastrada.</p>
             ) : (
@@ -311,32 +336,6 @@ export function MeuPerfil({ aoSair, administrador, abrirAvisos }: { aoSair: () =
           </section>
         </>
       )}
-
-      <fieldset className="secao temas">
-        <legend>Aparência</legend>
-        <div>
-          {TEMAS.map((t) => (
-            <label key={t.valor} className={tema === t.valor ? "marcado" : undefined}>
-              <input
-                type="radio"
-                name="tema"
-                className="so-leitor"
-                checked={tema === t.valor}
-                onChange={() => {
-                  // Muda na hora; o servidor só guarda para os outros aparelhos.
-                  setTema(t.valor);
-                  window.wacaTema.definir(t.valor);
-                  void executar("tema", () => salvarTema(t.valor));
-                }}
-              />
-              <Icone nome={t.icone} />
-              {t.texto}
-            </label>
-          ))}
-        </div>
-        <p className="apoio">Automático acompanha o tema do seu aparelho.</p>
-        {mensagemDeErro("tema")}
-      </fieldset>
 
       {ajuda && (
         <Modal titulo="Conheça os modos" aoFechar={() => setAjuda(false)}>

@@ -17,7 +17,7 @@ public sealed record RespostaDePonto(DateOnly Data, string Saldo);
 
 public sealed record RespostaDeOrigem(string Origem, string AReceber, string APagar);
 
-public sealed record RespostaDeVencimento(Guid Id, string Tipo, string Nome, string Descricao, DateOnly Data, string Valor);
+public sealed record RespostaDeVencimento(Guid Id, string Tipo, string Nome, string Descricao, DateOnly Data, string Valor, int? Parcela = null, int? Parcelas = null);
 
 public sealed record RespostaDosAcertosNoPainel(string AReceber, string APagar, bool Tem, DateOnly Hoje, DateOnly Ate, IReadOnlyList<RespostaDeVencimento> Vencimentos);
 
@@ -55,7 +55,7 @@ public static class EndpointsDoPainel
                     [.. p.Evolucao.Select(e => new RespostaDePonto(e.Data, D(e.Saldo)))],
                     [.. p.Origens.Select(o => new RespostaDeOrigem(o.Origem, D(o.AReceber), D(o.APagar)))],
                     new RespostaDosAcertosNoPainel(D(p.Acertos.AReceber), D(p.Acertos.APagar), p.Acertos.Tem, p.Acertos.Hoje, p.Acertos.Ate,
-                        [.. p.Acertos.Vencimentos.Select(a => new RespostaDeVencimento(a.Id, a.Conteudo.Tipo, a.Conteudo.Nome, a.Conteudo.Descricao, a.Conteudo.Data, D(a.Restante)))])));
+                        [.. p.Acertos.Vencimentos.Select(a => new RespostaDeVencimento(a.Id, a.Conteudo.Tipo, a.Conteudo.Nome, a.Conteudo.Descricao, a.Conteudo.Data, D(a.Restante), a.Parcela?.Numero, a.Parcela?.Total))])));
             }
             catch (AtorNaoIdentificadoException)
             {

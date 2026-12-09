@@ -93,12 +93,12 @@ function CartaoDoCompromisso({ acerto: a, aoVer, aoAbrir }: { acerto: Acerto; ao
   return (
     <li className="compromisso">
       <div className="compromisso-topo">
-        <button type="button" className="compromisso-abrir" onClick={aoVer}>
+        <div className="compromisso-abrir">
           <strong>{a.descricao}</strong>
           <span>
             {a.nome} · {categoria(a.categoria).nome}
           </span>
-        </button>
+        </div>
         <details className="menu-acoes" onKeyDown={(e) => e.key === "Escape" && (e.currentTarget.open = false)}>
           <summary aria-label={`Ações de ${a.descricao}`}>
             <Icone nome="three-dots" />
@@ -130,9 +130,21 @@ function CartaoDoCompromisso({ acerto: a, aoVer, aoAbrir }: { acerto: Acerto; ao
         <span>{a.compromisso ? progresso(a).replace("/", " de ") : quitado ? "Pagamento à vista quitado" : `${jaPago(a)} ${moeda(pago)}`}</span>
         {quitado ? <span className="selo-situacao quitado">Quitado</span> : vencido ? <span className="selo-situacao vencido">Vencido</span> : null}
       </p>
-      <span className="compromisso-rotulo">
-        {quitado && a.baixadoEm ? `Quitado em ${registro(a.baixadoEm)}` : `${vencido ? "Venceu" : "Vence"} ${dia(a.data)}`}
-      </span>
+      {/* No parcelamento em aberto, o cartão é representado pela próxima parcela. */}
+      <p className="compromisso-vencimento">
+        {quitado && a.baixadoEm ? (
+          `Quitado em ${registro(a.baixadoEm)}`
+        ) : a.compromisso && !quitado ? (
+          <>
+            Próxima parcela <strong>{moeda(a.restante)}</strong> · {vencido ? "venceu" : "vence"} {dia(a.data)}
+          </>
+        ) : (
+          `${vencido ? "Venceu" : "Vence"} ${dia(a.data)}`
+        )}
+      </p>
+      <button type="button" className="secundario compromisso-ver" aria-label={`${a.compromisso ? "Ver parcelas" : "Ver detalhes"} de ${a.descricao}`} onClick={aoVer}>
+        {a.compromisso ? "Ver parcelas" : "Ver detalhes"} <Icone nome="chevron-right" />
+      </button>
     </li>
   );
 }
@@ -241,11 +253,14 @@ export function Acertos({ abrir }: { abrir?: string }) {
         <h1 className="titulo-acertos">
           <IconeAcertos /> Acertos
         </h1>
-        <button type="button" className="discreto" aria-haspopup="dialog" onClick={() => setExplicando(true)}>
-          <Icone nome="info-circle" /> Como funciona?
+        <button type="button" className="principal novo-acerto" onClick={() => setJanela({ tipo: "novo" })}>
+          <Icone nome="plus-lg" /> Novo acerto
         </button>
       </div>
       <p className="apoio">Saiba quanto você tem a pagar ou a receber, e quando. Só você vê estes registros.</p>
+      <button type="button" className="discreto como-funciona" aria-haspopup="dialog" onClick={() => setExplicando(true)}>
+        <Icone nome="info-circle" /> Como funciona?
+      </button>
       {explicando && (
         <PainelDoModo
           modo="acertos"
@@ -260,30 +275,30 @@ export function Acertos({ abrir }: { abrir?: string }) {
       {dados && (
         <>
           <div className="totais-acertos">
-            <div className="receber">
-              <span>
-                <Icone nome="arrow-down-right" /> Tenho a receber
-              </span>
-              <strong>{moeda(dados.aReceber)}</strong>
-            </div>
             <div className="pagar">
               <span>
                 <Icone nome="arrow-up-right" /> Tenho a pagar
               </span>
               <strong>{moeda(dados.aPagar)}</strong>
             </div>
+            <div className="receber">
+              <span>
+                <Icone nome="arrow-down-right" /> Tenho a receber
+              </span>
+              <strong>{moeda(dados.aReceber)}</strong>
+            </div>
           </div>
-          <p className="diferenca-aberta">
-            <span>Diferença em aberto{Number(dados.liquido) < 0 ? " · Saldo devedor" : ""}</span>
-            <strong>{moeda(dados.liquido)}</strong>
-            <small>É o valor a receber menos o valor a pagar. O resumo não compensa os acertos.</small>
-          </p>
+          <details className="opcionais diferenca">
+            <summary>Diferença em aberto</summary>
+            <p className="diferenca-aberta">
+              <span>{Number(dados.liquido) < 0 ? "Saldo devedor" : "Saldo"}</span>
+              <strong>{moeda(dados.liquido)}</strong>
+              <small>É o valor a receber menos o valor a pagar. O resumo não compensa os acertos.</small>
+            </p>
+          </details>
         </>
       )}
 
-      <button type="button" className="principal" onClick={() => setJanela({ tipo: "novo" })}>
-        <Icone nome="plus-lg" /> Novo acerto
-      </button>
       {aviso && (
         <p className="dica" role="status">
           {aviso}
@@ -306,11 +321,12 @@ export function Acertos({ abrir }: { abrir?: string }) {
           </button>
         ))}
       </div>
+      <label htmlFor="buscar-compromisso">Buscar compromisso</label>
       <div className="filtros busca-e-pagina">
         <input
+          id="buscar-compromisso"
           type="search"
-          aria-label="Buscar acertos por pessoa ou descrição"
-          placeholder="Buscar"
+          placeholder="Pessoa ou assunto"
           maxLength={80}
           value={filtro.busca}
           onChange={(e) => setFiltro({ ...filtro, busca: e.target.value, pagina: 1 })}
@@ -1140,9 +1156,13 @@ function Formulario({ acerto, inteiro = false, aoSalvar, aoCancelar }: { acerto:
         </>
       )}
       <Calendario rotulo={conjunto ? "Vencimento da próxima parcela em aberto" : parcelado ? "Data da primeira parcela" : "Data de vencimento"} permiteFuturo valor={form.data} aoMudar={(data) => setForm({ ...form, data })} />
-      <SeletorDeCategoria valor={form.categoria} aoMudar={(c) => setForm({ ...form, categoria: c })} />
-      <label htmlFor="a-pix">Chave Pix (opcional)</label>
-      <input id="a-pix" maxLength={140} autoComplete="off" autoCapitalize="off" spellCheck={false} value={form.chavePix} onChange={(e) => setForm({ ...form, chavePix: e.target.value })} />
+      <SeletorDeCategoria compacto valor={form.categoria} aoMudar={(c) => setForm({ ...form, categoria: c })} />
+      {/* Já preenchida (edição), a chave aparece aberta para não passar despercebida. */}
+      <details className="opcionais" open={acerto?.chavePix ? true : undefined}>
+        <summary>Detalhes opcionais</summary>
+        <label htmlFor="a-pix">Chave Pix (opcional)</label>
+        <input id="a-pix" maxLength={140} autoComplete="off" autoCapitalize="off" spellCheck={false} value={form.chavePix} onChange={(e) => setForm({ ...form, chavePix: e.target.value })} />
+      </details>
       {conjunto && (
         <>
           <p className="apoio">

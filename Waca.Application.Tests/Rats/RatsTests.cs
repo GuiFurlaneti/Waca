@@ -67,6 +67,10 @@ internal sealed class RepositorioDeRatsFalso : IRepositorioRats, ILocalizadorDeC
     public Task<IReadOnlyList<ConviteDeRats>> ConvitesDaPessoaAsync(Guid p, CancellationToken ct) =>
         Task.FromResult<IReadOnlyList<ConviteDeRats>>([.. Convites.Where(c => c.PessoaId == p)]);
 
+    public Task<IReadOnlyList<ConviteEnviadoDeRats>> ConvitesDoRatsAsync(Guid ratsId, Guid? convidadoPor, int limite, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<ConviteEnviadoDeRats>>([.. Convites.Where(c => c.RatsId == ratsId && (convidadoPor == null || c.ConvidadoPor == convidadoPor))
+            .Take(limite).Select(c => new ConviteEnviadoDeRats(c.Id, c.PessoaId, c.ConvidadoPor, c.CriadoEm, null))]);
+
     public Task<bool> ResponderAsync(Guid conviteId, Guid pessoa, bool aceitar, DateTimeOffset agora, CancellationToken ct)
     {
         var convite = Convites.FirstOrDefault(c => c.Id == conviteId && c.PessoaId == pessoa);

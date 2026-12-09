@@ -88,7 +88,8 @@ public sealed record SituacaoDoGrupo(bool SouCriador, IReadOnlyList<MembroAtivo>
 
 public sealed record LinkDeConvite(Guid Id, string Token, decimal? Cota, DateTimeOffset ExpiraEm, int Usos);
 
-public sealed record ConvitePorLink(string Tipo, Guid GrupoId, string NomeDoGrupo, decimal? Cota, DateTimeOffset ExpiraEm, bool JaParticipo);
+/// <summary><see cref="Administro"/> só é informado a quem já participa, para abrir a visão certa do grupo.</summary>
+public sealed record ConvitePorLink(string Tipo, Guid GrupoId, string NomeDoGrupo, decimal? Cota, DateTimeOffset ExpiraEm, bool JaParticipo, bool Administro = false);
 
 /// <summary>Recusa de regra com código estável.</summary>
 public sealed class GrupoRecusadoException(string codigo) : Exception("Operação recusada.")

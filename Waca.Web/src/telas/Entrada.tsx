@@ -6,14 +6,14 @@ import { instalado } from "../componentes/InstalarApp";
 import { mensagemDe } from "../mensagens";
 
 // Só abre uma conversa: não há cadastro público nem entrada automática.
-const PEDIDO_DE_ACESSO = `https://wa.me/5511985570037?text=${encodeURIComponent(
-  "Olá! Gostaria de solicitar acesso ao aplicativo Waquinhas e Rats. Poderia me orientar sobre como participar do beta fechado?",
+export const PEDIDO_DE_ACESSO = `https://wa.me/5511985570037?text=${encodeURIComponent(
+  "Olá! Gostaria de solicitar acesso ao aplicativo Waca. Poderia me orientar sobre como participar do beta fechado?",
 )}`;
 
 // Celular ou tablet (o iPad se apresenta como computador, mas tem tela de toque).
 const noCelular = () => /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
-export function Entrada({ aoEntrar }: { aoEntrar: () => void }) {
+export function Entrada({ aoEntrar, comConvite }: { aoEntrar: () => void; comConvite?: boolean }) {
   const [cpf, setCpf] = useState("");
   const [senha, setSenha] = useState("");
   const [erro, setErro] = useState<string | null>(null);
@@ -39,7 +39,12 @@ export function Entrada({ aoEntrar }: { aoEntrar: () => void }) {
       <img className="logo" src="/waca-horizontal-preta.svg" alt="Waca" />
       <form onSubmit={enviar} noValidate aria-busy={enviando}>
         <h1>Entrar</h1>
-        <p className="apoio">Fase de testes: o acesso é criado pelo administrador.</p>
+        {comConvite && (
+          <p className="dica" role="status">
+            Você recebeu um convite. Entre para ver os detalhes: nada do grupo aparece antes disso.
+          </p>
+        )}
+        <p className="apoio">Use o CPF e a senha que o administrador cadastrou para você.</p>
         <label htmlFor="cpf">CPF</label>
         <input
           id="cpf"
@@ -71,7 +76,7 @@ export function Entrada({ aoEntrar }: { aoEntrar: () => void }) {
           {enviando ? "Entrando…" : "Entrar"}
         </button>
         <a className="pedir-acesso" href={PEDIDO_DE_ACESSO} target="_blank" rel="noopener noreferrer">
-          <Icone nome="whatsapp" /> Solicitar acesso ao administrador
+          <Icone nome="whatsapp" /> Pedir acesso pelo WhatsApp
         </a>
       </form>
     </main>

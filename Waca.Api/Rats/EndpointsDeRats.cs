@@ -27,6 +27,10 @@ public sealed record RespostaDeConviteDeRats(Guid Id, string NomeDoRats, DateTim
 
 public sealed record RespostaDosConvitesDeRats(IReadOnlyList<RespostaDeConviteDeRats> Itens);
 
+public sealed record RespostaDeConviteAcompanhado(Guid Id, string Nome, string Estado, DateTimeOffset CriadoEm);
+
+public sealed record RespostaDosConvitesAcompanhados(IReadOnlyList<RespostaDeConviteAcompanhado> Itens);
+
 public sealed record RespostaDePixDoRats(string Tipo, string Valor);
 
 public sealed record RespostaDeMembroDoRats(Guid PessoaId, string Nome, bool SouEu, string Saldo, bool TemFoto, IReadOnlyList<RespostaDePixDoRats> ChavesPix, bool Administrador);
@@ -77,6 +81,7 @@ public static partial class EndpointsDeRats
         builder.Services.AddScoped<IRepositorioRats, RepositorioRats>();
         builder.Services.AddScoped<ILocalizadorDeContas, LocalizadorDeContas>();
         builder.Services.AddScoped<RatsCasosDeUso>();
+        builder.Services.AddScoped<Waca.Application.Grupos.AcompanharConvitesDeRats>();
         builder.Services.AddScoped<Waca.Application.Painel.ConsultarPainel>();
         return builder;
     }
@@ -120,6 +125,9 @@ public static partial class EndpointsDeRats
             http.Response.Headers.XContentTypeOptions = "nosniff";
             return Results.Bytes(foto.Conteudo, foto.Tipo);
         }));
+
+        g.MapGet("{id:guid}/convites", (Guid id, Waca.Application.Grupos.AcompanharConvitesDeRats c, ILoggerFactory logs, CancellationToken ct) => Executar(logs, async () =>
+            Results.Ok(new RespostaDosConvitesAcompanhados([.. (await c.ExecutarAsync(id, ct)).Select(x => new RespostaDeConviteAcompanhado(x.Id, x.Nome, x.Estado, x.CriadoEm))]))));
 
         g.MapPost("{id:guid}/convites", (Guid id, PedidoDeConviteRats? p, RatsCasosDeUso c, ILoggerFactory logs, CancellationToken ct) =>
             Executar(logs, () => SemConteudo(c.ConvidarAsync(id, p?.Email, ct))));

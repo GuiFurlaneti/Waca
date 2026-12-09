@@ -86,8 +86,32 @@ export function IconeDaCategoria({ codigo }: { codigo: string | null | undefined
   );
 }
 
-export function SeletorDeCategoria({ valor, aoMudar }: { valor: string; aoMudar: (codigo: string) => void }) {
+/** `compacto` troca a grade por uma lista de escolha, para não empurrar o restante do formulário. */
+export function SeletorDeCategoria({ valor, aoMudar, compacto }: { valor: string; aoMudar: (codigo: string) => void; compacto?: boolean }) {
   const nome = useId();
+  if (compacto)
+    return (
+      <>
+        <label htmlFor={nome}>Categoria</label>
+        <div className="categoria-compacta">
+          {valor && <IconeDaCategoria codigo={valor} />}
+          <select id={nome} value={valor} onChange={(e) => aoMudar(e.target.value)}>
+            <option value="" disabled>
+              Escolher categoria
+            </option>
+            {GRUPOS.map((g) => (
+              <optgroup key={g.nome} label={g.nome}>
+                {g.itens.map((c) => (
+                  <option key={c.codigo} value={c.codigo}>
+                    {c.nome}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </div>
+      </>
+    );
   return (
     <fieldset>
       <legend>Categoria</legend>

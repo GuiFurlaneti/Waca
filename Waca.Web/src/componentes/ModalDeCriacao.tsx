@@ -25,6 +25,8 @@ export function ModalDeCriacao({
   bloqueado,
   resumo = [],
   children,
+  opcionais,
+  notaDaPermissao,
 }: {
   aberto: boolean;
   titulo: string;
@@ -37,6 +39,10 @@ export function ModalDeCriacao({
   /** Linhas dos campos específicos na revisão. */
   resumo?: [string, string][];
   children?: React.ReactNode;
+  /** Campos específicos que podem ficar em branco; entram em "Detalhes opcionais", junto da descrição. */
+  opcionais?: React.ReactNode;
+  /** Esclarece o que se registra neste modo. */
+  notaDaPermissao?: string;
 }) {
   const dialogo = useRef<HTMLDialogElement>(null);
   const [dados, setDados] = useState<DadosDoGrupo>({ nome: "", descricao: "", somenteCriadorRegistra: false });
@@ -108,11 +114,12 @@ export function ModalDeCriacao({
       >
         <label htmlFor={`${titulo}-nome`}>Nome</label>
         <input id={`${titulo}-nome`} value={dados.nome} maxLength={80} placeholder={exemplo} onChange={(e) => setDados({ ...dados, nome: e.target.value })} />
-        <label htmlFor={`${titulo}-descricao`}>Descrição (opcional)</label>
-        <textarea id={`${titulo}-descricao`} value={dados.descricao} maxLength={500} rows={2} onChange={(e) => setDados({ ...dados, descricao: e.target.value })} />
         {children}
         <fieldset>
           <legend>Quem pode registrar pagamentos?</legend>
+          <p className="apoio">
+            {notaDaPermissao && `${notaDaPermissao} `}Não há aprovação: o registro vale na hora. Essa escolha não muda depois.
+          </p>
           {PERMISSOES.map((p) => (
             <label key={p.titulo} className={dados.somenteCriadorRegistra === p.somente ? "escolha marcada" : "escolha"}>
               <input
@@ -128,8 +135,13 @@ export function ModalDeCriacao({
               </span>
             </label>
           ))}
-          <p className="apoio">Não há aprovação: o pagamento vale na hora. Essa escolha não muda depois.</p>
         </fieldset>
+        <details className="opcionais">
+          <summary>Detalhes opcionais</summary>
+          <label htmlFor={`${titulo}-descricao`}>Descrição (opcional)</label>
+          <textarea id={`${titulo}-descricao`} value={dados.descricao} maxLength={500} rows={2} onChange={(e) => setDados({ ...dados, descricao: e.target.value })} />
+          {opcionais}
+        </details>
         {erro && (
           <p className="erro" role="alert">
             {erro}

@@ -24,8 +24,8 @@ const CRIACOES = [
 
 const FILTROS = [
   { valor: "", texto: "Todos" },
-  { valor: "waquinha", texto: "Waquinhas" },
-  { valor: "rats", texto: "Rats" },
+  { valor: "waquinha", texto: "Vaquinhas" },
+  { valor: "rats", texto: "Rateios" },
 ] as const;
 
 const enderecoDe = (g: GrupoNaLista) =>
@@ -119,11 +119,12 @@ export function Waquinhas({ criar }: { criar?: "waquinha" | "rats" }) {
       <ConvitesDeRats aoMudar={() => setRecarga((n) => n + 1)} />
 
       <h2>Meus grupos</h2>
+      <label htmlFor="buscar-grupo">Buscar grupo</label>
       <div className="filtros">
         <input
+          id="buscar-grupo"
           type="search"
-          aria-label="Buscar por nome"
-          placeholder="Buscar por nome"
+          placeholder="Nome do grupo"
           maxLength={80}
           value={filtro.busca}
           onChange={(e) => setFiltro({ ...filtro, busca: e.target.value, pagina: 1 })}
@@ -136,22 +137,33 @@ export function Waquinhas({ criar }: { criar?: "waquinha" | "rats" }) {
           </button>
         ))}
       </div>
-      <div className="filtros">
-        <select aria-label="Ordenar" value={filtro.ordenacao} onChange={(e) => setFiltro({ ...filtro, ordenacao: e.target.value as Ordenacao, pagina: 1 })}>
-          {ORDENACOES.map((o) => (
-            <option key={o.valor} value={o.valor}>
-              {o.texto}
-            </option>
-          ))}
-        </select>
-        <select aria-label="Itens por página" value={filtro.tamanho} onChange={(e) => setFiltro({ ...filtro, tamanho: Number(e.target.value), pagina: 1 })}>
-          {[10, 15, 20].map((n) => (
-            <option key={n} value={n}>
-              {n} por página
-            </option>
-          ))}
-        </select>
-      </div>
+      <details className="ordenar-e-exibir">
+        <summary>
+          Ordenar e exibir <span className="apoio">{ORDENACOES.find((o) => o.valor === filtro.ordenacao)?.texto} · {filtro.tamanho} por página</span>
+        </summary>
+        <div className="filtros">
+          <label>
+            Ordenar por
+            <select value={filtro.ordenacao} onChange={(e) => setFiltro({ ...filtro, ordenacao: e.target.value as Ordenacao, pagina: 1 })}>
+              {ORDENACOES.map((o) => (
+                <option key={o.valor} value={o.valor}>
+                  {o.texto}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Grupos por página
+            <select value={filtro.tamanho} onChange={(e) => setFiltro({ ...filtro, tamanho: Number(e.target.value), pagina: 1 })}>
+              {[10, 15, 20].map((n) => (
+                <option key={n} value={n}>
+                  {n} por página
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </details>
 
       {erro ? (
         <div role="alert">
@@ -177,13 +189,13 @@ export function Waquinhas({ criar }: { criar?: "waquinha" | "rats" }) {
           <div className="vazio-ilustrado">
             <img src="/ilustracoes/EMPTY-01-sem-grupos.webp" alt="" width={640} height={364} />
             <strong>Qual vai ser o primeiro plano?</strong>
-            <p>Crie uma Waquinha ou um Rats para começar.</p>
+            <p>Crie uma Vaquinha ou um Rateio para começar.</p>
             <div>
               <button type="button" className="principal pequeno" onClick={() => setCriando("waquinha")}>
-                Criar Waquinha
+                Criar Vaquinha
               </button>
               <button type="button" className="secundario" onClick={() => setCriando("rats")}>
-                Criar Rats
+                Criar Rateio
               </button>
             </div>
           </div>
@@ -198,7 +210,7 @@ export function Waquinhas({ criar }: { criar?: "waquinha" | "rats" }) {
                   <strong>{titulo(g.nome)}</strong>
                   <span className="apoio grupo-meta">
                     <span>
-                      {g.temImagem && <IconeDoTipo tipo={g.tipo} />} {g.tipo === "rats" ? "Rats" : "Waquinha"}
+                      {g.temImagem && <IconeDoTipo tipo={g.tipo} />} {g.tipo === "rats" ? "Rateio" : "Vaquinha"}
                     </span>
                     <span>
                       <Icone nome="people" rotulo="Participantes" /> {g.participantes}

@@ -39,8 +39,8 @@ export function ConvitesDeRats({ aoMudar }: { aoMudar: () => void }) {
 
   if (itens.length === 0 && !erro) return null;
   return (
-    <section className="secao destaque" aria-label="Convites de Rats">
-      <h2>Convites de Rats</h2>
+    <section className="secao destaque" aria-label="Convites de Rateio">
+      <h2>Convites de Rateio</h2>
       {erro && <p className="erro">{erro}</p>}
       <ul className="lista">
         {itens.map((c) => (
@@ -78,9 +78,9 @@ export function NovoRats({ aberto, aoFechar }: { aberto: boolean; aoFechar: () =
   return (
     <ModalDeCriacao
       aberto={aberto}
-      titulo="Novo Rats"
+      titulo="Novo Rateio"
       exemplo="Ex.: Rolê de sexta"
-      confirmar="Criar Rats"
+      confirmar="Criar Rateio"
       resumo={[["Imagem", imagem?.name ?? "Sem imagem"]]}
       aoFechar={() => {
         if (criado.current) recomecar();
@@ -93,23 +93,27 @@ export function NovoRats({ aberto, aoFechar }: { aberto: boolean; aoFechar: () =
           try {
             await editarGrupo("rats", id, { nome: d.nome, descricao: d.descricao, imagem: await lerComoBase64(imagem), removerImagem: false });
           } catch (falha) {
-            throw new AvisoAoUsuario(`O Rats foi criado, mas a imagem não foi enviada. ${mensagemDe(falha)} Toque em "Criar Rats" para tentar o envio de novo.`);
+            throw new AvisoAoUsuario(`O Rateio foi criado, mas a imagem não foi enviada. ${mensagemDe(falha)} Toque em "Criar Rateio" para tentar o envio de novo.`);
           }
         }
         recomecar();
         window.location.hash = `#/rats/${id}`;
       }}
-    >
-      <span className="rotulo">Imagem (opcional)</span>
-      <EnvioDeImagem
-        rotulo={imagem ? imagem.name : "Escolher imagem"}
-        aoEscolher={(arquivo) => {
-          setRecusa(null);
-          setImagem(arquivo);
-        }}
-        aoRecusar={setRecusa}
-      />
-      {recusa && <p className="erro">{recusa}</p>}
-    </ModalDeCriacao>
+      notaDaPermissao="No Rateio, pagamento é a despesa que alguém pagou pelo grupo."
+      opcionais={
+        <>
+          <span className="rotulo">Imagem (opcional)</span>
+          <EnvioDeImagem
+            rotulo={imagem ? imagem.name : "Escolher imagem"}
+            aoEscolher={(arquivo) => {
+              setRecusa(null);
+              setImagem(arquivo);
+            }}
+            aoRecusar={setRecusa}
+          />
+          {recusa && <p className="erro">{recusa}</p>}
+        </>
+      }
+    />
   );
 }

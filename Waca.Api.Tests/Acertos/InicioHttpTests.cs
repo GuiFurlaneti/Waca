@@ -53,6 +53,23 @@ public class InicioHttpTests(ServidorPostgres servidor)
     }
 
     [Fact]
+    public async Task Vencimento_parcelado_informa_o_numero_da_parcela()
+    {
+        await using var ambiente = await AmbienteHttp.CriarAsync(servidor);
+        var api = ambiente.CriarApi();
+        using var ana = api.CriarCliente();
+        await ana.EntrarAsync("ana@exemplo.com");
+        var hoje = Calendario.Dia(ambiente.Relogio.GetUtcNow());
+        await CriarAsync(ana, "avulso", hoje.AddDays(1));
+        var corpo = new { tipo = "pagar", nome = "carne", descricao = "compra", data = hoje.ToString("yyyy-MM-dd"), categoria = "outros", valor = "90.00", frequencia = "mensal", parcelas = 3 };
+        Assert.Equal(HttpStatusCode.Created, (await ana.PostJsonAsync("/api/acertos", corpo)).StatusCode);
+
+        var vencimentos = (await PainelAsync(ana)).Acertos.Vencimentos;
+
+        Assert.Equal([("Carne", (int?)1, (int?)3), ("Avulso", null, null)], vencimentos.Select(v => (v.Nome, v.Parcela, v.Parcelas)));
+    }
+
+    [Fact]
     public async Task Lista_de_grupos_nunca_traz_acertos()
     {
         await using var ambiente = await AmbienteHttp.CriarAsync(servidor);

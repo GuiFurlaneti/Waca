@@ -656,6 +656,9 @@ export interface Vencimento {
   data: string;
   /** O que falta da parcela. */
   valor: string;
+  /** Presentes só quando o vencimento faz parte de um parcelamento. */
+  parcela?: number | null;
+  parcelas?: number | null;
 }
 
 /** Não depende do grupo escolhido. `vencimentos` traz até três parcelas vencidas ou que vencem até `ate`. */
@@ -801,9 +804,20 @@ export interface ConvitePorLink {
   cota: string | null;
   expiraEm: string;
   jaParticipo: boolean;
+  /** Quem já participa e administra abre a visão de organizador. */
+  administro?: boolean;
 }
 
 export const verLink = (token: string) => buscar<ConvitePorLink>(`/links/${encodeURIComponent(token)}`);
+
+export interface ConviteAcompanhado {
+  id: string;
+  nome: string;
+  estado: "pendente" | "aceito" | "recusado";
+  criadoEm: string;
+}
+
+export const listarConvitesEnviadosDoRats = async (ratsId: string) => (await buscar<{ itens: ConviteAcompanhado[] }>(`/rats/${ratsId}/convites`)).itens;
 
 export async function aceitarLink(token: string): Promise<ConvitePorLink> {
   const resposta = await enviar(`/links/${encodeURIComponent(token)}/aceitar`, {});

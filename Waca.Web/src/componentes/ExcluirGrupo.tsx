@@ -10,7 +10,7 @@ export function ExcluirGrupo({ tipo, id, nome }: { tipo: TipoDeGrupo; id: string
   return (
     <>
       <button type="button" className="excluir-grupo" onClick={() => setAberto(true)}>
-        <Icone nome="trash" /> Excluir {tipo === "rats" ? "Rats" : "Waquinha"}
+        <Icone nome="trash" /> Excluir {tipo === "rats" ? "Rateio" : "Vaquinha"}
       </button>
       {aberto && (
         <Modal titulo={`Excluir ${nome}?`} aoFechar={() => setAberto(false)}>

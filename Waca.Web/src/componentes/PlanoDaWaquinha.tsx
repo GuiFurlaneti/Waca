@@ -35,12 +35,15 @@ export function CamposDoPlano({ id, plano, aoMudar }: { id: string; plano: Plano
   return (
     <>
       <label htmlFor={`${id}-meta`}>Valor estimado (R$, opcional)</label>
-      <input id={`${id}-meta`} inputMode="decimal" autoComplete="off" placeholder="Ex.: 1.200,00" value={plano.meta} onChange={(e) => mudar("meta", e.target.value)} />
+      <input id={`${id}-meta`} aria-describedby={`${id}-meta-ajuda`} inputMode="decimal" autoComplete="off" placeholder="Ex.: 1.200,00" value={plano.meta} onChange={(e) => mudar("meta", e.target.value)} />
+      <p id={`${id}-meta-ajuda`} className="apoio ajuda-campo">Quanto o plano pode custar.</p>
       <label htmlFor={`${id}-cota`}>Cota por participante (R$, opcional)</label>
-      <input id={`${id}-cota`} inputMode="decimal" autoComplete="off" placeholder="Ex.: 120,00" value={plano.cota} onChange={(e) => mudar("cota", e.target.value)} />
+      <input id={`${id}-cota`} aria-describedby={`${id}-cota-ajuda`} inputMode="decimal" autoComplete="off" placeholder="Ex.: 120,00" value={plano.cota} onChange={(e) => mudar("cota", e.target.value)} />
+      <p id={`${id}-cota-ajuda`} className="apoio ajuda-campo">Quanto cada pessoa combina.</p>
       {planoInvalido(plano) && <p className="erro">Use valores positivos em reais, como 1.200,50.</p>}
-      <label htmlFor={`${id}-previstos`}>Participantes previstos, contando o criador (só para a prévia)</label>
-      <input id={`${id}-previstos`} inputMode="numeric" autoComplete="off" value={plano.previstos} onChange={(e) => mudar("previstos", e.target.value.replace(/\D/g, "").slice(0, 4))} />
+      <label htmlFor={`${id}-previstos`}>Participantes previstos, contando o criador</label>
+      <input id={`${id}-previstos`} aria-describedby={`${id}-previstos-ajuda`} inputMode="numeric" autoComplete="off" value={plano.previstos} onChange={(e) => mudar("previstos", e.target.value.replace(/\D/g, "").slice(0, 4))} />
+      <p id={`${id}-previstos-ajuda`} className="apoio ajuda-campo">Só para a prévia; não é gravado.</p>
       {total && (
         <p className="apoio" role="status">
           Prévia: {pessoas} × {moeda(valorEmReais(plano.cota)!)} = {moeda(total)}

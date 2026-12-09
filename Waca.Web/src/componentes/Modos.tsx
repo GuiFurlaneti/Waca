@@ -7,11 +7,11 @@ export type Modo = "waquinha" | "rats" | "acertos";
 
 export const MODOS: Record<Modo, { titulo: string; verbo: string; resumo: string; exemplos: string; acao: string; destino: string; arte: string; frase: string; explicacao: string; exemplo: string }> = {
   waquinha: {
-    titulo: "Waquinha",
+    titulo: "Vaquinha",
     verbo: "Juntar",
     resumo: "Junte dinheiro com outras pessoas para realizar um objetivo.",
     exemplos: "Viagem, festa ou presente coletivo.",
-    acao: "Criar Waquinha",
+    acao: "Criar Vaquinha",
     destino: "#/waquinhas/criar/waquinha",
     arte: "EDU-01-vaquinha",
     frase: "Planos grandes começam juntos.",
@@ -19,11 +19,11 @@ export const MODOS: Record<Modo, { titulo: string; verbo: string; resumo: string
     exemplo: "uma viagem entre amigos.",
   },
   rats: {
-    titulo: "Rats",
+    titulo: "Rateio",
     verbo: "Dividir",
     resumo: "Registre despesas compartilhadas e descubra quanto fica para cada pessoa.",
     exemplos: "Pizza, churrasco ou viagem.",
-    acao: "Criar Rats",
+    acao: "Criar Rateio",
     destino: "#/waquinhas/criar/rats",
     arte: "EDU-02-rateio",
     frase: "Divida os gastos, não a amizade.",

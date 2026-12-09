@@ -70,7 +70,7 @@ function Plano({ grupo }: { grupo: GrupoNaLista }) {
               <IconeDoTipo tipo={rats ? "rats" : "waquinha"} />
             </span>
             <span>
-              {rats ? "Rats" : "Waquinha"} · {grupo.participantes} {grupo.participantes === 1 ? "participante" : "participantes"}
+              {rats ? "Rateio" : "Vaquinha"} · {grupo.participantes} {grupo.participantes === 1 ? "participante" : "participantes"}
             </span>
           </span>
           <strong className="r071-plan-name">{titulo(grupo.nome)}</strong>
@@ -243,8 +243,6 @@ export function Inicio() {
     window.scrollTo(0, Number(posicao));
   }, [pronto]);
   const acertos = painel?.acertos;
-  const urgente = acertos?.vencimentos[0];
-  const outros = (acertos?.vencimentos.length ?? 0) - 1;
 
   const doEscolhido = filtro ? planos?.filter((g) => g.id === filtro) : planos;
   const escopo = painel?.todosOsGrupos.find((g) => g.id === filtro)?.nome ?? "Todos os grupos";
@@ -266,26 +264,26 @@ export function Inicio() {
           </header>
 
           <section className="r071-shortcuts" aria-label="Acessos rápidos">
-            <button type="button" className="r071-shortcut vaquinha" aria-label="Criar Waquinha" onClick={() => setCriando("waquinha")}>
+            <button type="button" className="r071-shortcut vaquinha" aria-label="Criar Vaquinha" onClick={() => setCriando("waquinha")}>
               <span className="symbol">
                 <IconeDoTipo tipo="waquinha" />
               </span>
-              <strong>Waquinha</strong>
-              <span>Criar grupo</span>
+              <strong>Vaquinha</strong>
+              <span>Juntar</span>
             </button>
-            <button type="button" className="r071-shortcut rateio" aria-label="Criar Rats" onClick={() => setCriando("rats")}>
+            <button type="button" className="r071-shortcut rateio" aria-label="Criar Rateio" onClick={() => setCriando("rats")}>
               <span className="symbol">
                 <IconeDoTipo tipo="rats" />
               </span>
-              <strong>Rats</strong>
-              <span>Criar grupo</span>
+              <strong>Rateio</strong>
+              <span>Dividir</span>
             </button>
             <a className="r071-shortcut acertos" href="#/acertos">
               <span className="symbol">
                 <IconeAcertos />
               </span>
               <strong>Acertos</strong>
-              <span>Consultar</span>
+              <span>Acertar</span>
             </a>
           </section>
           <NovaWaquinha aberto={criando === "waquinha"} aoFechar={() => setCriando(null)} />
@@ -322,40 +320,89 @@ export function Inicio() {
                   </a>
                 </section>
               ) : (
-                <div>
-                  {urgente && (
-                    <a className={`r071-attention${urgente.data < acertos.hoje ? " is-overdue" : ""}`} href={`#/acertos/${urgente.id}`} onClick={abrirParcela}>
-                      <span className="r071-attention-icon">
-                        <Icone nome="hourglass-split" />
-                      </span>
-                      <span className="r071-attention-copy">
-                        <strong>{urgente.data < acertos.hoje ? "Parcela vencida" : "Próximo vencimento"}</strong>
-                        <span>{urgente.descricao}</span>
-                      </span>
-                      <span className="r071-attention-value">
-                        <strong>
-                          <span className="money">{moeda(urgente.valor)}</span>
-                        </strong>
-                        <span>{direcao(urgente)}</span>
-                      </span>
-                      <Icone nome="chevron-right" />
-                    </a>
-                  )}
-                  <div className="r08-home-links">
-                    {outros > 0 && (
-                      <button type="button" className="btn quiet" onClick={() => irPara("vencimentos")}>
-                        Ver mais {outros} {outros === 1 ? "vencimento" : "vencimentos"}
-                        <Icone nome="chevron-right" />
-                      </button>
+                <>
+                  <section aria-labelledby="vencimentos">
+                    <Cabeca id="vencimentos" titulo="Próximos vencimentos" href="#/acertos" link="Ver em Acertos" />
+                    {acertos.vencimentos.length > 0 && (
+                      <p className="r03-muted r03-due-period">
+                        Parcelas vencidas ou com vencimento até <time dateTime={acertos.ate}>{dia(acertos.ate)}</time>. Referência{" "}
+                        <time dateTime={acertos.hoje}>{dia(acertos.hoje)}</time>.
+                      </p>
                     )}
-                  </div>
+                    {acertos.vencimentos.length > 0 ? (
+                      <ul className="card r03-due-list">
+                        {acertos.vencimentos.map((v) => (
+                          <li key={v.id}>
+                            <a className="r03-due-card" href={`#/acertos/${v.id}`} onClick={abrirParcela}>
+                              <span className="r03-due-info">
+                                <strong>{v.descricao}</strong>
+                                <span className="r03-due-person">{nomeProprio(v.nome)}</span>
+                                <span className="r03-due-date">
+                                  {v.data < acertos.hoje && (
+                                    <span className="badge negative">
+                                      <Icone nome="exclamation-circle" />
+                                      Vencida
+                                    </span>
+                                  )}
+                                  <time dateTime={v.data}>{dia(v.data)}</time>
+                                  {v.parcela && v.parcelas ? (
+                                    <span>
+                                      parcela {v.parcela} de {v.parcelas}
+                                    </span>
+                                  ) : null}
+                                </span>
+                                <span className="r03-due-open">
+                                  Ver parcela <Icone nome="chevron-right" />
+                                </span>
+                              </span>
+                              <span className="r03-due-value">
+                                <strong>
+                                  <span className="money">{moeda(v.valor)}</span>
+                                </strong>
+                                <span className={`badge ${v.tipo === "pagar" ? "negative" : "positive"}`}>{direcao(v)}</span>
+                              </span>
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <div className="card empty r094-no-due">
+                        <img className="r094-art" src="/ilustracoes/EMPTY-03-sem-vencimentos.webp" alt="" />
+                        <div>
+                          <strong>Tudo tranquilo neste período.</strong>
+                          <p>
+                            Nenhuma parcela vencida ou com vencimento até {dia(acertos.ate)}. Para ver outras datas, abra Acertos.
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                  </section>
+
+                  <section aria-labelledby="meus-acertos">
+                    <Cabeca id="meus-acertos" titulo="Compromissos pessoais" href="#/acertos" link="Ver Acertos" />
+                    <dl className="r03-personal-metrics" aria-label="Compromissos pessoais em aberto">
+                      <div className="r03-pay">
+                        <dt>Tenho a pagar</dt>
+                        <dd>
+                          <span className="money">{moeda(acertos.aPagar)}</span>
+                        </dd>
+                      </div>
+                      <div className="r03-receive">
+                        <dt>Tenho a receber</dt>
+                        <dd>
+                          <span className="money">{moeda(acertos.aReceber)}</span>
+                        </dd>
+                      </div>
+                    </dl>
+                  </section>
+
                   {temResumo && (
                     <button type="button" className="ir-ao-resumo" onClick={() => irPara("resumo-dos-grupos")}>
                       <span>Resumo dos grupos</span>
                       <Icone nome="chevron-down" />
                     </button>
                   )}
-                </div>
+                </>
               )}
 
               <section className="r071-plans-section" aria-labelledby="meus-planos">
@@ -371,82 +418,17 @@ export function Inicio() {
                   <div className="card empty r094-empty">
                     <img className="r094-art" src="/ilustracoes/EMPTY-01-sem-grupos.webp" alt="" />
                     <strong>Qual vai ser o primeiro plano?</strong>
-                    <p>Crie uma Waquinha ou um Rats para começar.</p>
+                    <p>Crie uma Vaquinha ou um Rateio para começar.</p>
                     <div className="r094-state-actions">
                       <button type="button" className="btn primary" onClick={() => setCriando("waquinha")}>
-                        Criar Waquinha
+                        Criar Vaquinha
                       </button>
                       <button type="button" className="btn secondary" onClick={() => setCriando("rats")}>
-                        Criar Rats
+                        Criar Rateio
                       </button>
                     </div>
                   </div>
                 )}
-              </section>
-
-              <section aria-labelledby="vencimentos">
-                <Cabeca id="vencimentos" titulo="Próximos vencimentos" href="#/acertos" link="Ver em Acertos" />
-                <p className="r03-muted r03-due-period">
-                  Parcelas vencidas ou com vencimento até <time dateTime={acertos.ate}>{dia(acertos.ate)}</time>. Referência{" "}
-                  <time dateTime={acertos.hoje}>{dia(acertos.hoje)}</time>.
-                </p>
-                {acertos.vencimentos.length > 0 ? (
-                  <ul className="card r03-due-list">
-                    {acertos.vencimentos.map((v) => (
-                      <li key={v.id}>
-                        <a className="r03-due-card" href={`#/acertos/${v.id}`} onClick={abrirParcela}>
-                          <span className="r03-due-info">
-                            <strong>{v.descricao}</strong>
-                            <span className="r03-due-person">{nomeProprio(v.nome)}</span>
-                            <span className="r03-due-date">
-                              {v.data < acertos.hoje && (
-                                <span className="badge negative">
-                                  <Icone nome="exclamation-circle" />
-                                  Vencida
-                                </span>
-                              )}
-                              <time dateTime={v.data}>{dia(v.data)}</time>
-                            </span>
-                          </span>
-                          <span className="r03-due-value">
-                            <strong>
-                              <span className="money">{moeda(v.valor)}</span>
-                            </strong>
-                            <span className={`badge ${v.tipo === "pagar" ? "negative" : "positive"}`}>{direcao(v)}</span>
-                          </span>
-                        </a>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <div className="card empty r094-no-due">
-                    <img className="r094-art" src="/ilustracoes/EMPTY-03-sem-vencimentos.webp" alt="" />
-                    <div>
-                      <strong>Tudo tranquilo neste período.</strong>
-                      <p>
-                        Nenhuma parcela vencida ou com vencimento até {dia(acertos.ate)}. Para ver outras datas, abra Acertos.
-                      </p>
-                    </div>
-                  </div>
-                )}
-              </section>
-
-              <section aria-labelledby="meus-acertos">
-                <Cabeca id="meus-acertos" titulo="Meus acertos" href="#/acertos" link="Ver Acertos" />
-                <dl className="r03-personal-metrics" aria-label="Compromissos pessoais em aberto">
-                  <div className="r03-receive">
-                    <dt>Tenho a receber</dt>
-                    <dd>
-                      <span className="money">{moeda(acertos.aReceber)}</span>
-                    </dd>
-                  </div>
-                  <div className="r03-pay">
-                    <dt>Tenho a pagar</dt>
-                    <dd>
-                      <span className="money">{moeda(acertos.aPagar)}</span>
-                    </dd>
-                  </div>
-                </dl>
               </section>
 
               {temResumo && (

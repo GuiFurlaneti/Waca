@@ -3,9 +3,10 @@ import { aceitarLink, verLink, type ConvitePorLink } from "../api";
 import { Cabecalho } from "../componentes/Cabecalho";
 import { dataCurta, moeda } from "../componentes/Formato";
 import { IconeDoTipo } from "../componentes/Icone";
+import { MODOS } from "../componentes/Modos";
 import { mensagemDe } from "../mensagens";
 
-const destinoDe = (c: ConvitePorLink) => (c.tipo === "rats" ? `#/rats/${c.grupoId}` : `#/participo/${c.grupoId}`);
+const destinoDe = (c: ConvitePorLink) => (c.tipo === "rats" ? `#/rats/${c.grupoId}` : c.administro ? `#/vaquinhas/${c.grupoId}` : `#/participo/${c.grupoId}`);
 
 /** Convite aberto por link: a pessoa já autenticada decide se aceita. Recusar não registra nada. */
 export function ConviteRecebidoPorLink({ token }: { token: string }) {
@@ -44,21 +45,25 @@ export function ConviteRecebidoPorLink({ token }: { token: string }) {
       )}
       {convite && (
         <div className="cartao">
+          <p className="apoio">
+            {MODOS[convite.tipo].titulo} · {MODOS[convite.tipo].verbo}
+          </p>
           <h2>
             <IconeDoTipo tipo={convite.tipo} /> {convite.nomeDoGrupo}
           </h2>
           <p className="apoio">
-            {convite.tipo === "rats" ? "Rats: despesas divididas" : "Waquinha"} · convite válido até {dataCurta(convite.expiraEm)}
+            {convite.tipo === "rats" ? "Despesas divididas" : "Dinheiro para um plano"} · convite válido até {dataCurta(convite.expiraEm)}
           </p>
           {convite.cota && (
             <p>
               Cota combinada: <strong>{moeda(convite.cota)}</strong>
             </p>
           )}
+          {!convite.jaParticipo && <p className="apoio">Aceitar coloca você no grupo. Nada é pago nem registrado automaticamente.</p>}
           {convite.jaParticipo ? (
             <>
               <p className="dica">Você já faz parte deste grupo.</p>
-              <a className="principal" href={convite.tipo === "rats" ? destinoDe(convite) : "#/waquinhas"}>
+              <a className="principal" href={destinoDe(convite)}>
                 Abrir
               </a>
             </>
@@ -74,7 +79,12 @@ export function ConviteRecebidoPorLink({ token }: { token: string }) {
           )}
         </div>
       )}
-      {erro && !convite && <a href="#/">Ir para o início</a>}
+      {erro && !convite && (
+        <>
+          <p className="apoio">Confira se está usando a conta convidada. Se você esperava um convite, peça um novo a quem organiza.</p>
+          <a href="#/">Ir para o início</a>
+        </>
+      )}
     </main>
   );
 }

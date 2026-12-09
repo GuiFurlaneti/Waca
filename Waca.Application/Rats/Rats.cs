@@ -87,9 +87,17 @@ public interface IRepositorioRats
 
     Task<IReadOnlyList<ConviteDeRats>> ConvitesDaPessoaAsync(Guid pessoaId, CancellationToken ct);
 
+    /// <summary>
+    /// Convites do grupo, do mais novo para o mais antigo. Com <paramref name="convidadoPor"/>, só os dessa pessoa.
+    /// </summary>
+    Task<IReadOnlyList<ConviteEnviadoDeRats>> ConvitesDoRatsAsync(Guid ratsId, Guid? convidadoPor, int limite, CancellationToken ct);
+
     /// <summary>Responde um convite pendente da própria pessoa; aceitar cria o membro na mesma transação.</summary>
     Task<bool> ResponderAsync(Guid conviteId, Guid pessoaId, bool aceitar, DateTimeOffset agora, CancellationToken ct);
 }
+
+/// <summary>Convite já gravado, com a resposta: <see cref="Aceito"/> nulo significa sem resposta.</summary>
+public sealed record ConviteEnviadoDeRats(Guid Id, Guid PessoaId, Guid ConvidadoPor, DateTimeOffset CriadoEm, bool? Aceito);
 
 /// <summary>Conta autorizada por e-mail, para convidar quem já existe.</summary>
 public interface ILocalizadorDeContas

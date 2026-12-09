@@ -49,7 +49,7 @@ export function NovaWaquinha({ aberto, aoFechar }: { aberto: boolean; aoFechar: 
       if (d.descricao) await definirDescricao(id, d.descricao);
       if (imagem) await definirImagem(id, await lerComoBase64(imagem));
     } catch (falha) {
-      throw new AvisoAoUsuario(`A Waquinha foi criada, mas a descrição ou a imagem não foi enviada. ${mensagemDe(falha)} Toque em "Criar Waquinha" para tentar o envio de novo.`);
+      throw new AvisoAoUsuario(`A Vaquinha foi criada, mas a descrição ou a imagem não foi enviada. ${mensagemDe(falha)} Toque em "Criar Vaquinha" para tentar o envio de novo.`);
     }
     recomecar();
     window.location.hash = `#/vaquinhas/${id}`;
@@ -58,15 +58,29 @@ export function NovaWaquinha({ aberto, aoFechar }: { aberto: boolean; aoFechar: 
   return (
     <ModalDeCriacao
       aberto={aberto}
-      titulo="Nova Waquinha"
+      titulo="Nova Vaquinha"
       exemplo="Ex.: Viagem da turma"
-      confirmar="Criar Waquinha"
+      confirmar="Criar Vaquinha"
       bloqueado={planoInvalido(plano) || faltaConfirmar(plano) || !valorEmReais(minhaCota) || !categoria}
       aoFechar={() => {
         if (criada.current) recomecar();
         aoFechar();
       }}
       aoCriar={criar}
+      opcionais={
+        <>
+          <span className="rotulo">Imagem (opcional)</span>
+          <EnvioDeImagem
+            rotulo={imagem ? imagem.name : "Escolher imagem"}
+            aoEscolher={(arquivo) => {
+              setRecusa(null);
+              setImagem(arquivo);
+            }}
+            aoRecusar={setRecusa}
+          />
+          {recusa && <p className="erro">{recusa}</p>}
+        </>
+      }
       resumo={[
         ["Categoria", nomeDaCategoria(categoria).nome],
         ["Valor estimado", valorEmReais(plano.meta) ? moeda(valorEmReais(plano.meta)!) : "Não informado"],
@@ -76,23 +90,13 @@ export function NovaWaquinha({ aberto, aoFechar }: { aberto: boolean; aoFechar: 
         ["Imagem", imagem?.name ?? "Sem imagem"],
       ]}
     >
-      <SeletorDeCategoria valor={categoria} aoMudar={setCategoria} />
       <CamposDoPlano id="nova" plano={plano} aoMudar={setPlano} />
       <label htmlFor="nova-minha-cota">Minha cota (R$)</label>
       <input id="nova-minha-cota" inputMode="decimal" autoComplete="off" placeholder="Ex.: 120,00" value={minhaCota} onChange={(e) => setMinha(e.target.value)} />
-      <p className="apoio">Você entra como participante desta Waquinha com este valor.</p>
+      <p className="apoio">Você entra como participante desta Vaquinha com este valor.</p>
       {valorEmReais(minhaCota) === null && <p className="erro">Use um valor positivo em reais, como 1.200,50.</p>}
+      <SeletorDeCategoria compacto valor={categoria} aoMudar={setCategoria} />
       <OpcaoDeFaltantes marcada={exibirFaltantes} aoMudar={setExibirFaltantes} />
-      <span className="rotulo">Imagem (opcional)</span>
-      <EnvioDeImagem
-        rotulo={imagem ? imagem.name : "Escolher imagem"}
-        aoEscolher={(arquivo) => {
-          setRecusa(null);
-          setImagem(arquivo);
-        }}
-        aoRecusar={setRecusa}
-      />
-      {recusa && <p className="erro">{recusa}</p>}
     </ModalDeCriacao>
   );
 }

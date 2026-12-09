@@ -124,6 +124,11 @@ export function App() {
     };
   }, [conta]);
 
+  // Com sessão ativa, o endereço de entrada vira o do Início: a tela e o endereço dizem a mesma coisa.
+  useEffect(() => {
+    if (conta && rota.tipo === "entrar" && window.location.hash === "#/entrar") window.location.replace("#/");
+  }, [conta, rota]);
+
   // Uma ação autenticada recebeu 401: a sessão terminou. Volta para a entrada com um aviso.
   useEffect(() => {
     const aoExpirar = () => {
@@ -162,6 +167,7 @@ export function App() {
             </p>
           )}
           <Entrada
+            comConvite={sessionStorage.getItem(CONVITE_PENDENTE) !== null}
             aoEntrar={() => {
               setAviso(null);
               // Só muda de tela depois de confirmar a sessão; antes disso o convite pareceria aberto sem login.

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { listarMembros, type Membro } from "../api";
 import { mensagemDe } from "../mensagens";
+import { ConvidarDaLista } from "./ConviteDoGrupo";
 import { GradeDeMembros } from "./GradeDeMembros";
 import { FaltaDaCota, SituacaoCurtaDaCota } from "./SituacaoDaCota";
 
@@ -30,6 +31,7 @@ export function MembrosDoGrupo({ id, versao, aoMudar }: { id: string; versao: nu
           membros={membros.map((m) => ({ ...m, indicador: m.falta !== null ? <FaltaDaCota falta={m.falta} /> : m.cota && <SituacaoCurtaDaCota cota={m.cota} />, podeSair: !m.organizador && (m.souEu || souOrganizador) }))}
         />
       )}
+      {membros && souOrganizador && <ConvidarDaLista tipo="waquinha" id={id} sozinho={membros.length === 1} />}
     </section>
   );
 }

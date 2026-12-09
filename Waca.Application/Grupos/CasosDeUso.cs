@@ -281,6 +281,34 @@ public sealed class GruposCasosDeUso(
 /// mesmo caminho do convite individual, então as regras de participação continuam as mesmas. Na Waquinha só o criador
 /// gera (definindo a cota); no Rats, qualquer membro, como já era no convite.
 /// </summary>
+public sealed record ConviteDeRatsAcompanhado(Guid Id, string Nome, string Estado, DateTimeOffset CriadoEm);
+
+/// <summary>
+/// Situação dos convites individuais de um Rateio. Quem administra vê todos; os demais veem só os que enviaram.
+/// </summary>
+public sealed class AcompanharConvitesDeRats(
+    GruposCasosDeUso grupos,
+    IRepositorioRats rats,
+    IRepositorioPerfis perfis,
+    ILocalizadorDeContas contas)
+{
+    private const int Maximo = 50;
+
+    public async Task<IReadOnlyList<ConviteDeRatsAcompanhado>> ExecutarAsync(Guid ratsId, CancellationToken ct)
+    {
+        var p = await grupos.ExigirMembroAsync(TipoDeGrupo.Rats, ratsId, ct);
+        var itens = new List<ConviteDeRatsAcompanhado>();
+        foreach (var c in await rats.ConvitesDoRatsAsync(ratsId, p.Administra ? null : p.Eu, Maximo, ct))
+        {
+            var nome = (await perfis.ObterAsync(c.PessoaId, ct)).NomeExibido ?? (await contas.EmailAsync(c.PessoaId, ct))?.Split('@')[0] ?? "Pessoa convidada";
+            var estado = c.Aceito switch { true => "aceito", false => "recusado", null => "pendente" };
+            itens.Add(new ConviteDeRatsAcompanhado(c.Id, nome, estado, c.CriadoEm));
+        }
+
+        return itens;
+    }
+}
+
 public sealed class LinksDeConviteCasosDeUso(
     IAtorAtual atorAtual,
     GruposCasosDeUso grupos,
@@ -352,7 +380,10 @@ public sealed class LinksDeConviteCasosDeUso(
             throw new GrupoRecusadoException("link_invalido");
         }
 
-        return new ConvitePorLink(link.Tipo, link.GrupoId, grupo.Nome, link.Cota, link.ExpiraEm, await JaParticipaAsync(link.Tipo, link.GrupoId, eu, ct));
+        var jaParticipo = await JaParticipaAsync(link.Tipo, link.GrupoId, eu, ct);
+        var administro = jaParticipo
+            && (grupo.CriadorId == eu || (await repositorio.ListarAdministradoresAsync(link.Tipo, link.GrupoId, ct)).Contains(eu));
+        return new ConvitePorLink(link.Tipo, link.GrupoId, grupo.Nome, link.Cota, link.ExpiraEm, jaParticipo, administro);
     }
 
     public async Task<ConvitePorLink> AceitarAsync(string token, CancellationToken ct)

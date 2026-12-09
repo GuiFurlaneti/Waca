@@ -159,7 +159,7 @@ export function mensagemDe(erro: unknown): string {
       case "organizador_nao_aceita":
         return "O organizador não pode aceitar convite da própria vaquinha.";
       case "criador_ja_participa":
-        return "Você já participa desta Waquinha. Atualize a página.";
+        return "Você já participa desta Vaquinha. Atualize a página.";
       case "nao_encontrada":
       case "convite_nao_encontrado":
         return "Não encontramos esta vaquinha ou convite.";

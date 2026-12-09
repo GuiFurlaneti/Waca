@@ -58,7 +58,7 @@ export function SeletorDeGrupo({ grupos, valor, aoMudar }: { grupos: GrupoNoPain
                 <MarcaDoGrupo grupo={g} />
                 <span>
                   {g ? titulo(g.nome) : "Todos os grupos"}
-                  {g && <small>{g.tipo === "rats" ? "Rats" : "Waquinha"}</small>}
+                  {g && <small>{g.tipo === "rats" ? "Rateio" : "Vaquinha"}</small>}
                 </span>
                 {(g?.id ?? "") === valor && <Icone nome="check-lg" />}
               </button>

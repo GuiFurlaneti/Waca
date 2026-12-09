@@ -10,7 +10,7 @@ import { cotaQuitada } from "./SituacaoDaCota";
 /** Resumo da Waquinha, aberto pelo menu do grupo. */
 export function ModalDoResumo({ id, dados, imagem, aoFechar }: { id: string; dados: CabecalhoDoGrupo; imagem: number; aoFechar: () => void }) {
   return (
-    <Modal titulo="Resumo da Waquinha" aoFechar={aoFechar}>
+    <Modal titulo="Resumo da Vaquinha" aoFechar={aoFechar}>
       <Resumo id={id} dados={dados} imagem={imagem} />
     </Modal>
   );
@@ -86,7 +86,7 @@ function Resumo({ id, dados, imagem }: { id: string; dados: CabecalhoDoGrupo; im
                     </div>
                   </dl>
                 ) : (
-                  (dados.souCriador || m.souEu) && <p className="apoio">Sem contribuição definida nesta Waquinha.</p>
+                  (dados.souCriador || m.souEu) && <p className="apoio">Sem contribuição definida nesta Vaquinha.</p>
                 )}
               </div>
             </li>

@@ -12,7 +12,7 @@ const reais = (c: number) => moeda((c / 100).toFixed(2));
  * Situação da própria cota: quanto é, quanto já foi pago, quanto falta e o percentual quitado. Vem do servidor a cada
  * mudança de `versao`. Quem organiza sem ter cota (Waquinhas antigas) pode entrar por aqui, quando há `aoEntrar`.
  */
-export function MinhaCota({ vaquinhaId, versao, aoEntrar }: { vaquinhaId: string; versao: number; aoEntrar?: () => void }) {
+export function MinhaCota({ vaquinhaId, versao, aoEntrar, acao }: { vaquinhaId: string; versao: number; aoEntrar?: () => void; acao?: React.ReactNode }) {
   // undefined: carregando; null: não participa.
   const [visao, setVisao] = useState<VisaoDoParticipante | null | undefined>(undefined);
   const [erro, setErro] = useState<string | null>(null);
@@ -24,14 +24,23 @@ export function MinhaCota({ vaquinhaId, versao, aoEntrar }: { vaquinhaId: string
       .catch((f) => setErro(mensagemDe(f)));
   }, [vaquinhaId, versao]);
 
+  // A ação continua disponível mesmo sem contribuição própria (administrador que registra por outra pessoa).
   if (erro)
     return (
-      <p className="erro" role="alert">
-        {erro}
-      </p>
+      <>
+        <p className="erro" role="alert">
+          {erro}
+        </p>
+        {acao}
+      </>
     );
-  if (visao === null) return aoEntrar ? <EntrarNaWaquinha vaquinhaId={vaquinhaId} aoEntrar={aoEntrar} /> : null;
-  if (!visao) return null;
+  if (!visao)
+    return (
+      <>
+        {visao === null && aoEntrar && <EntrarNaWaquinha vaquinhaId={vaquinhaId} aoEntrar={aoEntrar} />}
+        {acao}
+      </>
+    );
 
   const cota = centavos(visao.minhaCota);
   const pago = centavos(visao.meuPago);
@@ -45,7 +54,7 @@ export function MinhaCota({ vaquinhaId, versao, aoEntrar }: { vaquinhaId: string
       <div className="contribuicao-topo">
         <div className="titulo-com-info">
           <h2 id="minha-cota">Minha contribuição</h2>
-          <BotaoInfo rotulo="O que é a contribuição?" texto="É o valor que você combinou de pagar nesta Waquinha. O que falta é esse valor menos os seus pagamentos confirmados. Só um administrador pode alterá-lo." />
+          <BotaoInfo rotulo="O que é a contribuição?" texto="É o valor que você combinou de pagar nesta Vaquinha. O que falta é esse valor menos os seus pagamentos confirmados. Só um administrador pode alterá-lo." />
         </div>
         <span className={falta === 0 ? "selo-situacao quitado" : "selo-situacao pendente"}>{falta === 0 ? "Quitada" : "Em andamento"}</span>
       </div>
@@ -67,7 +76,7 @@ export function MinhaCota({ vaquinhaId, versao, aoEntrar }: { vaquinhaId: string
       </div>
       <Barra chave={`cota-${vaquinhaId}`} className="barra-cota" valor={Math.min(percentual, 100)} rotulo="Percentual quitado da minha contribuição" />
       <p className="contribuicao-linha">
-        <span>{percentual}% da sua cota</span>
+        <span>{percentual}% da sua contribuição</span>
         <span>Desde {dataCurta(visao.ativadaEm)}</span>
       </p>
       {excedente > 0 && (
@@ -75,6 +84,7 @@ export function MinhaCota({ vaquinhaId, versao, aoEntrar }: { vaquinhaId: string
           Pago a mais: {reais(excedente)}
         </p>
       )}
+      {acao}
     </section>
   );
 }
@@ -109,7 +119,7 @@ function EntrarNaWaquinha({ vaquinhaId, aoEntrar }: { vaquinhaId: string; aoEntr
   return (
     <section className="secao" aria-labelledby="minha-cota">
       <h2 id="minha-cota">Minha contribuição</h2>
-      <p className="apoio">Você criou esta Waquinha, mas ainda não definiu a sua contribuição.</p>
+      <p className="apoio">Você criou esta Vaquinha, mas ainda não definiu a sua contribuição.</p>
       {!aberto ? (
         <button type="button" className="secundario" onClick={abrir}>
           Definir minha contribuição

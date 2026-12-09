@@ -16,6 +16,7 @@ import { AreaSecundaria } from "../componentes/AreaSecundaria";
 import { Cabecalho } from "../componentes/Cabecalho";
 import { CabecalhoDoGrupo } from "../componentes/CabecalhoDoGrupo";
 import { Calendario } from "../componentes/Calendario";
+import { ConvidarDaLista } from "../componentes/ConviteDoGrupo";
 import { categoria, SeletorDeCategoria } from "../componentes/Categorias";
 import { decimal, dia, hoje, moeda, nomeProprio, registro, saldoEmTexto } from "../componentes/Formato";
 import { Icone } from "../componentes/Icone";
@@ -147,12 +148,28 @@ export function DetalheDoRats({ id }: { id: string }) {
             </p>
           )}
 
+          <section className={`situacao-rats ${saldo < 0 ? "deve" : ""}`} aria-labelledby="minha-situacao">
+            <h2 id="minha-situacao">Minha situação</h2>
+            <p>
+              <span>
+                <Icone nome={saldo > 0 ? "arrow-up" : saldo < 0 ? "arrow-down" : "check-lg"} /> {saldo > 0 ? "Você tem a receber" : saldo < 0 ? "Você tem a pagar" : "Parte acertada"}
+              </span>
+              <strong>
+                <Valor chave={`saldo-${id}`} texto={moeda(String(Math.abs(saldo)))} />
+              </strong>
+            </p>
+            <small>
+              {saldo > 0 ? "Falta o grupo acertar com você." : saldo < 0 ? "Falta você acertar com o grupo." : "Nada a acertar agora."} O Waca não movimenta dinheiro.
+            </small>
+            {saldo !== 0 && (
+              <button type="button" className="discreto" onClick={() => document.getElementById("participantes")?.scrollIntoView({ block: "start" })}>
+                Ver quem falta acertar <Icone nome="chevron-down" />
+              </button>
+            )}
+          </section>
+
           <section className="cartao-despesas" aria-labelledby="despesas-do-evento">
             <h2 id="despesas-do-evento">Despesas do evento</h2>
-            <p className="despesas-total">
-              <span>Total das despesas</span>
-              <strong>{moeda(rats.totalDeDespesas)}</strong>
-            </p>
             <div className="detalhe-totais">
               <p>
                 <span>Minha parte</span>
@@ -163,25 +180,15 @@ export function DetalheDoRats({ id }: { id: string }) {
                 <strong>{moeda(rats.jaAdiantei)}</strong>
               </p>
             </div>
-            {rats.pagadores.length > 0 && <p className="apoio">Quem pagou · {new Intl.ListFormat("pt-BR").format(rats.pagadores.map(nome))}</p>}
-          </section>
-
-          <button type="button" className="principal acao-do-grupo" disabled={!possoLancar} onClick={() => setDespesa({ id: null, inicial: despesaVazia(rats) })}>
-            <Icone nome="plus-lg" /> Nova despesa
-          </button>
-          {!possoLancar && <p className="apoio">Neste Rats, somente administradores registram movimentações.</p>}
-
-          <section className={`situacao-rats ${saldo < 0 ? "deve" : ""}`} aria-labelledby="minha-situacao">
-            <h2 id="minha-situacao">Minha situação</h2>
-            <p>
-              <span>
-                <Icone nome={saldo > 0 ? "arrow-up" : saldo < 0 ? "arrow-down" : "check-lg"} /> {saldo > 0 ? "Você tem a receber" : saldo < 0 ? "Saldo devedor" : "Saldo zerado"}
-              </span>
-              <strong>
-                <Valor chave={`saldo-${id}`} texto={moeda(String(Math.abs(saldo)))} />
-              </strong>
+            <p className="despesas-total">
+              <span>Total das despesas</span>
+              <strong>{moeda(rats.totalDeDespesas)}</strong>
             </p>
-            <small>Saldo entre participantes. O Waca não movimenta dinheiro.</small>
+            {rats.pagadores.length > 0 && <p className="apoio">Quem pagou · {new Intl.ListFormat("pt-BR").format(rats.pagadores.map(nome))}</p>}
+            <button type="button" className="principal acao-do-grupo" disabled={!possoLancar} onClick={() => setDespesa({ id: null, inicial: despesaVazia(rats) })}>
+              <Icone nome="plus-lg" /> Nova despesa
+            </button>
+            {!possoLancar && <p className="apoio">Neste Rateio, somente administradores registram movimentações.</p>}
           </section>
 
           <section className="secao" aria-labelledby="participantes">
@@ -197,6 +204,7 @@ export function DetalheDoRats({ id }: { id: string }) {
                 podeSair: m.pessoaId !== rats.criadorId && (m.souEu || souCriador),
               }))}
             />
+            <ConvidarDaLista tipo="rats" id={id} sozinho={rats.membros.length === 1} />
           </section>
 
           <Recolhivel titulo="Histórico" icone="clock-history" quantidade={operacoes?.total} inicialmenteAberta>

@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Icone } from "./Icone";
+import { useDevolverFoco } from "./Foco";
 
 const TituloDoModal = createContext<(titulo: string | null) => void>(() => {});
 
@@ -17,6 +18,7 @@ export function useTituloDoModal(titulo: string | undefined) {
 export function Modal({ titulo, aoFechar, children }: { titulo: string; aoFechar: () => void; children: React.ReactNode }) {
   const dialogo = useRef<HTMLDialogElement>(null);
   const [outro, setOutro] = useState<string | null>(null);
+  useDevolverFoco();
   useEffect(() => {
     if (!dialogo.current?.open) dialogo.current?.showModal();
   }, []);

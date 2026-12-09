@@ -65,7 +65,7 @@ export function Pagamentos({ vaquinhaId, aoMudar }: { vaquinhaId: string; aoMuda
       )}
       {dados && dados.podeRegistrarPara.length === 0 && !dados.souCriador && (
         <p className="apoio">
-          {dados.somenteCriadorRegistra ? "Só administradores registram pagamentos nesta Waquinha." : "Cada participante registra os próprios pagamentos."}
+          {dados.somenteCriadorRegistra ? "Só administradores registram pagamentos nesta Vaquinha." : "Cada participante registra os próprios pagamentos."}
         </p>
       )}
 

@@ -1,12 +1,96 @@
 import { useEffect, useState } from "react";
-import { cancelarLink, conferirEmail, convidarParaRats, gerarLink, obterCabecalho, obterLink, type LinkDeConvite, type TipoDeGrupo } from "../api";
+import { cancelarLink, conferirEmail, convidarParaRats, gerarLink, listarConvitesEnviadosDoRats, obterCabecalho, obterLink, type ConviteAcompanhado, type LinkDeConvite, type TipoDeGrupo } from "../api";
 import { mensagemDe } from "../mensagens";
 import { Convites } from "./Convites";
-import { dataCurta, decimal, moeda } from "./Formato";
+import { dataCurta, decimal, moeda, nomeProprio, titulo } from "./Formato";
 import { Icone } from "./Icone";
 import { Modal } from "./Modal";
 
 const enderecoDe = (token: string) => `${window.location.origin}/#/convite/${token}`;
+
+/** Abre o WhatsApp com o texto pronto; quem envia escolhe a conversa. */
+const APRESENTACAO = () =>
+  `https://wa.me/?text=${encodeURIComponent(`Conheça o Waca: junte, divida e acerte contas entre amigos. O acesso é administrado; para entrar em um grupo, peça um convite individual. ${window.location.origin}/`)}`;
+
+/** Texto do convite: diz só o modo, sem nome do grupo, valores ou pessoas. */
+const textoDoConvite = (tipo: TipoDeGrupo) => `Confira seu convite para ${tipo === "rats" ? "um Rateio" : "uma Vaquinha"} no Waca:`;
+
+/** Convite a partir da lista de participantes; o nome do grupo é buscado só ao abrir. */
+export function ConvidarDaLista({ tipo, id, sozinho }: { tipo: TipoDeGrupo; id: string; sozinho: boolean }) {
+  const [nome, setNome] = useState<string | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  return (
+    <div className="convidar-da-lista">
+      {sozinho && <p className="apoio">Por enquanto só há você. Convide quem vai participar do plano.</p>}
+      <button
+        type="button"
+        className={sozinho ? "secundario" : "discreto"}
+        aria-haspopup="dialog"
+        onClick={() => {
+          setErro(null);
+          obterCabecalho(tipo, id)
+            .then((c) => setNome(titulo(c.nome)))
+            .catch((f) => setErro(mensagemDe(f)));
+        }}
+      >
+        <Icone nome="share" /> Convidar pessoas
+      </button>
+      {erro && (
+        <p className="erro" role="alert">
+          {erro}
+        </p>
+      )}
+      {nome !== null && <ModalDeConvite tipo={tipo} id={id} nome={nome} aoFechar={() => setNome(null)} />}
+    </div>
+  );
+}
+
+const ESTADOS: Record<ConviteAcompanhado["estado"], { icone: string; texto: string }> = {
+  pendente: { icone: "hourglass-split", texto: "Pendente" },
+  aceito: { icone: "check-circle", texto: "Aceito" },
+  recusado: { icone: "x-circle", texto: "Recusado" },
+};
+
+/** Convites individuais do Rateio e a resposta de cada um; `versao` muda quando um convite é enviado. */
+function ConvitesEnviados({ ratsId, versao }: { ratsId: string; versao: number }) {
+  const [itens, setItens] = useState<ConviteAcompanhado[] | null>(null);
+  const [erro, setErro] = useState<string | null>(null);
+  useEffect(() => {
+    setErro(null);
+    listarConvitesEnviadosDoRats(ratsId)
+      .then(setItens)
+      .catch((f) => setErro(mensagemDe(f)));
+  }, [ratsId, versao]);
+
+  if (erro)
+    return (
+      <p className="erro" role="alert">
+        {erro}
+      </p>
+    );
+  if (!itens)
+    return (
+      <p className="apoio" aria-busy="true">
+        Carregando convites…
+      </p>
+    );
+  if (itens.length === 0) return <p className="vazio">Nenhum convite individual ainda.</p>;
+  return (
+    <ul className="lista" aria-label="Convites enviados">
+      {itens.map((c) => (
+        <li key={c.id} className="item convite">
+          <div className="convite-topo">
+            <strong>{nomeProprio(c.nome)}</strong>
+            <span className={`etiqueta ${c.estado}`}>
+              <Icone nome={ESTADOS[c.estado].icone} /> {ESTADOS[c.estado].texto}
+            </span>
+          </div>
+          <span className="apoio">Enviado em {dataCurta(c.criadoEm)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 /** Botão quadrado verde que abre o convite do grupo. */
 export function BotaoDeConvite({ tipo, id, nome }: { tipo: TipoDeGrupo; id: string; nome: string }) {
@@ -34,6 +118,7 @@ function ConteudoDoConvite({ tipo, id, nome }: { tipo: TipoDeGrupo; id: string; 
   const [cota, setCota] = useState("");
   const [email, setEmail] = useState("");
   const [individual, setIndividual] = useState("");
+  const [enviados, setEnviados] = useState(0);
   const [cotaPadrao, setCotaPadrao] = useState("");
   const [copiado, setCopiado] = useState(false);
   const [mensagem, setMensagem] = useState<string | null>(null);
@@ -100,7 +185,35 @@ function ConteudoDoConvite({ tipo, id, nome }: { tipo: TipoDeGrupo; id: string; 
 
   return (
     <>
-      <p className="apoio">Só quem já tem conta no Waca consegue aceitar. O link vale por 7 dias e pode ser cancelado.</p>
+      <details className="convite-individual">
+        <summary>Convite individual para uma pessoa (recomendado)</summary>
+        {tipo === "waquinha" ? (
+          <Convites key={cotaPadrao} vaquinhaId={id} cotaPadrao={cotaPadrao} />
+        ) : (
+          <form
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault();
+              void executar(async () => {
+                await convidarParaRats(id, individual.trim());
+                setIndividual("");
+                setEnviados((n) => n + 1);
+                setMensagem("Convite enviado. A pessoa o verá ao entrar no Waca.");
+              });
+            }}
+          >
+            <label htmlFor="convite-rats">E-mail de quem já usa o Waca</label>
+            <input id="convite-rats" type="email" autoComplete="off" value={individual} onChange={(e) => setIndividual(e.target.value)} />
+            <button className="secundario" disabled={ocupado || !individual.trim()}>
+              Convidar
+            </button>
+          </form>
+        )}
+        {tipo === "rats" && <ConvitesEnviados ratsId={id} versao={enviados} />}
+      </details>
+      <p className="apoio">
+        <strong>Link para compartilhar:</strong> qualquer pessoa com conta no Waca que receber este link pode aceitar. Envie só para quem deve entrar. Ele vale por 7 dias e pode ser cancelado.
+      </p>
       {link === undefined && !erro && <p className="apoio">Carregando…</p>}
 
       {link && (
@@ -114,6 +227,22 @@ function ConteudoDoConvite({ tipo, id, nome }: { tipo: TipoDeGrupo; id: string; 
           <button type="button" className="principal" onClick={() => void copiar(link.token)}>
             <Icone nome={copiado ? "check-lg" : "clipboard"} /> {copiado ? "Link copiado!" : "Copiar link"}
           </button>
+          {/* Só abre a conversa com o texto pronto; quem envia é a pessoa. */}
+          <a className="pedir-acesso" href={`https://wa.me/?text=${encodeURIComponent(`${textoDoConvite(tipo)} ${enderecoDe(link.token)}`)}`} target="_blank" rel="noopener noreferrer">
+            <Icone nome="whatsapp" /> Enviar convite pelo WhatsApp
+          </a>
+          {typeof navigator.share === "function" && (
+            <button
+              type="button"
+              className="secundario"
+              onClick={() => {
+                // Fechar a folha de compartilhamento não é erro.
+                navigator.share({ text: textoDoConvite(tipo), url: enderecoDe(link.token) }).catch(() => {});
+              }}
+            >
+              <Icone nome="share" /> Outras opções
+            </button>
+          )}
           <label htmlFor="link-email">Enviar por e-mail (opcional)</label>
           <input id="link-email" type="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} />
           <button type="button" className="secundario" disabled={ocupado || !email.trim()} onClick={() => void enviarPorEmail(link.token)}>
@@ -163,30 +292,13 @@ function ConteudoDoConvite({ tipo, id, nome }: { tipo: TipoDeGrupo; id: string; 
         </p>
       )}
 
-      <details className="convite-individual">
-        <summary>Convite individual para uma pessoa</summary>
-        {tipo === "waquinha" ? (
-          <Convites key={cotaPadrao} vaquinhaId={id} cotaPadrao={cotaPadrao} />
-        ) : (
-          <form
-            noValidate
-            onSubmit={(e) => {
-              e.preventDefault();
-              void executar(async () => {
-                await convidarParaRats(id, individual.trim());
-                setIndividual("");
-                setMensagem("Convite enviado. A pessoa o verá ao entrar no Waca.");
-              });
-            }}
-          >
-            <label htmlFor="convite-rats">E-mail de quem já usa o Waca</label>
-            <input id="convite-rats" type="email" autoComplete="off" value={individual} onChange={(e) => setIndividual(e.target.value)} />
-            <button className="secundario" disabled={ocupado || !individual.trim()}>
-              Convidar
-            </button>
-          </form>
-        )}
-      </details>
+      {/* Apresentação genérica: sem nome do grupo, valores ou pessoas, e sem conceder acesso. */}
+      <div className="apresentar-waca">
+        <p className="apoio">Para quem ainda não conhece o Waca. A mensagem não leva dados do grupo nem dá acesso.</p>
+        <a className="pedir-acesso" href={APRESENTACAO()} target="_blank" rel="noopener noreferrer">
+          <Icone nome="whatsapp" /> Apresentar o Waca no WhatsApp
+        </a>
+      </div>
     </>
   );
 }

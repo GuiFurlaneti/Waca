@@ -954,7 +954,7 @@ form[hidden] { display: none; }
 .compromissos { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .compromisso { display: grid; gap: 4px; min-width: 0; padding: 12px 14px; border-radius: 18px; background: var(--paper); }
 .compromisso-topo { display: flex; align-items: flex-start; gap: 8px; }
-.compromisso button.compromisso-abrir { display: grid; flex: 1; min-width: 0; min-height: 44px; margin: 0; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.compromisso .compromisso-abrir { display: grid; flex: 1; min-width: 0; min-height: 44px; margin: 0; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; overflow-wrap: anywhere; }
 .compromisso-abrir span, .compromisso-rotulo { color: var(--muted); font-size: .8125rem; }
 .compromisso-restante { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; margin: 0; }
 .compromisso-restante strong { font-size: 1.4rem; overflow-wrap: anywhere; }
@@ -1087,6 +1087,10 @@ form[hidden] { display: none; }
 .selo-admin { display: inline-block; justify-self: center; align-self: center; width: max-content; max-width: 100%; margin: 2px 0; padding: 1px 7px; border: 1px solid var(--focus); border-radius: 999px; background: var(--mint-light); color: var(--green); font-size: .6875rem; font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; }
 .lista-divisao .nome-membro .selo-admin { display: block; margin-top: 3px; }
 .item > .selo-admin { justify-self: start; }
+/* Na grade, a coluna comporta a palavra "Administrador" inteira, mantendo três por linha em 320 px. */
+.grade-membros { grid-template-columns: repeat(auto-fill, minmax(5.75rem, 1fr)); column-gap: .25rem; }
+.grade-membros button { padding-inline: .125rem; }
+.grade-membros .selo-admin { padding-inline: 4px; }
 
 /* Capas sempre na mesma proporção do enquadramento (5:2), com ou sem rolagem */
 .capa, .identidade .capa, .resumo-waquinha .capa { display: block; width: 100%; height: auto; max-height: none; aspect-ratio: 5 / 2; object-fit: cover; }
@@ -1099,3 +1103,59 @@ label.pelos-arquivos { display: flex; align-items: center; justify-content: cent
 
 .acoes.acoes-do-compromisso { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 8px; }
 .acoes.acoes-do-compromisso button { width: 100%; margin: 0; }
+
+/* Página pública: os três modos antes de entrar. */
+.publica .logo { width: 150px; margin: 0 auto 16px; display: block; }
+.publica-destaque { padding: 18px 16px 8px; border-radius: var(--radius-panel); background: var(--mint-light); }
+.publica-destaque h1 { margin: 0 0 8px; font-size: clamp(1.6rem, 7vw, 2.1rem); line-height: 1.15; }
+.publica-destaque p { margin: 0 0 8px; }
+.publica-destaque picture { display: contents; }
+.publica-destaque .arte { display: block; width: 100%; height: auto; max-height: 220px; object-fit: contain; }
+.publica-modos { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 8px; }
+.publica-modos button { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--mint-light); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.publica-modos button.rats { background: var(--butter); }
+.publica-modos button.acertos { background: var(--wash); }
+.publica-modos button > span:nth-child(2) { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.publica-modos button > :first-child { flex: none; width: 28px; height: 28px; font-size: 28px; }
+.publica-modos small { color: var(--muted); font-size: 14px; }
+
+/* Formulários: categoria compacta e opcionais recolhidos. */
+.categoria-compacta { display: flex; align-items: center; gap: 10px; }
+.categoria-compacta select { flex: 1; min-width: 0; }
+.opcionais { margin: 14px 0; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--wash); }
+.opcionais summary { min-height: 44px; display: list-item; align-content: center; cursor: pointer; font-weight: 600; color: var(--green); }
+.opcionais[open] { padding-bottom: 12px; }
+
+/* Detalhes: ação junto dos valores pessoais e próximo passo do compromisso. */
+.contribuicao button.principal.acao-do-grupo { width: 100%; margin-top: 14px; }
+.compromisso-vencimento { margin: 4px 0 0; color: var(--ink); font-size: .875rem; }
+.compromisso button.compromisso-ver { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 44px; margin: 8px 0 0; }
+
+/* Acabamento: controles secundários recuam sem sumir. */
+.ordenar-e-exibir summary { display: list-item; min-height: 44px; align-content: center; cursor: pointer; font-size: .875rem; font-weight: 600; color: var(--green); }
+.ordenar-e-exibir summary span { margin-left: 6px; font-weight: 400; }
+.ordenar-e-exibir .filtros { margin-top: 0; }
+.central-filtros > button:disabled { color: var(--muted); font-weight: 400; text-decoration: none; opacity: .7; cursor: default; }
+
+.apresentar-waca { margin-top: 16px; padding-top: 8px; border-top: 1px solid var(--line); }
+.acertos-topo button.principal.novo-acerto { width: auto; min-height: 44px; margin: 0; padding-inline: 16px; }
+button.discreto.como-funciona { margin-top: 0; padding-inline: 0; min-height: 44px; }
+.convidar-da-lista { margin-top: 12px; }
+.convidar-da-lista button.discreto { padding-inline: 0; min-height: 44px; }
+
+/* O atalho de Acertos é um link: o verbo segue o mesmo estilo dos outros dois. */
+.r071-home a.r071-shortcut.acertos > span:last-child { color: var(--muted); font-weight: 400; }
+.arrecadacao > .apoio { color: inherit; font-size: .8125rem; margin-bottom: 0; }
+
+.ajuda-campo { margin: 4px 0 0; font-size: .8125rem; }
+.situacao-rats button.discreto { min-height: 44px; margin: 4px 0 0; padding: 0; }
+.cartao-despesas button.principal.acao-do-grupo { width: 100%; margin-top: 14px; }
+.diferenca .diferenca-aberta { margin-top: 0; }
+.convidar-pessoas { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: 4px 0 0; padding: 0; }
+
+/* Lote 5: nenhum alvo de toque menor que 44 px. */
+.botao-convidar { min-width: 44px; min-height: 44px; }
+button.principal.acao-do-grupo, button.sair { min-height: 44px; }
+main details > summary { min-height: 44px; align-content: center; }
+button.convidar-pessoas.discreto { padding-inline: 0; }
+.ordenar-e-exibir .filtros label { display: grid; flex: 1; gap: 4px; min-width: 140px; margin: 0; }

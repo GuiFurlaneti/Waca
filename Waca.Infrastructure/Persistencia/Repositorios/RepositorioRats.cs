@@ -131,6 +131,16 @@ public sealed class RepositorioRats(WacaDbContext contexto) : IRepositorioRats
         return [.. linhas.Select(l => new ConviteDeRats(l.Id, l.RatsId, l.Nome, l.PessoaId, l.ConvidadoPor, l.CriadoEm))];
     }
 
+    public async Task<IReadOnlyList<ConviteEnviadoDeRats>> ConvitesDoRatsAsync(Guid ratsId, Guid? convidadoPor, int limite, CancellationToken ct)
+    {
+        var linhas = await contexto.ConvitesDeRats.AsNoTracking()
+            .Where(c => c.RatsId == ratsId && (convidadoPor == null || c.ConvidadoPor == convidadoPor))
+            .OrderByDescending(c => c.CriadoEm).ThenByDescending(c => c.Id)
+            .Take(limite)
+            .ToListAsync(ct);
+        return [.. linhas.Select(c => new ConviteEnviadoDeRats(c.Id, c.PessoaId, c.ConvidadoPor, c.CriadoEm, c.Aceito))];
+    }
+
     public async Task<bool> ResponderAsync(Guid conviteId, Guid pessoaId, bool aceitar, DateTimeOffset agora, CancellationToken ct)
     {
         var instante = agora.ToUniversalTime();

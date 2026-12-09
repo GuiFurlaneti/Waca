@@ -25,7 +25,7 @@ public sealed record RespostaDeLink(string Token, string? Cota, DateTimeOffset E
 
 public sealed record RespostaDoLinkAtual(RespostaDeLink? Link);
 
-public sealed record RespostaDeConvitePorLink(string Tipo, Guid GrupoId, string NomeDoGrupo, string? Cota, DateTimeOffset ExpiraEm, bool JaParticipo);
+public sealed record RespostaDeConvitePorLink(string Tipo, Guid GrupoId, string NomeDoGrupo, string? Cota, DateTimeOffset ExpiraEm, bool JaParticipo, bool Administro = false);
 
 public sealed record PedidoDeSaida(Guid? PessoaId, string? Observacao);
 
@@ -225,7 +225,7 @@ public static class EndpointsDeGrupos
 
     private static RespostaDeLink Link(LinkDeConvite l) => new(l.Token, D(l.Cota), l.ExpiraEm, l.Usos);
 
-    private static RespostaDeConvitePorLink Convite(ConvitePorLink c) => new(c.Tipo, c.GrupoId, c.NomeDoGrupo, D(c.Cota), c.ExpiraEm, c.JaParticipo);
+    private static RespostaDeConvitePorLink Convite(ConvitePorLink c) => new(c.Tipo, c.GrupoId, c.NomeDoGrupo, D(c.Cota), c.ExpiraEm, c.JaParticipo, c.Administro);
 
     private static string Tipo(string tipo) => TipoDeGrupo.Existe(tipo) ? tipo : throw new VaquinhaNaoEncontradaException();
 

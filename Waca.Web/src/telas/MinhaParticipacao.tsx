@@ -69,14 +69,15 @@ export function MinhaParticipacao({ id }: { id: string }) {
       {estado.tipo === "ok" && (
         <>
           <CabecalhoDoGrupo tipo="waquinha" id={id} versao={versao} aoEditar={() => setVersao((v) => v + 1)} />
-          <BotaoRegistrarPagamento vaquinhaId={id} versao={versao} aoRegistrar={() => {
-              setVersao((v) => v + 1);
-              setDoTopo((v) => v + 1);
-            }} />
-
           <MinhaCota
             vaquinhaId={id}
             versao={versao}
+            acao={
+              <BotaoRegistrarPagamento vaquinhaId={id} versao={versao} aoRegistrar={() => {
+                setVersao((v) => v + 1);
+                setDoTopo((v) => v + 1);
+              }} />
+            }
           />
 
           <MembrosDoGrupo id={id} versao={versao} aoMudar={() => void carregar()} />

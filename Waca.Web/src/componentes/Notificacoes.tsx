@@ -1,10 +1,11 @@
+import { useDevolverFoco } from "./Foco";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { marcarAvisoLido, obterAvisos, obterPreferenciasDeAvisos, salvarPreferenciasDeAvisos, type Aviso, type CentralDeAvisos, type TipoDeAviso } from "../api";
 import { mensagemDe } from "../mensagens";
 import { Icone, IconeAcertos, IconeDoTipo } from "./Icone";
 import { marcarOrigem, useMudou } from "./Movimento";
 
-const MODOS: Record<Aviso["modo"], string> = { acertos: "Acertos", waquinha: "Waquinha", rats: "Rats" };
+const MODOS: Record<Aviso["modo"], string> = { acertos: "Acertos", waquinha: "Vaquinha", rats: "Rateio" };
 const CATEGORIAS: Record<Aviso["categoria"], string> = { lembretes: "Lembretes", grupos: "Atividades dos grupos", pagamentos: "Pagamentos", conquistas: "Conquistas" };
 
 type Filtro = "todas" | "nao_lidas";
@@ -91,6 +92,7 @@ function CentralDeNotificacoes({
   const [falha, setFalha] = useState<string | null>(null);
   const restaurada = useRef(false);
 
+  useDevolverFoco();
   useEffect(() => {
     if (!dialogo.current?.open) dialogo.current?.showModal();
   }, []);
@@ -215,7 +217,7 @@ function CentralDeNotificacoes({
             window.location.hash = "#/perfil/notificacoes";
           }}
         >
-          Preferências
+          Preferências de avisos
         </button>
       </footer>
     </dialog>
