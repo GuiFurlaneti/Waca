@@ -2,6 +2,9 @@
 
 > Conferido no código da `main` em `7b76178` (30/11/2026), que inclui o logout (MVP-04C2, PR #15).
 > Não há senha em lugar nenhum: o acesso é por **código de uso único enviado por e-mail**.
+>
+> **Atualização (WACA-AUTH-01, dez/2026):** cadastro público, confirmação de e-mail, recuperação de senha,
+> entrada por e-mail e a nova política de senha estão descritos em [contas-publicas.md](contas-publicas.md).
 
 ## Endpoints
 
