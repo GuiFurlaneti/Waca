@@ -408,7 +408,7 @@ function RedefinirSenha({ id, nome, aoRedefinir }: { id: string; nome: string; a
         <label className="confirmacao">
           <input type="checkbox" checked={visivel} onChange={(e) => setVisivel(e.target.checked)} /> Mostrar senha
         </label>
-        <p className="apoio">Mínimo de 8 caracteres, variados e diferentes do CPF.</p>
+        <p className="apoio">De 8 a 128 caracteres, com ao menos uma letra maiúscula e um caractere especial (como ! @ # $). Não pode conter o CPF.</p>
         {diferentes && <p className="erro">A confirmação não confere com a nova senha.</p>}
         {erro && (
           <p className="erro" role="alert">

@@ -7,6 +7,7 @@ import { MeuPerfil } from "./telas/MeuPerfil";
 import { DetalheDaVaquinha } from "./telas/DetalheDaVaquinha";
 import { DetalheDoRats } from "./telas/DetalheDoRats";
 import { Entrada } from "./telas/Entrada";
+import { ConfirmarEmail, ConfirmeSeuEmail, CriarConta, guardarTokenDoLink, RecuperarAcesso, RedefinirSenha, versaoDoLink } from "./telas/ContaPublica";
 import { TrocarSenha } from "./telas/TrocarSenha";
 import { Waquinhas } from "./telas/Waquinhas";
 import { Acertos } from "./telas/Acertos";
@@ -20,13 +21,27 @@ import { PrimeiraExperiencia } from "./telas/PrimeiraExperiencia";
 const CONVITE_PENDENTE = "waca:convite";
 
 type Sessao = { pessoaId: string; email: string; administrador: boolean; trocarSenha: boolean } | null | "carregando";
-type Rota = { tipo: "inicio" } | { tipo: "entrar" } | { tipo: "perfil"; avisos?: boolean } | { tipo: "painel" } | { tipo: "waquinhas"; criar?: "waquinha" | "rats" } | { tipo: "acertos"; abrir?: string } | { tipo: "vaquinha"; id: string } | { tipo: "rats"; id: string } | { tipo: "participacao"; id: string } | { tipo: "convite"; token: string } | { tipo: "desconhecida" };
+type Rota = { tipo: "inicio" } | { tipo: "entrar" } | { tipo: "perfil"; avisos?: boolean } | { tipo: "painel" } | { tipo: "waquinhas"; criar?: "waquinha" | "rats" } | { tipo: "acertos"; abrir?: string } | { tipo: "vaquinha"; id: string } | { tipo: "rats"; id: string } | { tipo: "participacao"; id: string } | { tipo: "convite"; token: string } | { tipo: ContaPublica } | { tipo: "desconhecida" };
+
+/** Telas públicas do ciclo da conta (cadastro, confirmação e recuperação de senha). */
+type ContaPublica = "criar-conta" | "confirme-seu-email" | "confirmar-email" | "esqueci-minha-senha" | "redefinir-senha";
+const SO_SEM_SESSAO: string[] = ["criar-conta", "confirme-seu-email", "esqueci-minha-senha"];
 
 /** Rotas por hash: "#/" Home, "#/entrar", "#/waquinhas", "#/perfil", "#/vaquinhas/<id>" (organizador) e "#/participo/<id>". */
 function lerRota(): Rota {
   const hash = window.location.hash;
   if (hash === "" || hash === "#" || hash === "#/") return { tipo: "inicio" };
   if (hash === "#/entrar") return { tipo: "entrar" };
+  if (hash === "#/criar-conta" || hash === "#/confirme-seu-email" || hash === "#/esqueci-minha-senha") return { tipo: hash.slice(2) as ContaPublica };
+  // Links dos e-mails: o token é guardado em memória e sai do endereço (e do histórico) na hora.
+  const link = /^#\/(confirmar-email|redefinir-senha)(?:\?token=([A-Za-z0-9_-]{1,100}))?$/.exec(hash);
+  if (link) {
+    if (link[2]) {
+      guardarTokenDoLink(link[2]);
+      window.history.replaceState(null, "", `${window.location.pathname}#/${link[1]}`);
+    }
+    return { tipo: link[1] as ContaPublica };
+  }
   if (hash === "#/perfil" || hash === "#/conta") return { tipo: "perfil" };
   if (hash === "#/perfil/notificacoes") return { tipo: "perfil", avisos: true };
   if (hash === "#/painel") return { tipo: "painel" };
@@ -158,6 +173,23 @@ export function App() {
         <p className="apoio">Carregando…</p>
       </main>
     );
+
+  if (sessao && SO_SEM_SESSAO.includes(rota.tipo)) {
+    window.location.replace("#/");
+    return null;
+  }
+  switch (rota.tipo) {
+    case "criar-conta":
+      return <CriarConta />;
+    case "confirme-seu-email":
+      return <ConfirmeSeuEmail />;
+    case "confirmar-email":
+      return <ConfirmarEmail key={versaoDoLink()} />;
+    case "esqueci-minha-senha":
+      return <RecuperarAcesso />;
+    case "redefinir-senha":
+      return <RedefinirSenha key={versaoDoLink()} />;
+  }
 
   if (!sessao) {
     if (rota.tipo === "entrar")

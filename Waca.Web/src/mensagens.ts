@@ -29,11 +29,21 @@ export function mensagemDe(erro: unknown): string {
       case "senha_atual_incorreta":
         return "A senha atual não confere.";
       case "senha_recusada":
-        return "A nova senha precisa de 8 a 128 caracteres, variados, diferentes da atual e do CPF.";
+        return "A nova senha precisa de 8 a 128 caracteres, com ao menos uma letra maiúscula e um caractere especial, e ser diferente da atual e do CPF. Senhas muito comuns são recusadas.";
       case "cpf_invalido":
         return "CPF inválido. Confira os números.";
       case "credenciais_invalidas":
-        return "CPF ou senha inválidos. Verifique seus dados e tente novamente.";
+        return "E-mail, CPF ou senha inválidos. Verifique seus dados e tente novamente.";
+      case "email_nao_confirmado":
+        return "Falta confirmar seu e-mail. Abra o link que enviamos para concluir o cadastro.";
+      case "link_expirado":
+        return "Este link expirou. Peça um novo.";
+      case "senha_incorreta":
+        return "A senha não confere.";
+      case "ja_tem_email":
+        return "Sua conta já tem um e-mail de acesso.";
+      case "cadastro_invalido":
+        return "Confira os dados do cadastro.";
       case "cpf_ja_cadastrado":
         return "Já existe uma conta associada a este CPF.";
       case "cpf_de_acesso":
@@ -45,11 +55,11 @@ export function mensagemDe(erro: unknown): string {
           {
             nome: "Informe o nome completo (de 2 a 120 caracteres).",
             cpf: "CPF inválido. Confira os números.",
-            senha: "A senha precisa de 8 a 128 caracteres, variados e diferentes do CPF.",
+            senha: "A senha precisa de 8 a 128 caracteres, com ao menos uma letra maiúscula e um caractere especial, e não pode conter o CPF.",
             apelido: "O apelido pode ter até 120 caracteres.",
             telefone: "Informe o telefone com DDD.",
             email: "Informe um e-mail válido.",
-            novasenha: "A nova senha precisa de 8 a 128 caracteres, variados e diferentes do CPF.",
+            novasenha: "A senha precisa de 8 a 128 caracteres, com ao menos uma letra maiúscula e um caractere especial, e não pode conter o CPF.",
             foto: "A foto deve ser PNG, JPEG ou WebP, com até 1 MB.",
             tipo: "Tipo de chave PIX desconhecido.",
             valor: "Chave PIX inválida para o tipo escolhido.",

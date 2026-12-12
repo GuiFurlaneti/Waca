@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { entrar } from "../api";
+import { useEffect, useState } from "react";
+import { entrar, ErroDaApi, recursosDeConta, type RecursosDeConta } from "../api";
 import { mascararCpf } from "../componentes/Cpf";
 import { Icone } from "../componentes/Icone";
 import { instalado } from "../componentes/InstalarApp";
@@ -13,8 +13,16 @@ export const PEDIDO_DE_ACESSO = `https://wa.me/5511985570037?text=${encodeURICom
 // Celular ou tablet (o iPad se apresenta como computador, mas tem tela de toque).
 const noCelular = () => /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
+/** E-mail que a tela "Só falta confirmar seu e-mail" mostra e usa no reenvio; só em memória, nesta aba. */
+export const emailDoCadastro = { valor: "" };
+
 export function Entrada({ aoEntrar, comConvite }: { aoEntrar: () => void; comConvite?: boolean }) {
   const [cpf, setCpf] = useState("");
+  const [recursos, setRecursos] = useState<RecursosDeConta>({ cadastroPublico: false, recuperacaoDeSenha: false });
+  const [naoConfirmado, setNaoConfirmado] = useState(false);
+  useEffect(() => {
+    void recursosDeConta().then(setRecursos);
+  }, []);
   const [senha, setSenha] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -24,11 +32,13 @@ export function Entrada({ aoEntrar, comConvite }: { aoEntrar: () => void; comCon
   async function enviar(e: React.FormEvent) {
     e.preventDefault();
     setErro(null);
+    setNaoConfirmado(false);
     setEnviando(true);
     try {
       await entrar(cpf, senha, manterConectado, instalado() || noCelular());
       aoEntrar();
     } catch (falha) {
+      setNaoConfirmado(falha instanceof ErroDaApi && falha.codigo === "email_nao_confirmado");
       setErro(mensagemDe(falha));
       setEnviando(false);
     }
@@ -44,18 +54,23 @@ export function Entrada({ aoEntrar, comConvite }: { aoEntrar: () => void; comCon
             Você recebeu um convite. Entre para ver os detalhes: nada do grupo aparece antes disso.
           </p>
         )}
-        <p className="apoio">Use o CPF e a senha que o administrador cadastrou para você.</p>
-        <label htmlFor="cpf">CPF</label>
+        <label htmlFor="cpf">E-mail</label>
         <input
           id="cpf"
           autoComplete="username"
-          placeholder="000.000.000-00"
+          inputMode="email"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          placeholder="voce@exemplo.com"
           value={cpf}
-          onChange={(e) => setCpf(/^\s*[a-z]/i.test(e.target.value) ? e.target.value : mascararCpf(e.target.value))}
+          // Só dígitos e pontuação de CPF ganham a máscara; e-mail e o login "admin" ficam como digitados.
+          onChange={(e) => setCpf(/^[\d.\-\s]+$/.test(e.target.value) ? mascararCpf(e.target.value) : e.target.value)}
           aria-invalid={erro ? true : undefined}
-          aria-describedby={erro ? "erro" : undefined}
+          aria-describedby={erro ? "erro dica-cpf" : "dica-cpf"}
           required
         />
+        <p id="dica-cpf" className="apoio pequena">Conta antiga, sem e-mail? Use seu CPF neste campo.</p>
         <label htmlFor="senha">Senha</label>
         <div className="campo-senha">
           <input id="senha" type={mostrarSenha ? "text" : "password"} autoComplete="current-password" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={128} value={senha} onChange={(e) => setSenha(e.target.value)} required />
@@ -72,12 +87,34 @@ export function Entrada({ aoEntrar, comConvite }: { aoEntrar: () => void; comCon
             {erro}
           </p>
         )}
+        {naoConfirmado && recursos.cadastroPublico && (
+          <a
+            className="link-da-entrada"
+            href="#/confirme-seu-email"
+            onClick={() => {
+              emailDoCadastro.valor = cpf.includes("@") ? cpf.trim() : "";
+            }}
+          >
+            Reenviar o e-mail de confirmação
+          </a>
+        )}
         <button className="principal" disabled={enviando || !cpf || !senha}>
           {enviando ? "Entrando…" : "Entrar"}
         </button>
-        <a className="pedir-acesso" href={PEDIDO_DE_ACESSO} target="_blank" rel="noopener noreferrer">
-          <Icone nome="whatsapp" /> Pedir acesso pelo WhatsApp
-        </a>
+        {recursos.recuperacaoDeSenha && (
+          <a className="link-da-entrada" href="#/esqueci-minha-senha">
+            Esqueci minha senha
+          </a>
+        )}
+        {recursos.cadastroPublico ? (
+          <p className="criar-conta-chamada">
+            Ainda não tem conta? <a href="#/criar-conta">Criar conta</a>
+          </p>
+        ) : (
+          <a className="pedir-acesso" href={PEDIDO_DE_ACESSO} target="_blank" rel="noopener noreferrer">
+            <Icone nome="whatsapp" /> Pedir acesso pelo WhatsApp
+          </a>
+        )}
       </form>
     </main>
   );

@@ -587,6 +587,27 @@ label.confirmacao input { width: 1.2rem; height: 1.2rem; flex: none; margin: 0; 
 .campo-senha button { position: absolute; top: 0; bottom: 0; right: 2px; width: 48px; border: 0; background: transparent; color: var(--muted); font-size: 20px; }
 .pedir-acesso { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; margin-top: 12px; color: var(--focus); font-size: 14px; font-weight: 600; }
 
+/* Cadastro, confirmação e recuperação de senha (WACA-AUTH-01) */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.apoio.pequena { margin-top: 4px; font-size: 13px; }
+.link-da-entrada { display: flex; align-items: center; justify-content: center; min-height: 44px; margin-top: 8px; color: var(--focus); font-size: 14px; font-weight: 600; }
+.link-da-entrada:focus-visible, .criar-conta-chamada a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 8px; }
+.criar-conta-chamada { margin: 12px 0 0; text-align: center; font-size: 14px; color: var(--muted); }
+.criar-conta-chamada a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; color: var(--focus); font-weight: 600; }
+.conta-publica .cartao-da-conta { padding: 24px 20px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); box-shadow: 0 8px 28px rgb(var(--shade) / 0.08); }
+.conta-publica .cartao-da-conta h1 { margin-top: 0; }
+.conta-publica .cartao-da-conta h1:focus { outline: none; }
+.conta-publica .cartao-da-conta form { padding: 0; border: 0; box-shadow: none; }
+.conta-publica select { width: 100%; }
+.conta-publica .opcionais { margin-top: 20px; padding-top: 12px; border-top: 1px solid var(--line); }
+.conta-publica .opcionais legend { font-size: 14px; color: var(--muted); }
+.conta-publica button.secundario.largo { width: 100%; }
+.ilustracao-da-conta { display: block; width: min(220px, 70%); height: auto; margin: 0 auto 12px; }
+.requisitos-da-senha { margin: 6px 0 4px; padding: 0; list-style: none; font-size: 13px; color: var(--muted); }
+.requisitos-da-senha li { display: flex; gap: 6px; align-items: baseline; min-height: 22px; }
+.requisitos-da-senha li.ok { color: var(--credit-ink); }
+@media (prefers-reduced-motion: reduce) { .conta-publica * { transition: none !important; animation: none !important; } }
+
 .versao { margin: 24px 0 0; text-align: center; font-size: 12px; color: var(--muted); }
 
 .resumo-cota { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 12px 0 8px; }

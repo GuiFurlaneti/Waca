@@ -36,7 +36,7 @@ export function TrocarSenha({ aoTrocar, aoSair }: { aoTrocar: () => void; aoSair
         <input id="s-nova" type="password" autoComplete="new-password" maxLength={128} value={nova} onChange={(e) => setNova(e.target.value)} required />
         <label htmlFor="s-repetida">Repita a nova senha</label>
         <input id="s-repetida" type="password" autoComplete="new-password" maxLength={128} value={repetida} onChange={(e) => setRepetida(e.target.value)} required />
-        <p className="apoio">Mínimo de 8 caracteres.</p>
+        <p className="apoio">De 8 a 128 caracteres, com ao menos uma letra maiúscula e um caractere especial (como ! @ # $).</p>
         {erro && (
           <p className="erro" role="alert">
             {erro}

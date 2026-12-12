@@ -15,6 +15,7 @@ import {
 } from "../api";
 import { lerComoBase64 } from "../componentes/Arquivo";
 import { Cabecalho } from "../componentes/Cabecalho";
+import { EmailDeAcesso } from "../componentes/EmailDeAcesso";
 import { EnvioDeImagem } from "../componentes/EnvioDeImagem";
 import { Icone } from "../componentes/Icone";
 import { ListaDeModos } from "../componentes/Modos";
@@ -275,6 +276,8 @@ export function MeuPerfil({ aoSair, abrirAvisos }: { aoSair: () => void; abrirAv
               Salvar dados
             </button>
           </form>
+
+          {perfil.emailEditavel && <EmailDeAcesso />}
 
           <section className="secao" aria-labelledby="pix">
             <h2 id="pix">Chaves PIX</h2>

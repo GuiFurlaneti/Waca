@@ -37,7 +37,7 @@ export function NovoUsuario({ aoCadastrar, aoFechar }: { aoCadastrar: () => void
         <input id="u-cpf" inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" value={cpf} onChange={(e) => setCpf(mascararCpf(e.target.value))} required />
         <label htmlFor="u-senha">Senha inicial</label>
         <input id="u-senha" type="password" autoComplete="new-password" maxLength={128} value={senha} onChange={(e) => setSenha(e.target.value)} required />
-        <p className="apoio">Mínimo de 8 caracteres.</p>
+        <p className="apoio">De 8 a 128 caracteres, com ao menos uma letra maiúscula e um caractere especial (como ! @ # $).</p>
         {erro && (
           <p className="erro" role="alert">
             {erro}

@@ -11,6 +11,7 @@ export class ErroDaApi extends Error {
     public status: number,
     public codigo: string | null,
     public campo: string | null = null,
+    public motivo: string | null = null,
   ) {
     super(codigo ?? `HTTP ${status}`);
   }
@@ -37,16 +38,18 @@ async function garantirCsrf(renovar = false): Promise<string> {
 async function lerErro(resposta: Response): Promise<ErroDaApi> {
   let codigo: string | null = null;
   let campo: string | null = null;
+  let motivo: string | null = null;
   try {
-    const corpo = (await resposta.json()) as { erro?: string; campo?: string };
+    const corpo = (await resposta.json()) as { erro?: string; campo?: string; motivo?: string };
     codigo = corpo.erro ?? null;
     campo = corpo.campo ?? null;
+    motivo = corpo.motivo ?? null;
   } catch {
     /* corpo vazio ou não JSON */
   }
   // 401 em uma ação autenticada: a sessão terminou (expirou ou foi revogada). A aplicação volta para a entrada.
   if (resposta.status === 401) window.dispatchEvent(new Event(EVENTO_SESSAO_EXPIRADA));
-  return new ErroDaApi(resposta.status, codigo, campo);
+  return new ErroDaApi(resposta.status, codigo, campo, motivo);
 }
 
 /**
@@ -96,8 +99,70 @@ export async function eu(): Promise<{ pessoaId: string; email: string; administr
   return resposta.json();
 }
 
-export async function entrar(cpf: string, senha: string, manterConectado: boolean, aparelho: boolean): Promise<void> {
-  await enviar("/autenticacao/entrar", { cpf, senha, manterConectado, aparelho });
+/** `identificador`: e-mail, CPF ou o login do administrador inicial. */
+export async function entrar(identificador: string, senha: string, manterConectado: boolean, aparelho: boolean): Promise<void> {
+  await enviar("/autenticacao/entrar", { identificador, senha, manterConectado, aparelho });
+}
+
+/** Quais fluxos públicos de conta estão ligados neste ambiente. */
+export interface RecursosDeConta {
+  cadastroPublico: boolean;
+  recuperacaoDeSenha: boolean;
+}
+
+export async function recursosDeConta(): Promise<RecursosDeConta> {
+  try {
+    const resposta = await fetch(`${BASE}/autenticacao/recursos`, { credentials: "same-origin" });
+    if (resposta.ok) return await resposta.json();
+  } catch {
+    /* sem resposta: os fluxos ficam escondidos */
+  }
+  return { cadastroPublico: false, recuperacaoDeSenha: false };
+}
+
+export interface NovoCadastro {
+  nome: string;
+  email: string;
+  senha: string;
+  confirmacaoDaSenha: string;
+  cpf?: string;
+  telefone?: string;
+  tipoDaChavePix?: string;
+  chavePix?: string;
+}
+
+/** Sempre 202 quando os dados são válidos, exista ou não conta com o e-mail. */
+export async function cadastrar(dados: NovoCadastro): Promise<void> {
+  await enviar("/autenticacao/cadastro", dados);
+}
+
+export async function reenviarConfirmacao(email: string): Promise<void> {
+  await enviar("/autenticacao/confirmacao/reenviar", { email });
+}
+
+export type SituacaoDoLink = "valido" | "expirado" | "invalido";
+
+/** Consulta o link sem usá-lo. */
+export async function situacaoDoLink(token: string, finalidade: "confirmacao" | "redefinicao"): Promise<SituacaoDoLink> {
+  const resposta = await enviar("/autenticacao/link", { token, finalidade });
+  return ((await resposta.json()) as { situacao: SituacaoDoLink }).situacao;
+}
+
+export async function confirmarEmail(token: string, senha: string): Promise<void> {
+  await enviar("/autenticacao/confirmacao", { token, senha });
+}
+
+export async function esqueciMinhaSenha(email: string): Promise<void> {
+  await enviar("/autenticacao/senha/esqueci", { email });
+}
+
+export async function redefinirSenha(token: string, novaSenha: string, confirmacaoDaSenha: string): Promise<void> {
+  await enviar("/autenticacao/senha/redefinir", { token, novaSenha, confirmacaoDaSenha });
+}
+
+/** Conta antiga (CPF) associa um e-mail ao acesso; o link vai para o novo endereço. */
+export async function associarEmail(email: string, senhaAtual: string): Promise<void> {
+  await enviar("/autenticacao/email", { email, senhaAtual });
 }
 
 /** Só administradores; a API confere a permissão. */
