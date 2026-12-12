@@ -105,7 +105,10 @@ public sealed class FabricaDaApi(
     int permissoesPorIp = 1000,
     bool cadastroAberto = true,
     bool exigirContaNoConvite = false,
-    bool codigoPorEmail = true) : WebApplicationFactory<Program>
+    bool codigoPorEmail = true,
+    RemetenteDeTeste? remetente = null,
+    bool contasPublicas = false,
+    int pedidosDeContaPorIp = 1000) : WebApplicationFactory<Program>
 {
     public RelogioDeTeste Relogio { get; } = relogio;
 
@@ -133,6 +136,17 @@ public sealed class FabricaDaApi(
         builder.UseSetting("Waca:Acesso:CadastroAberto", cadastroAberto ? "true" : "false");
         builder.UseSetting("Waca:Acesso:CodigoPorEmail", codigoPorEmail ? "true" : "false");
         builder.UseSetting("Waca:Convites:ExigirContaExistente", exigirContaNoConvite ? "true" : "false");
+        if (contasPublicas)
+        {
+            // Cadastro e recuperação ligados, com e-mails capturados pelo RemetenteDeTeste e fila processada pelo teste.
+            builder.UseSetting("Waca:Acesso:CadastroPublico", "true");
+            builder.UseSetting("Waca:Acesso:RecuperacaoDeSenha", "true");
+            builder.UseSetting("Waca:Email:Provedor", "Arquivo");
+            builder.UseSetting("Waca:Email:UrlPublica", "https://waca.test");
+            builder.UseSetting("Waca:Email:SemProcessador", "true");
+            builder.UseSetting("Waca:Contas:Limites:PedidosPorIp", pedidosDeContaPorIp.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            builder.UseSetting("Waca:Contas:Limites:PedidosGlobaisPorMinuto", "100000");
+        }
 
         builder.ConfigureTestServices(servicos =>
         {
@@ -141,6 +155,11 @@ public sealed class FabricaDaApi(
             servicos.RemoveAll<IEntregaDeCodigoDeAcesso>();
             servicos.AddSingleton<IEntregaDeCodigoDeAcesso>(Caixa);
             servicos.AddSingleton<ILoggerProvider>(Logs);
+            if (remetente is not null)
+            {
+                servicos.RemoveAll<Waca.Infrastructure.Email.IRemetenteDeEmail>();
+                servicos.AddSingleton<Waca.Infrastructure.Email.IRemetenteDeEmail>(remetente);
+            }
         });
     }
 }
@@ -165,6 +184,8 @@ public sealed class AmbienteHttp : IAsyncDisposable
 
     public LogsDeTeste Logs { get; } = new();
 
+    public RemetenteDeTeste Remetente { get; } = new();
+
     public static async Task<AmbienteHttp> CriarAsync(ServidorPostgres servidor)
     {
         var banco = await servidor.CriarBancoAsync();
@@ -182,9 +203,9 @@ public sealed class AmbienteHttp : IAsyncDisposable
     }
 
     /// <summary>Nova instância da API sobre o mesmo banco, relógio, caixa e chave (simula reinício ou outra instância).</summary>
-    public FabricaDaApi CriarApi(int permissoesPorIp = 1000, bool cadastroAberto = true, bool exigirContaNoConvite = false, bool codigoPorEmail = true)
+    public FabricaDaApi CriarApi(int permissoesPorIp = 1000, bool cadastroAberto = true, bool exigirContaNoConvite = false, bool codigoPorEmail = true, bool contasPublicas = false, int pedidosDeContaPorIp = 1000)
     {
-        var fabrica = new FabricaDaApi(Banco.ConnectionString, ChaveHmac, Relogio, Caixa, Logs, permissoesPorIp, cadastroAberto, exigirContaNoConvite, codigoPorEmail);
+        var fabrica = new FabricaDaApi(Banco.ConnectionString, ChaveHmac, Relogio, Caixa, Logs, permissoesPorIp, cadastroAberto, exigirContaNoConvite, codigoPorEmail, Remetente, contasPublicas, pedidosDeContaPorIp);
         _fabricas.Add(fabrica);
         return fabrica;
     }

@@ -21,7 +21,7 @@ public partial class SegurancaHttpTests(ServidorPostgres servidor)
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static readonly string[] Publicos =
-        ["/api/autenticacao/antiforgery", "/api/autenticacao/entrar", "/api/autenticacao/codigo", "/api/autenticacao/confirmar"];
+        ["/api/autenticacao/antiforgery", "/api/autenticacao/entrar", "/api/autenticacao/codigo", "/api/autenticacao/confirmar", "/api/autenticacao/recursos"];
 
     [GeneratedRegex(@"\{[^}]+\}")]
     private static partial Regex Parametro();

@@ -16,7 +16,9 @@ public class MigrationsDeIdentidadeTests(ServidorPostgres servidor)
         "DataProtectionKeys",
         "__EFMigrationsHistory",
         "desafios_acesso",
+        "emails_pendentes",
         "sessoes",
+        "tokens_de_conta",
     ];
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -209,6 +211,7 @@ public class MigrationsDeIdentidadeTests(ServidorPostgres servidor)
                 ("identidade.\"AspNetUserLogins\"", "identidade.\"AspNetUsers\""),
                 ("identidade.\"AspNetUserTokens\"", "identidade.\"AspNetUsers\""),
                 ("identidade.sessoes", "identidade.\"AspNetUsers\""),
+                ("identidade.tokens_de_conta", "identidade.\"AspNetUsers\""),
             ],
             chaves.Select(c => ((string)c[0]!, (string)c[1]!)).Order());
     }

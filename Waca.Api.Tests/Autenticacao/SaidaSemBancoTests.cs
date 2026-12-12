@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Waca.Api.Autenticacao;
+using Waca.Api.Contas;
 using Waca.Api.Tests.Infraestrutura;
 using Waca.Infrastructure.Identidade;
 using Xunit;
@@ -40,11 +41,13 @@ public class SaidaSemBancoTests
             Assert.NotNull(endpoint.Metadata.GetMetadata<DisableRateLimitingAttribute>());
         }
 
-        // Os endpoints públicos continuam com a política por IP e sem exceção.
+        // Os endpoints públicos continuam com uma política por IP e sem exceção (as contas públicas têm as suas).
         foreach (var publico in endpoints.Where(e => e.Metadata.GetMetadata<IAllowAnonymous>() is not null))
         {
             Assert.Null(publico.Metadata.GetMetadata<DisableRateLimitingAttribute>());
-            Assert.Equal(EndpointsDeAutenticacao.PoliticaDeLimite, publico.Metadata.GetRequiredMetadata<EnableRateLimitingAttribute>().PolicyName);
+            Assert.Contains(
+                publico.Metadata.GetRequiredMetadata<EnableRateLimitingAttribute>().PolicyName,
+                new[] { EndpointsDeAutenticacao.PoliticaDeLimite, ConfiguracaoDasContas.PoliticaPorIp, ConfiguracaoDasContas.PoliticaDeConsulta });
         }
     }
 

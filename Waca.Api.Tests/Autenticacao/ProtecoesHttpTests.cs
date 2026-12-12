@@ -120,7 +120,7 @@ public class ProtecoesHttpTests(ServidorPostgres servidor)
         var politica = api.Services.GetRequiredService<IOptions<AuthorizationOptions>>().Value.FallbackPolicy;
 
         Assert.Equal(
-            ["GET /api/autenticacao/antiforgery", "POST /api/autenticacao/codigo", "POST /api/autenticacao/confirmar", "POST /api/autenticacao/entrar"],
+            ["GET /api/autenticacao/antiforgery", "GET /api/autenticacao/recursos", "POST /api/autenticacao/codigo", "POST /api/autenticacao/confirmar", "POST /api/autenticacao/entrar"],
             anonimos);
         Assert.NotNull(politica);
         Assert.Contains(politica.Requirements, r => r is Microsoft.AspNetCore.Authorization.Infrastructure.DenyAnonymousAuthorizationRequirement);
