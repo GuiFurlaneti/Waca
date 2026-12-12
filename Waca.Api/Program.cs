@@ -1,5 +1,6 @@
 using Waca.Api.Acertos;
 using Waca.Api.Autenticacao;
+using Waca.Api.Contas;
 using Waca.Api.Convites;
 using Waca.Api.Grupos;
 using Waca.Api.Notificacoes;
@@ -13,6 +14,7 @@ using Waca.Api.Waquinhas;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AdicionarAutenticacaoWaca();
+builder.AdicionarContasPublicasWaca();
 builder.AdicionarVaquinhasWaca();
 builder.AdicionarConvitesWaca();
 builder.AdicionarPagamentosWaca();
@@ -32,6 +34,7 @@ if (args is [LinhaDeComandoDeAcesso.Definir or LinhaDeComandoDeAcesso.Listar or 
 }
 
 app.UsarAutenticacaoWaca();
+app.MapearContasPublicas();
 app.RegistrarUltimoAcesso();
 app.BloquearGruposExcluidos();
 app.MapearVaquinhas();

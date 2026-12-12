@@ -11,7 +11,11 @@ using Waca.Infrastructure.Identidade.Sessoes;
 namespace Waca.Api.Autenticacao;
 
 /// <summary><c>Aparelho</c>: celular ou aplicativo instalado, informado pelo próprio site.</summary>
-public sealed record PedidoDeEntrada(string? Cpf, string? Senha, bool ManterConectado = false, bool Aparelho = false)
+/// <summary>
+/// <c>Identificador</c>: e-mail, CPF ou o login do administrador inicial. <c>Cpf</c> é o nome antigo do mesmo campo,
+/// mantido para clientes que ainda o enviam.
+/// </summary>
+public sealed record PedidoDeEntrada(string? Cpf, string? Senha, bool ManterConectado = false, bool Aparelho = false, string? Identificador = null)
 {
     public override string ToString() => nameof(PedidoDeEntrada);
 }
@@ -45,10 +49,18 @@ public static class EndpointsDeAcesso
         TimeProvider relogio,
         CancellationToken ct)
     {
-        // O campo recebe o CPF; a única exceção é o nome de usuário do administrador inicial.
-        var administradorInicial = string.Equals(pedido?.Cpf?.Trim(), UsuarioWaca.LoginDoAdministrador, StringComparison.OrdinalIgnoreCase);
-        var cpf = administradorInicial ? null : DadosPessoais.NormalizarCpf(pedido?.Cpf);
-        if (!administradorInicial && cpf is null)
+        // O campo recebe o e-mail ou o CPF; a única outra opção é o nome de usuário do administrador inicial.
+        var identificador = (pedido?.Identificador ?? pedido?.Cpf)?.Trim();
+        var administradorInicial = string.Equals(identificador, UsuarioWaca.LoginDoAdministrador, StringComparison.OrdinalIgnoreCase);
+        var porEmail = !administradorInicial && identificador?.Contains('@') == true;
+        var email = porEmail ? DadosPessoais.NormalizarEmail(identificador) : null;
+        var cpf = administradorInicial || porEmail ? null : DadosPessoais.NormalizarCpf(identificador);
+        if (porEmail && email is null)
+        {
+            return Results.BadRequest(new { erro = "email_invalido" });
+        }
+
+        if (!administradorInicial && !porEmail && cpf is null)
         {
             return Results.BadRequest(new { erro = "cpf_invalido" });
         }
@@ -58,10 +70,18 @@ public static class EndpointsDeAcesso
             return Results.BadRequest(Recusa);
         }
 
-        var conta = cpf is null ? await contas.AutenticarAdministradorInicialAsync(senha, ct) : await contas.AutenticarAsync(cpf, senha, ct);
+        var conta = email is not null ? await contas.AutenticarPorEmailAsync(email, senha, ct)
+            : cpf is null ? await contas.AutenticarAdministradorInicialAsync(senha, ct)
+            : await contas.AutenticarAsync(cpf, senha, ct);
         if (conta is null)
         {
             return Results.BadRequest(Recusa);
+        }
+
+        // Só quem acertou a senha fica sabendo que falta confirmar o e-mail; a sessão não é criada.
+        if (!conta.PermiteAcesso())
+        {
+            return Results.BadRequest(new { erro = "email_nao_confirmado" });
         }
 
         var politica = !pedido.ManterConectado ? PoliticaDeSessao.Padrao
@@ -104,6 +124,17 @@ public static class EndpointsDeAcesso
 
         await contexto.SignOutAsync(IdentityConstants.ApplicationScheme);
         ProtecaoContraCsrf.DescartarTokenDeRequisicao(contexto);
+        // Aviso por e-mail só para contas com e-mail confirmado e provedor configurado; falhar aqui não desfaz a troca.
+        try
+        {
+            await contexto.RequestServices.GetRequiredService<Waca.Infrastructure.Identidade.Contas.CicloDaConta>().AvisarSenhaAlteradaAsync(sessao.PessoaId, CancellationToken.None);
+        }
+        catch (Exception falha) when (falha is Microsoft.EntityFrameworkCore.DbUpdateException or Npgsql.NpgsqlException or InvalidOperationException)
+        {
+            contexto.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(EndpointsDeAcesso))
+                .LogWarning("Aviso de senha alterada não enfileirado ({TipoDaFalha}).", falha.GetType().Name);
+        }
+
         return Results.NoContent();
     }
 
