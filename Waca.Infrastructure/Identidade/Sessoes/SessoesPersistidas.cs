@@ -115,7 +115,8 @@ public sealed class SessoesPersistidas
                     sessao.Id,
                     conta.Id,
                     conta.EmailConfirmed ? conta.Email : null,
-                    conta.EmailConfirmed || conta.PasswordHash != null,
+                    // Conta com e-mail real só entra depois de confirmá-lo; a de CPF e senha (sem e-mail) entra pela senha.
+                    conta.EmailConfirmed || (conta.PasswordHash != null && (conta.Email == null || conta.Email.EndsWith(UsuarioWaca.DominioSemEmail))),
                     conta.Estado,
                     conta.SecurityStamp,
                     sessao.ExpiraAbsolutaEm,

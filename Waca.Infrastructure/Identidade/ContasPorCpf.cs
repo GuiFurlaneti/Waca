@@ -26,8 +26,8 @@ public enum ResultadoDoAcessoPorCpf
 /// </summary>
 public sealed class ContasPorCpf(WacaIdentidadeDbContext contexto, ChaveiroDeDesafios chaveiro, TimeProvider relogio)
 {
-    public const int TamanhoMinimoDaSenha = 8;
-    public const int TamanhoMaximoDaSenha = 128;
+    public const int TamanhoMinimoDaSenha = PoliticaDeSenha.Minimo;
+    public const int TamanhoMaximoDaSenha = PoliticaDeSenha.Maximo;
     public const int TamanhoMinimoDaSenhaTemporaria = 4;
     public const int FalhasAteBloquear = 5;
     public static readonly TimeSpan Bloqueio = TimeSpan.FromMinutes(15);
@@ -37,18 +37,24 @@ public sealed class ContasPorCpf(WacaIdentidadeDbContext contexto, ChaveiroDeDes
     // Verificado quando o CPF não existe, para o tempo de resposta não revelar quem tem conta.
     private static readonly string HashDeComparacao = HashDeSenha.Gerar(Guid.NewGuid().ToString("N"));
 
-    public static bool SenhaAceitavel(string? senha, string cpf) =>
-        senha is { Length: >= TamanhoMinimoDaSenha and <= TamanhoMaximoDaSenha }
-        && !string.IsNullOrWhiteSpace(senha)
-        && senha.Distinct().Count() > 2
-        && (cpf.Length == 0 || !senha.Contains(cpf, StringComparison.Ordinal))
-        && new string([.. senha.Where(char.IsAsciiDigit)]) != cpf;
+    /// <summary>Senha nova aceita pela <see cref="PoliticaDeSenha"/>. Não vale para conferir senhas já gravadas.</summary>
+    public static bool SenhaAceitavel(string? senha, string cpf) => PoliticaDeSenha.Aceita(senha, cpf.Length == 0 ? null : cpf);
 
     /// <summary>A conta, se o CPF e a senha conferirem e ela puder entrar; nulo em qualquer outro caso.</summary>
     public Task<UsuarioWaca?> AutenticarAsync(string cpf, string senha, CancellationToken ct)
     {
         var indice = Indice(cpf);
         return ConferirAsync(contexto.Users.Where(u => u.CpfIndice == indice), senha, ct);
+    }
+
+    /// <summary>
+    /// Entrada por e-mail e senha (contas do cadastro público ou que associaram um e-mail). Devolve a conta mesmo com
+    /// e-mail ainda não confirmado: quem chama decide (a sessão nunca é criada sem confirmação).
+    /// </summary>
+    public Task<UsuarioWaca?> AutenticarPorEmailAsync(string email, string senha, CancellationToken ct)
+    {
+        var normalizado = email.Trim().ToUpperInvariant();
+        return ConferirAsync(contexto.Users.Where(u => u.NormalizedEmail == normalizado), senha, ct);
     }
 
     public Task<UsuarioWaca?> AutenticarAdministradorInicialAsync(string senha, CancellationToken ct) =>
@@ -233,5 +239,5 @@ public sealed class ContasPorCpf(WacaIdentidadeDbContext contexto, ChaveiroDeDes
         }
     }
 
-    private string Indice(string cpf) => Convert.ToHexString(HMACSHA256.HashData(chaveiro.Derivar("waca:cpf:v1"), Encoding.ASCII.GetBytes(cpf)));
+    internal string Indice(string cpf) => Convert.ToHexString(HMACSHA256.HashData(chaveiro.Derivar("waca:cpf:v1"), Encoding.ASCII.GetBytes(cpf)));
 }

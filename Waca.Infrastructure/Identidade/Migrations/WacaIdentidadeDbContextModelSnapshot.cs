@@ -110,6 +110,162 @@ namespace Waca.Infrastructure.Identidade.Migrations
                     b.ToTable("AspNetUserTokens", "identidade");
                 });
 
+            modelBuilder.Entity("Waca.Infrastructure.Identidade.Contas.EmailPendenteRegistro", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ConteudoProtegido")
+                        .HasColumnType("text")
+                        .HasColumnName("conteudo_protegido");
+
+                    b.Property<DateTimeOffset>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<DateTimeOffset?>("DescartadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("descartado_em");
+
+                    b.Property<DateTimeOffset?>("EnviadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("enviado_em");
+
+                    b.Property<DateTimeOffset>("EnviarAte")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("enviar_ate");
+
+                    b.Property<string>("IdNoProvedor")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("id_no_provedor");
+
+                    b.Property<string>("Modelo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("modelo");
+
+                    b.Property<Guid?>("PessoaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pessoa_id");
+
+                    b.Property<DateTimeOffset>("ProximaTentativaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("proxima_tentativa_em");
+
+                    b.Property<int>("Tentativas")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("tentativas");
+
+                    b.Property<string>("UltimoErro")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("ultimo_erro");
+
+                    b.HasKey("Id")
+                        .HasName("pk_emails_pendentes");
+
+                    b.HasIndex("CriadoEm")
+                        .HasDatabaseName("ix_emails_pendentes_criado_em");
+
+                    b.HasIndex("ProximaTentativaEm")
+                        .HasDatabaseName("ix_emails_pendentes_fila")
+                        .HasFilter("enviado_em IS NULL AND descartado_em IS NULL");
+
+                    b.ToTable("emails_pendentes", "identidade", t =>
+                        {
+                            t.HasCheckConstraint("ck_emails_pendentes_modelo", "modelo IN ('confirmacao', 'redefinicao', 'senha_alterada', 'associacao')");
+
+                            t.HasCheckConstraint("ck_emails_pendentes_prazo", "enviar_ate > criado_em");
+
+                            t.HasCheckConstraint("ck_emails_pendentes_tentativas", "tentativas >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Waca.Infrastructure.Identidade.Contas.TokenDeContaRegistro", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ConsumidoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("consumido_em");
+
+                    b.Property<DateTimeOffset>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<string>("DadosProtegidos")
+                        .HasColumnType("text")
+                        .HasColumnName("dados_protegidos");
+
+                    b.Property<string>("EmailNormalizado")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)")
+                        .HasColumnName("email_normalizado");
+
+                    b.Property<DateTimeOffset>("ExpiraEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expira_em");
+
+                    b.Property<string>("Finalidade")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("finalidade");
+
+                    b.Property<byte[]>("Hash")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("hash");
+
+                    b.Property<DateTimeOffset?>("InvalidadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("invalidado_em");
+
+                    b.Property<Guid>("PessoaId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("pessoa_id");
+
+                    b.Property<int>("Tentativas")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("tentativas");
+
+                    b.HasKey("Id")
+                        .HasName("pk_tokens_de_conta");
+
+                    b.HasIndex("ExpiraEm")
+                        .HasDatabaseName("ix_tokens_de_conta_expira_em");
+
+                    b.HasIndex("Hash")
+                        .IsUnique()
+                        .HasDatabaseName("ux_tokens_de_conta_hash");
+
+                    b.HasIndex("PessoaId", "Finalidade", "CriadoEm")
+                        .HasDatabaseName("ix_tokens_de_conta_pessoa_finalidade");
+
+                    b.ToTable("tokens_de_conta", "identidade", t =>
+                        {
+                            t.HasCheckConstraint("ck_tokens_de_conta_email", "email_normalizado <> ''");
+
+                            t.HasCheckConstraint("ck_tokens_de_conta_finalidade", "finalidade IN ('confirmacao_email', 'redefinicao_senha', 'associacao_email')");
+
+                            t.HasCheckConstraint("ck_tokens_de_conta_hash", "octet_length(hash) = 32");
+
+                            t.HasCheckConstraint("ck_tokens_de_conta_tentativas", "tentativas >= 0");
+
+                            t.HasCheckConstraint("ck_tokens_de_conta_validade", "expira_em > criado_em");
+                        });
+                });
+
             modelBuilder.Entity("Waca.Infrastructure.Identidade.Desafios.DesafioDeAcessoRegistro", b =>
                 {
                     b.Property<Guid>("Id")
@@ -396,6 +552,16 @@ namespace Waca.Infrastructure.Identidade.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Waca.Infrastructure.Identidade.Contas.TokenDeContaRegistro", b =>
+                {
+                    b.HasOne("Waca.Infrastructure.Identidade.UsuarioWaca", null)
+                        .WithMany()
+                        .HasForeignKey("PessoaId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_tokens_de_conta_pessoa");
                 });
 
             modelBuilder.Entity("Waca.Infrastructure.Identidade.Sessoes.SessaoRegistro", b =>

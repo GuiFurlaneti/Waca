@@ -56,6 +56,10 @@ public sealed class WacaIdentidadeDbContext(DbContextOptions<WacaIdentidadeDbCon
     /// <summary>Sessões autenticadas (<c>identidade.sessoes</c>).</summary>
     internal DbSet<SessaoRegistro> Sessoes => Set<SessaoRegistro>();
 
+    internal DbSet<Contas.TokenDeContaRegistro> TokensDeConta => Set<Contas.TokenDeContaRegistro>();
+
+    internal DbSet<Contas.EmailPendenteRegistro> EmailsPendentes => Set<Contas.EmailPendenteRegistro>();
+
     /// <summary>
     /// Configura o provedor PostgreSQL com o histórico de migrations próprio da identidade.
     /// </summary>
@@ -111,6 +115,8 @@ public sealed class WacaIdentidadeDbContext(DbContextOptions<WacaIdentidadeDbCon
         builder.ApplyConfiguration(new UsuarioWacaConfiguracao());
         builder.ApplyConfiguration(new DesafioDeAcessoConfiguracao());
         builder.ApplyConfiguration(new SessaoConfiguracao());
+        builder.ApplyConfiguration(new Contas.TokenDeContaConfiguracao());
+        builder.ApplyConfiguration(new Contas.EmailPendenteConfiguracao());
     }
 
     private static void ConfigurarNpgsql(NpgsqlDbContextOptionsBuilder npgsql) =>

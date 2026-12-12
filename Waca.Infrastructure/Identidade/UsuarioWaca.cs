@@ -96,7 +96,27 @@ public sealed class UsuarioWaca : IdentityUser<Guid>
     /// como habilitada. Não considera o bloqueio temporário do Identity, que deve ser verificado à parte
     /// antes de qualquer emissão de sessão (fora do escopo desta entrega).
     /// </remarks>
-    public bool PermiteAcesso() => Estado == EstadoConta.Ativa && (EmailConfirmed || PasswordHash is not null);
+    public bool PermiteAcesso() => Estado == EstadoConta.Ativa && (EmailConfirmed || (PasswordHash is not null && !TemEmailReal));
+
+    /// <summary>Sufixo do endereço técnico das contas sem e-mail (ver <c>ContaSemEmail</c>).</summary>
+    public const string DominioSemEmail = "@sem-email.invalid";
+
+    /// <summary>A conta tem um endereço de e-mail de verdade (confirmado ou não).</summary>
+    public bool TemEmailReal => Email is not null && !Email.EndsWith(DominioSemEmail, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Conta do cadastro público: e-mail real, senha, ninguém a criou por ela.</summary>
+    public static UsuarioWaca DoCadastroPublico(Guid id, string email, string emailNormalizado, DateTimeOffset agora) => new()
+    {
+        Id = id,
+        UserName = NomeDeUsuarioPara(id),
+        NormalizedUserName = NomeDeUsuarioPara(id).ToUpperInvariant(),
+        Email = email,
+        NormalizedEmail = emailNormalizado,
+        EmailConfirmed = false,
+        Estado = EstadoConta.Ativa,
+        Papel = PapelComum,
+        CriadaEm = agora,
+    };
 
     /// <summary>Nome de usuário do Identity derivado do identificador, sem relação com o e-mail.</summary>
     public static string NomeDeUsuarioPara(Guid id) => id.ToString("N");
