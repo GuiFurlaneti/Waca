@@ -85,7 +85,12 @@ Write-Host ''
 Write-Host 'Frontend:   http://localhost:5173'
 Write-Host 'API:        https://localhost:7036'
 Write-Host 'Emails dev: %LOCALAPPDATA%\Waca\emails-desenvolvimento'
+# Teste local de cadastro, confirmação e recuperação de senha: o e-mail é gravado em arquivo (só em Development).
 if ($ApiLocal) {
+    $env:Waca__Acesso__CadastroPublico = 'true'
+    $env:Waca__Acesso__RecuperacaoDeSenha = 'true'
+    $env:Waca__Email__Provedor = 'Arquivo'
+    $env:Waca__Email__UrlPublica = 'http://localhost:5173'
     Start-Process 'http://localhost:5173'
     Write-Host 'Ctrl+C para encerrar a API (o frontend continua; use -Parar para encerrar tudo).'
     dotnet run --project Waca.Api --launch-profile https
@@ -99,6 +104,8 @@ if ($ApiLocal) {
         -e Waca__Desafios__Chave__VersaoAtual=$env:Waca__Desafios__Chave__VersaoAtual `
         -e "Waca__Desafios__Chave__Chaves__1=$env:Waca__Desafios__Chave__Chaves__1" `
         -e Waca__Desenvolvimento__DiretorioDeEmails=/emails `
+        -e Waca__Acesso__CadastroPublico=true -e Waca__Acesso__RecuperacaoDeSenha=true `
+        -e Waca__Email__Provedor=Arquivo -e Waca__Email__UrlPublica=http://localhost:5173 -e Waca__Email__Diretorio=/emails `
         -v "${raiz}:/src:ro" -v "${emails}:/emails" `
         mcr.microsoft.com/dotnet/sdk:10.0 bash /src/scripts/api-no-conteiner.sh | Out-Null
     Write-Host 'Compilando e iniciando a API no contêiner (cerca de 1 minuto)...'
