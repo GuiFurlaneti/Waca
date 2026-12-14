@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Modal } from "../componentes/Modal";
 import { Icone, IconeAcertos, IconeDoTipo } from "../componentes/Icone";
 import { Ilustracao, MODOS, type Modo } from "../componentes/Modos";
-import { PEDIDO_DE_ACESSO } from "./Entrada";
 
 /** Um exemplo cotidiano por modo; nada aqui promete transferência ou confirmação automática. */
 const EXEMPLOS: Record<Modo, string> = {
@@ -56,9 +55,6 @@ export function BoasVindas({ aviso }: { aviso?: string | null }) {
       )}
       <a className="botao principal" href="#/entrar">
         Entrar
-      </a>
-      <a className="pedir-acesso" href={PEDIDO_DE_ACESSO} target="_blank" rel="noopener noreferrer">
-        <Icone nome="whatsapp" /> Pedir acesso pelo WhatsApp
       </a>
       <p className="apoio centro">Acesso antecipado e fechado: entre com o CPF e a senha que o administrador cadastrou.</p>
     </main>

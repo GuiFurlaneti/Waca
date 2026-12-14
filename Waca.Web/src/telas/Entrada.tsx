@@ -5,11 +5,6 @@ import { Icone } from "../componentes/Icone";
 import { instalado } from "../componentes/InstalarApp";
 import { mensagemDe } from "../mensagens";
 
-// Só abre uma conversa: não há cadastro público nem entrada automática.
-export const PEDIDO_DE_ACESSO = `https://wa.me/5511985570037?text=${encodeURIComponent(
-  "Olá! Gostaria de solicitar acesso ao aplicativo Waca. Poderia me orientar sobre como participar do beta fechado?",
-)}`;
-
 // Celular ou tablet (o iPad se apresenta como computador, mas tem tela de toque).
 const noCelular = () => /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
@@ -106,14 +101,10 @@ export function Entrada({ aoEntrar, comConvite }: { aoEntrar: () => void; comCon
             Esqueci minha senha
           </a>
         )}
-        {recursos.cadastroPublico ? (
+        {recursos.cadastroPublico && (
           <p className="criar-conta-chamada">
             Ainda não tem conta? <a href="#/criar-conta">Criar conta</a>
           </p>
-        ) : (
-          <a className="pedir-acesso" href={PEDIDO_DE_ACESSO} target="_blank" rel="noopener noreferrer">
-            <Icone nome="whatsapp" /> Pedir acesso pelo WhatsApp
-          </a>
         )}
       </form>
     </main>
