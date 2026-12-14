@@ -87,6 +87,7 @@ Write-Host 'API:        https://localhost:7036'
 Write-Host 'Emails dev: %LOCALAPPDATA%\Waca\emails-desenvolvimento'
 if ($ApiLocal) {
     Start-Process 'http://localhost:5173'
+    $env:Waca__Desenvolvimento__CodigoFixoDoAdmin = 'true'
     Write-Host 'Ctrl+C para encerrar a API (o frontend continua; use -Parar para encerrar tudo).'
     dotnet run --project Waca.Api --launch-profile https
 } else {
@@ -99,6 +100,7 @@ if ($ApiLocal) {
         -e Waca__Desafios__Chave__VersaoAtual=$env:Waca__Desafios__Chave__VersaoAtual `
         -e "Waca__Desafios__Chave__Chaves__1=$env:Waca__Desafios__Chave__Chaves__1" `
         -e Waca__Desenvolvimento__DiretorioDeEmails=/emails `
+        -e Waca__Desenvolvimento__CodigoFixoDoAdmin=true `
         -v "${raiz}:/src:ro" -v "${emails}:/emails" `
         mcr.microsoft.com/dotnet/sdk:10.0 bash /src/scripts/api-no-conteiner.sh | Out-Null
     Write-Host 'Compilando e iniciando a API no contêiner (cerca de 1 minuto)...'

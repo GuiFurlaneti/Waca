@@ -215,6 +215,11 @@ public static class ConfiguracaoDaAutenticacao
 
         if (ambiente.IsDevelopment())
         {
+            if (configuracao.GetValue<bool>(AcessoFixoDeDesenvolvimento.Chave))
+            {
+                servicos.AddSingleton<AcessoFixoDeDesenvolvimento>();
+            }
+
             var diretorio = configuracao[ChaveDoDiretorioDeEmails] ?? EntregaEmArquivoParaDesenvolvimento.DiretorioPadrao;
             servicos.AddSingleton<IEntregaDeCodigoDeAcesso>(sp => new EntregaEmArquivoParaDesenvolvimento(sp.GetRequiredService<IHostEnvironment>(), diretorio));
         }
