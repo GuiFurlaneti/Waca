@@ -39,8 +39,7 @@ public sealed class ConfirmacaoDeAcesso(
     SessoesPersistidas sessoes,
     TimeProvider relogio,
     ILogger<ConfirmacaoDeAcesso> log,
-    OpcoesDeAcesso acesso,
-    AcessoFixoDeDesenvolvimento? acessoFixo = null)
+    OpcoesDeAcesso acesso)
 {
     private const int TentativasDaTransacao = 2;
 
@@ -80,14 +79,12 @@ public sealed class ConfirmacaoDeAcesso(
         Func<CancellationToken, Task> confirmar,
         CancellationToken cancellationToken)
     {
-        // Atalho de teste local (só registrado em Development e com a chave ligada): dispensa o desafio.
-        var fixo = acessoFixo?.Aceita(email, codigo) == true;
-        var verificacao = fixo ? null : await verificador.VerificarEConsumirAsync(
+        var verificacao = await verificador.VerificarEConsumirAsync(
             contexto,
             new PedidoDeVerificacao(referencia, FinalidadeDesafio.Acesso, email, codigo),
             cancellationToken);
 
-        if (verificacao is { Consumido: false })
+        if (!verificacao.Consumido)
         {
             // Grava a tentativa incorreta (ou nada, se o desafio não existir/estiver fechado).
             await confirmar(cancellationToken);
@@ -96,7 +93,7 @@ public sealed class ConfirmacaoDeAcesso(
 
         var agora = relogio.GetUtcNow();
         var contaCriada = false;
-        var conta = await usuarios.FindByEmailAsync(verificacao?.EmailNormalizado ?? AcessoFixoDeDesenvolvimento.Email);
+        var conta = await usuarios.FindByEmailAsync(verificacao.EmailNormalizado!);
 
         if (conta is null && !acesso.CadastroAberto)
         {

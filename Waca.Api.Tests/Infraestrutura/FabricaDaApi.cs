@@ -103,7 +103,6 @@ public sealed class FabricaDaApi(
     CaixaDeTeste caixa,
     LogsDeTeste logs,
     int permissoesPorIp = 1000,
-    bool codigoFixoDoAdmin = false,
     bool cadastroAberto = true,
     bool exigirContaNoConvite = false,
     bool codigoPorEmail = true,
@@ -134,7 +133,6 @@ public sealed class FabricaDaApi(
         builder.UseSetting("Waca:Desafios:Chave:Chaves:1", chaveHmacBase64);
         builder.UseSetting("Waca:LimitePorIp:PermissoesPorJanela", permissoesPorIp.ToString(System.Globalization.CultureInfo.InvariantCulture));
         builder.UseSetting("Waca:LimitePorIp:Janela", "00:01:00");
-        builder.UseSetting(AcessoFixoDeDesenvolvimento.Chave, codigoFixoDoAdmin ? "true" : "false");
         builder.UseSetting("Waca:Acesso:CadastroAberto", cadastroAberto ? "true" : "false");
         builder.UseSetting("Waca:Acesso:CodigoPorEmail", codigoPorEmail ? "true" : "false");
         builder.UseSetting("Waca:Convites:ExigirContaExistente", exigirContaNoConvite ? "true" : "false");
@@ -205,9 +203,9 @@ public sealed class AmbienteHttp : IAsyncDisposable
     }
 
     /// <summary>Nova instância da API sobre o mesmo banco, relógio, caixa e chave (simula reinício ou outra instância).</summary>
-    public FabricaDaApi CriarApi(int permissoesPorIp = 1000, bool codigoFixoDoAdmin = false, bool cadastroAberto = true, bool exigirContaNoConvite = false, bool codigoPorEmail = true, bool contasPublicas = false, int pedidosDeContaPorIp = 1000)
+    public FabricaDaApi CriarApi(int permissoesPorIp = 1000, bool cadastroAberto = true, bool exigirContaNoConvite = false, bool codigoPorEmail = true, bool contasPublicas = false, int pedidosDeContaPorIp = 1000)
     {
-        var fabrica = new FabricaDaApi(Banco.ConnectionString, ChaveHmac, Relogio, Caixa, Logs, permissoesPorIp, codigoFixoDoAdmin, cadastroAberto, exigirContaNoConvite, codigoPorEmail, Remetente, contasPublicas, pedidosDeContaPorIp);
+        var fabrica = new FabricaDaApi(Banco.ConnectionString, ChaveHmac, Relogio, Caixa, Logs, permissoesPorIp, cadastroAberto, exigirContaNoConvite, codigoPorEmail, Remetente, contasPublicas, pedidosDeContaPorIp);
         _fabricas.Add(fabrica);
         return fabrica;
     }
